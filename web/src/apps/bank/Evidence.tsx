@@ -60,6 +60,8 @@ export function EvidenceView({ checks, sel, setSel }: { checks: CheckRow[] | nul
             </div>
           </Card>
 
+          <CaseNote id={id} />
+
           <div className="grid-2">
             <Card title="Check">
               <dl className="kv">
@@ -197,5 +199,28 @@ export function ReconView({ checks, sel, setSel, onChange }:
         </>)}
       </div>
     </div>
+  );
+}
+
+/** The AI part of the workbench: a four-line case note for the fraud desk. The rules decided; this only writes it up. */
+function CaseNote({ id }: { id: string }) {
+  const [note, setNote] = useState<{ note: string; by: string; for: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const shown = note?.for === id ? note : null;
+  async function write() {
+    setBusy(true); setErr(null);
+    try { setNote({ ...(await call<{ note: string; by: string }>(`/evidence/${id}/summary`, {})), for: id }); }
+    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  }
+  return (
+    <Card title="Case note for the fraud desk" action={<button className="btn sm ink" disabled={busy} onClick={write}>{busy ? "Writing…" : shown ? "Rewrite" : "Write case note"}</button>}>
+      <ErrorNote error={err} />
+      {shown ? <div className="stack">
+        <p className="bk-note">{shown.note}</p>
+        <p className="tiny faint">{shown.by === "claude" ? "Drafted by Claude from the signed evidence pack (masked UPI ID, no payer identity)." : "Drafted from a fixed template (no AI key on this server)."} The verdict itself came from fixed rules. Logged in the audit chain.
+          {" "}<button className="btn ghost sm" onClick={() => navigator.clipboard?.writeText(shown.note).then(() => toast("Copied"))}>Copy</button></p>
+      </div> : <p className="small muted">One click turns this pack into a four-line note: what happened, why it was flagged, where the money is, and the next step.</p>}
+    </Card>
   );
 }

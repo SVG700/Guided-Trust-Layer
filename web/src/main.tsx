@@ -14,8 +14,9 @@ import { isApp } from "./lib/api";
 // Phones, tablets and the Android app get the app itself, edge to edge. Only a wide browser gets the presenter view
 // (phone frame beside the demo scenarios), for pitching from a laptop.
 const wide = matchMedia("(min-width: 1000px)");
-const mode = () => document.documentElement.classList.toggle("device", isApp() || !wide.matches);
+const mode = () => document.documentElement.classList.toggle("device", (isApp() || !wide.matches) && !location.hash.startsWith("#/stage"));
 mode();
 wide.addEventListener("change", mode);
+addEventListener("hashchange", mode);
 
 createRoot(document.getElementById("root")!).render(<App />);

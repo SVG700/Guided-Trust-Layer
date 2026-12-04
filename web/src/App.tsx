@@ -1,17 +1,24 @@
 import { useEffect, useState } from "react";
-import { isApp, me as fetchMe, type Me } from "./lib/api";
+import { isApp, login as signIn, me as fetchMe, pane, type Me } from "./lib/api";
 import { launchInfo } from "./lib/upi";
 import Home from "./Home";
 import { Toaster } from "./ui/kit";
 import CustomerApp from "./apps/customer/CustomerApp";
+import BankApp from "./apps/bank/BankApp";
+import IssuerApp from "./apps/issuer/IssuerApp";
+import MerchantApp from "./apps/merchant/MerchantApp";
 import SandboxApp from "./apps/sandbox/SandboxApp";
+import Stage from "./Stage";
+import scenes from "../../seed/scenes.json";
 
 // Sandbox UPI is the same bundle: the Android app's second launcher activity, or #/sandbox?pay=<upi link> in a browser.
 const sandboxHash = () => location.hash.startsWith("#/sandbox")
   ? { uri: new URLSearchParams(location.hash.split("?")[1] ?? "").get("pay") } : null;
 
-// Merchant, issuer and bank apps are locked for now (code kept in src/apps/*); only the payer app is served.
-// shortcut: hard lock; to re-enable, lazy-import MerchantApp/IssuerApp/BankApp and route #/merchant, #/issuer, #/bank to them by role.
+// One bundle, five apps: payer (#/), shop owner (#/merchant), issuer portal (#/issuer), bank console (#/bank), Sandbox UPI.
+let signingIn = false;
+const DEMO_USER = { merchant: "kirana", issuer: "bmta", bank: "bankadmin" } as const;
+const ROLE_HOME: Record<string, string> = { customer: "#/", merchant: "#/merchant", issuer: "#/issuer", bank: "#/bank" };
 export default function App() {
   const [hash, setHash] = useState(location.hash || "#/");
   const [user, setUser] = useState<Me | null | undefined>(undefined);
@@ -27,9 +34,19 @@ export default function App() {
   if (sandbox) return <><SandboxApp uri={sandbox.uri} /><Toaster /></>;
   if (user === undefined) return null;
 
-  const page = hash.startsWith("#/login")
-    ? <Home user={user} onLogin={(u) => { setUser(u); location.hash = "#/"; }} />
+  const role = (["merchant", "issuer", "bank"] as const).find((r) => hash.startsWith(`#/${r}`));
+  if (hash.startsWith("#/stage")) return <Stage />;
+  // A stage pane signs itself in as that role's demo user, so the projector view needs no clicks.
+  if (role && pane() && user?.role !== role) {
+    if (!signingIn) { signingIn = true; signIn(DEMO_USER[role], scenes.demo_password).then(setUser).finally(() => { signingIn = false; }); }
+    return null;
+  }
+  const login = <Home user={user} want={role} onLogin={(u) => { setUser(u); location.hash = ROLE_HOME[u.role] ?? "#/"; }} />;
+  const page = hash.startsWith("#/login") ? login
+    : role ? (user?.role === role ? (role === "bank" ? <BankApp me={user} /> : role === "issuer" ? <IssuerApp me={user} /> : <MerchantApp me={user} />) : login)
     : <CustomerApp me={user} />;
+  // Consoles and the sign-in page are pages (they scroll); the payer app is an app (fixed to the screen).
+  document.documentElement.classList.toggle("page", hash.startsWith("#/login") || !!role);
 
   return (
     <>

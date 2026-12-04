@@ -10,7 +10,7 @@ export interface Scenario {
   then?: "pay-pending" | "pay-success" | "pay-reversal" | "merchant";
 }
 
-// The 20 demo scenarios. Each preset fills the payer's screen and the simulated sensors, then runs a real check.
+// The 21 demo scenarios. Each preset fills the payer's screen and the simulated sensors, then runs a real check.
 export const SCENARIOS: Scenario[] = [
   { n: 1, title: "Genuine shop at its own counter", expect: "Verified", qr: "genuine_tiffin", outlet: "out_tiffin", category: "food", rupees: 120 },
   { n: 2, title: "Sticker pasted over the shop's QR", expect: "Caution · wrong place", qr: "swapped_carpark", outlet: "out_carpark", category: "parking", rupees: 50 },
@@ -32,4 +32,5 @@ export const SCENARIOS: Scenario[] = [
   { n: 18, title: "Chain pharmacy, one VPA, many outlets", expect: "Verified (cloned store id → Caution)", qr: "medicals_shared", outlet: "out_med2", category: "pharmacy", rupees: 300 },
   { n: 19, title: "New merchant, no payment history", expect: "Verified by issuer", qr: "juice_new_merchant", outlet: "out_juice", category: "food", rupees: 60 },
   { n: 20, title: "No internet at the shop", expect: "Offline check from saved list", qr: "genuine_tiffin", outlet: "out_tiffin", category: "food", rupees: 120, offline: true },
+  { n: 21, title: "Bank flags a mule account", expect: "Stop advised, after the bank console pushes its feed", qr: "mule_cash", rupees: 4000, sensors: { first_time_payee: true } },
 ];

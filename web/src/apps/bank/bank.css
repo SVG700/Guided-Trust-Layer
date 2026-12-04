@@ -30,3 +30,5 @@
 .bk-hash { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.78rem; color: var(--ink-3); }
 .bk-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
 .bk-tile-title { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.05; }
+.bk-json { max-height: 420px; overflow: auto; padding: 14px; border-radius: var(--r-md); background: var(--shade); white-space: pre; font-size: 0.75rem; }
+.bk-note { white-space: pre-line; line-height: 1.6; }

@@ -17,6 +17,7 @@ from ..signing import canonical, load_or_create, sign
 from ..security import current_user
 from .. import config
 from ..services import evidence, notify
+from . import intel
 from ..services import intent as intent_svc
 from ..services import payments
 from ..services.registry import directory, issuer_summary, lookup, outlet_summary, public_record
@@ -74,10 +75,11 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
     confirmed = changed and lk.status == "active" and lk.identity_level >= 2 and m is not None \
         and m.id == req.continuity.previous_merchant_id
     category = (m.category if m else None) or q.category
+    risk = intel.flagged(db, q.pa)  # bank intelligence feed (e.g. mule accounts): STOP before the PIN
 
     d = decide(DecisionInput(
         identity_level=lk.identity_level, presence_level=lk.presence_level, revoked=lk.status == "revoked",
-        partner_flag=bool(m and m.partner_flag), at_enrolled_outlet=req.site.at_enrolled_outlet,
+        partner_flag=bool(m and m.partner_flag) or risk is not None, at_enrolled_outlet=req.site.at_enrolled_outlet,
         qr_registered_here=req.site.qr_registered_here, payee_category=category, amount_paise=amount,
         intent=intent, call_active=req.context.call_active, screen_share=req.context.screen_share,
         qr_from_image=req.context.qr_from_image or req.channel not in ("scan", "tap", "typed"),  # tap = NFC tag at the counter
@@ -89,7 +91,10 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
     sign_reason = {"absent": "SIGN_ABSENT", "present_format_valid": "SIGN_PRESENT_UNCHECKED",
                    "present_malformed": "SIGN_MALFORMED"}[q.sign_status]
     elsewhere = ["QR_REGISTERED_ELSEWHERE"] if d.rule_id == "R3" and lk.outlet else []
-    reasons = list(dict.fromkeys([*d.reasons, *lk.reasons, *elsewhere, sign_reason]))
+    flag_reason = ["BANK_RISK_FLAG"] if risk and not (m and m.partner_flag) else []
+    reasons = list(dict.fromkeys([*flag_reason, *d.reasons, *lk.reasons, *elsewhere, sign_reason]))
+    if flag_reason and "PARTNER_FLAG" in reasons:
+        reasons.remove("PARTNER_FLAG")
     issuer = lk.issuer
     name = m.display_name if m else None
     payee = {"found": lk.found, "merchant_id": m and m.id, "display_name": name, "category": category,

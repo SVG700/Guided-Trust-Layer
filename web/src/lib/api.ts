@@ -1,6 +1,8 @@
 import { verifySigned } from "./sig";
 
-const TOKEN = "gtl.token";
+// The stage view (#/stage) shows four apps at once as iframes of one tab; each pane keeps its own sign-in.
+export const pane = () => new URLSearchParams(location.search).get("pane");
+const TOKEN = pane() ? `gtl.token.${pane()}` : "gtl.token";
 export const token = () => sessionStorage.getItem(TOKEN);
 export const setToken = (t: string | null) => (t ? sessionStorage.setItem(TOKEN, t) : sessionStorage.removeItem(TOKEN));
 

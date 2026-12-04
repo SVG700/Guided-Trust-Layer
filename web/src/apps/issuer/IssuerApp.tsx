@@ -21,8 +21,8 @@ export default function IssuerApp({ me }: { me: Me }) {
   const [open, setOpen] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"merchant" | "org" | null>(null);
   const info = useLoad(() => call<IssuerMe>("/issuer/me"));
-  const ms = useLoad(() => call<{ merchants: Merchant[] }>("/issuer/merchants"));
-  const crs = useLoad(() => call<{ requests: ChangeReq[] }>("/issuer/change-requests"));
+  const ms = useLoad(() => call<{ merchants: Merchant[] }>("/issuer/merchants"), [], 6000);
+  const crs = useLoad(() => call<{ requests: ChangeReq[] }>("/issuer/change-requests"), [], 6000);
   const hist = useLoad(() => call<{ events: AuditEv[] }>("/issuer/history"));
   const reload = () => { info.reload(); ms.reload(); crs.reload(); hist.reload(); };
 

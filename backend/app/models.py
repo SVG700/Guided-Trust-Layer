@@ -251,3 +251,15 @@ class SandboxTxn(Base):
     utr: Mapped[str] = mapped_column(String(24))
     payment_id: Mapped[str | None] = mapped_column(ForeignKey("payments.id"))  # the Guided Trust payment it settled
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class RiskFlag(Base):
+    """A UPI ID flagged by a bank-side intelligence feed (e.g. a mule-account list). It turns every check of it into STOP."""
+    __tablename__ = "risk_flags"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("flg"))
+    vpa: Mapped[str] = mapped_column(String(320), index=True)
+    source: Mapped[str] = mapped_column(String(80))  # e.g. "MuleHunter.AI (simulated)"
+    reason: Mapped[str] = mapped_column(String(200))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    flagged_by: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)

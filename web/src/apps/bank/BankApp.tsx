@@ -6,6 +6,7 @@ import { DashShell, Icons } from "../../ui/Shell";
 import { AuditView, IssuersView, MerchantsView } from "./Admin";
 import { RECON, RULES, STATES, StateTag, Status, openPrintable, ruleLabel, type CheckRow } from "./common";
 import { EvidenceView, ReconView } from "./Evidence";
+import { BusinessCard, IntelView, type Business } from "./Intel";
 import "./bank.css";
 
 interface Overview {
@@ -16,6 +17,7 @@ interface Overview {
 
 const NAV = [
   { key: "overview", label: "Overview", icon: Icons.chart },
+  { key: "intel", label: "Intelligence", icon: Icons.bell },
   { key: "checks", label: "Checks & payments", icon: Icons.list },
   { key: "evidence", label: "Evidence packs", icon: Icons.file },
   { key: "recon", label: "Reconciliation", icon: Icons.swap },
@@ -25,6 +27,7 @@ const NAV = [
 ];
 const HEAD: Record<string, [string, string]> = {
   overview: ["Trust desk", "Every payment is checked first. This is what the checks said, and what happened to the money."],
+  intel: ["Intelligence", "Risk feeds in before the PIN, privacy-safe signals out, and what it is worth."],
   checks: ["Checks & payments", "Newest first. Open a row for the reasons and the payment it led to."],
   evidence: ["Evidence packs", "The signed record of one check and its payment, for disputes and the 1930 helpline."],
   recon: ["Reconciliation", "Approved payments against what the payment provider reports back."],
@@ -37,8 +40,9 @@ export default function BankApp({ me }: { me: Me }) {
   const [view, setView] = useState("overview");
   const [sel, setSel] = useState<string | null>(null);
   const ov = useLoad(() => call<Overview>("/bank/overview"), [], 8000);
+  const biz = useLoad(() => call<{ business: Business }>("/bank/intel").then((r) => r.business), [], 8000);
   const ck = useLoad(() => call<{ checks: CheckRow[] }>("/bank/checks?limit=200").then((r) => r.checks), [], 8000);
-  const reload = () => { ov.reload(); ck.reload(); };
+  const reload = () => { ov.reload(); ck.reload(); biz.reload(); };
   const go = (v: string, id?: string) => { if (id) setSel(id); setView(v); scrollTo({ top: 0 }); };
   const unpaid = (ov.data?.payments_by_recon.PARTIAL ?? 0) + (ov.data?.payments_by_recon.MISMATCH ?? 0);
 
@@ -48,7 +52,8 @@ export default function BankApp({ me }: { me: Me }) {
       nav={NAV.map((n) => (n.key === "recon" ? { ...n, count: unpaid } : n))}
       actions={<button className="btn sm" onClick={reload}>Refresh</button>}>
       <ErrorNote error={ov.error || ck.error} />
-      {view === "overview" && <OverviewView o={ov.data} checks={ck.data} go={go} />}
+      {view === "overview" && <OverviewView o={ov.data} checks={ck.data} go={go} biz={biz.data ?? undefined} />}
+      {view === "intel" && <IntelView />}
       {view === "checks" && <ChecksView checks={ck.data} go={go} />}
       {view === "evidence" && <EvidenceView checks={ck.data} sel={sel} setSel={setSel} />}
       {view === "recon" && <ReconView checks={ck.data} sel={sel} setSel={setSel} onChange={reload} />}
@@ -59,7 +64,7 @@ export default function BankApp({ me }: { me: Me }) {
   );
 }
 
-function OverviewView({ o, checks, go }: { o: Overview | null; checks: CheckRow[] | null; go: (v: string, id?: string) => void }) {
+function OverviewView({ o, checks, go, biz }: { o: Overview | null; checks: CheckRow[] | null; go: (v: string, id?: string) => void; biz?: Business }) {
   if (!o) return <p className="empty">Loading…</p>;
   const total = Object.values(o.checks_by_state).reduce((a, b) => a + b, 0);
   const pays = Object.values(o.payments_by_recon).reduce((a, b) => a + b, 0);
@@ -106,6 +111,7 @@ function OverviewView({ o, checks, go }: { o: Overview | null; checks: CheckRow[
           <ReconMeter by={o.payments_by_recon} />
         </Card>
       </div>
+      <BusinessCard b={biz} />
 
       <Card title="Latest checks" action={<button className="btn sm ghost" onClick={() => go("checks")}>See all</button>}>
         {checks?.length ? (

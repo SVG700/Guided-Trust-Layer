@@ -16,6 +16,26 @@ export async function openEvidence(checkId: string) {
   window.open(URL.createObjectURL(new Blob([await r.text()], { type: "text/html" })), "_blank", "noopener");
 }
 
+/** Same signed record, another channel: branch staff scan this to open the evidence pack (no app or login needed). */
+function BranchQR({ checkId }: { checkId: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open || src) return;
+    fetch(apiUrl(`/evidence/${checkId}/qr.png`), { headers: token() ? { Authorization: `Bearer ${token()}` } : {} })
+      .then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => setSrc(URL.createObjectURL(b))).catch(() => toast("Could not make the branch QR"));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <section className="env-card rise" style={{ ["--d" as any]: 3 }}>
+      <div className="row between"><p className="eyebrow">At your bank branch</p>
+        <button className="btn ghost sm" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show QR"}</button></div>
+      {open ? <div className="branch-qr">{src ? <img src={src} alt="QR code of this payment's evidence pack" width={176} height={176} /> : <p className="tiny faint">Making QR…</p>}
+        <p className="tiny faint">Branch staff scan this to see the same signed record: what you approved, the warning shown and the bank reference.</p></div>
+        : <p className="tiny faint">Need help in person? Show a QR of this record at any branch.</p>}
+    </section>
+  );
+}
+
 const STATUS: Record<string, [string, string]> = {
   approved: ["Waiting for your bank", "pending"], pending: ["Pending at the bank", "pending"], success: ["Paid", "success"],
   failed: ["Failed", "failed"], reversed: ["Reversed", "reversed"], cancelled: ["Cancelled", "failed"],
@@ -96,6 +116,7 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
             <dt>Envelope</dt><dd>{sigOk === null ? "signature not checkable in this browser" : sigOk ? "sealed and signed ✓" : "signature FAILED"}</dd>
           </dl>
         </section>
+        <BranchQR checkId={d.check_id} />
       </div>
       <div className="stage-foot">
         {!d.report && !risky && <button className="btn block" onClick={() => setReporting(true)}>{t(lang, "report")}</button>}

@@ -23,6 +23,9 @@ LINE = {
     "stop_flag": {"en": "This payee has been reported by a partner bank. We advise you not to pay.",
                   "kn": "ಈ ಪಾವತಿದಾರರ ಬಗ್ಗೆ ಪಾಲುದಾರ ಬ್ಯಾಂಕ್ ವರದಿ ಮಾಡಿದೆ. ಪಾವತಿಸದಿರಲು ಸಲಹೆ.",
                   "hi": "इस प्राप्तकर्ता की शिकायत एक साझेदार बैंक ने की है। हमारी सलाह: भुगतान न करें।"},
+    "stop_risk": {"en": "Banks have marked this UPI ID as high-risk. We advise you not to pay.",
+                  "kn": "ಬ್ಯಾಂಕ್‌ಗಳು ಈ UPI ID ಅನ್ನು ಅಪಾಯಕಾರಿ ಎಂದು ಗುರುತಿಸಿವೆ. ಪಾವತಿಸದಿರಲು ಸಲಹೆ.",
+                  "hi": "बैंकों ने इस UPI ID को जोखिम वाला बताया है। हमारी सलाह: भुगतान न करें।"},
     "wrong_place": {"en": "This QR is not registered for this place.", "kn": "ಈ QR ಈ ಸ್ಥಳಕ್ಕೆ ನೋಂದಾಯಿತವಾಗಿಲ್ಲ.",
                     "hi": "यह QR इस जगह के लिए पंजीकृत नहीं है।"},
     "wrong_place_elsewhere": {"en": "This QR is registered at {elsewhere}, not here.", "kn": "ಈ QR {elsewhere} ನಲ್ಲಿ ನೋಂದಾಯಿತವಾಗಿದೆ, ಇಲ್ಲಿ ಅಲ್ಲ.",
@@ -73,7 +76,7 @@ def render(state, action, reasons, lang, payee_name, issuer_name, amount_paise, 
     lang = lang if lang in ("en", "kn", "hi") else "en"
     cat = lambda c: CATEGORY.get(c, {}).get(lang, c or "")
     if action == "ADVISE_STOP":
-        key = "stop" if "REVOKED" in reasons else "stop_flag"
+        key = "stop" if "REVOKED" in reasons else "stop_risk" if "BANK_RISK_FLAG" in reasons else "stop_flag"
     elif action == "HOLD_CONFIRM_CHANGE":
         key = "account_changed"
     elif action == "HOLD_ASK_SOMEONE":

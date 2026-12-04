@@ -480,3 +480,33 @@ def test_sandbox_upi_declines_and_locks_like_a_bank():
         c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "1.00", "pin": "000000"})
     assert c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "1.00", "pin": "123456"}).status_code == 423
     assert c.get("/api/sandbox/me").status_code == 401
+
+
+def test_bank_risk_feed_stops_the_payee_before_the_pin_and_dpip_feed_is_signed_and_private():
+    h = login("bankadmin")
+    assert chk("street_chai", amount_paise=2000)["signal"]["state"] != "STOP_ADVISED"
+    r = c.post("/api/bank/risk-feed", headers=h, json={"vpas": ["RAJU.CHAI@demo"]})
+    assert r.status_code == 200 and r.json()["added"][0]["vpa"] == "raju.chai@demo"
+    res = chk("street_chai", amount_paise=2000)
+    assert res["signal"]["state"] == "STOP_ADVISED" and res["signal"]["reasons"][0] == "BANK_RISK_FLAG"
+    assert "high-risk" in res["text"]["line"]
+    assert c.post("/api/bank/risk-feed", json={"vpas": ["x@demo"]}).status_code == 401  # bank only
+    intel = c.get("/api/bank/intel", headers=h).json()
+    flag = next(f for f in intel["flags"] if f["vpa"] == "raju.chai@demo")
+    assert flag["checks_stopped"] >= 1
+    d = c.get("/api/dpip/signals", headers=h).json()
+    assert verify(SRV, d["result"], d["sig"]) and "raju.chai" not in json.dumps(d)
+    c.post(f"/api/bank/risk-flags/{flag['id']}/clear", headers=h)
+    assert chk("street_chai", amount_paise=2000)["signal"]["state"] != "STOP_ADVISED"
+
+
+def test_case_note_branch_qr_and_ondc_search():
+    r = chk("street_chai", amount_paise=2000)
+    h = login("bankadmin")
+    n = c.post(f"/api/evidence/{r['check_id']}/summary", headers=h).json()
+    assert n["by"] in ("claude", "template") and n["note"].count("\n") >= 3
+    q = c.get(f"/api/evidence/{r['check_id']}/qr.png")
+    assert q.status_code == 200 and q.content[:4] == b"\x89PNG"
+    o = c.get("/api/ondc/search").json()
+    assert verify(SRV, o["result"], o["sig"]) and o["result"]["context"]["action"] == "on_search"
+    assert o["result"]["message"]["catalog"]["bpp/providers"][0]["tags"][0]["code"] == "gtl:verified_by"

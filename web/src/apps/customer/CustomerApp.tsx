@@ -120,6 +120,16 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     setOffline(!!s.offline);
     setTab("home");
   }
+  // The stage view (#/stage) drives this pane's scenarios from outside the phone frame.
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.data?.type !== "gtl.play") return;
+      const s = SCENARIOS.find((x) => x.n === e.data.n);
+      if (s) play(s);
+    };
+    addEventListener("message", on);
+    return () => removeEventListener("message", on);
+  });
   // play() sets state; run the check once that state has landed so check() reads the scene's sensors.
   useEffect(() => {
     if (scene && !stage && scene.qr) verify({ qr: QRS[scene.qr], cat: scene.category ?? null, amt: scene.rupees ? String(scene.rupees) : "",
