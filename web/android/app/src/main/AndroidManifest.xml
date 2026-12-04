@@ -42,6 +42,10 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Place check: is the payer inside a registered shop's circle? Worked out on the phone; only yes/no is sent. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!-- Lets the hand-off find installed UPI apps (GPay, PhonePe, Paytm, BHIM) for upi://pay links. -->
     <queries>

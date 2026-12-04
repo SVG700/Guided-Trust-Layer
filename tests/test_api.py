@@ -420,3 +420,22 @@ def test_payer_typed_utr_is_logged_and_shown():
     c.post(f"/api/payments/{pid}/upi-result", json={"status": "success", "source": "payer", "utr": "433800000001"})
     d = c.get(f"/api/payments/{pid}").json()
     assert d["psp_status"] == "success" and d["utr"] == "433800000001" and d["upi_results"][0]["source"] == "payer"
+
+
+def test_upi_id_case_does_not_matter_and_real_app_qr_formats_verify():
+    """GPay/PhonePe/Paytm/BHIM print different QR shapes; a registered shop must read Verified in all of them."""
+    h = login("bmta")
+    c.post("/api/issuer/merchants", headers=h, json={
+        "display_name": "Case Stall (demo)", "mcc": "5814", "vpa": "CaseStall@FAM",
+        "outlet": {"names": {"en": "Case Stall"}, "lat": 12.81, "lon": 74.88, "msid": "CASE01"}})
+    for qr in ("upi://pay?pa=casestall@fam&pn=Case%20Stall&cu=INR",                       # plain (BHIM, GPay personal)
+               "upi://pay?pa=CASESTALL@FAM&pn=CASE%20STALL&cu=INR",                       # uppercase (printed stickers)
+               "UPI://pay?pa=casestall@fam&pn=Case+Stall&mc=5814&mode=02&orgid=000000&cu=INR",  # merchant QR
+               "upi://pay?pa=casestall@fam&pn=Case%20Stall&am=1.00&tr=ORD123&tn=Tea&cu=INR"):   # fixed amount
+        r = c.post("/api/checks", json={"qr_raw": qr}).json()["result"]
+        assert r["signal"]["state"] == "VERIFIED", (qr, r["signal"])
+        assert r["parsed"]["pa"] == "casestall@fam"
+    assert c.get("/api/registry/CaseStall@Fam").status_code == 200
+    dup = c.post("/api/issuer/merchants", headers=h, json={"display_name": "Dup", "mcc": "5814", "vpa": "casestall@fam",
+                                                          "outlet": {"names": {"en": "Dup"}, "lat": 12.8, "lon": 74.8, "msid": "DUP01"}})
+    assert dup.status_code == 409

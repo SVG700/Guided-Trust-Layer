@@ -40,3 +40,10 @@ export function metres(a: { lat: number; lon: number }, b: { lat: number; lon: n
 }
 export const nearestOutlet = (outlets: DirOutlet[], lat: number, lon: number) =>
   outlets.find((o) => metres({ lat, lon }, o) <= o.radius_m)?.outlet_id ?? "";
+
+/** The registered shop the phone is standing in, or "" (no fix in 5 s, denied, or not inside any circle). */
+export const outletHere = (outlets: DirOutlet[]) => new Promise<string>((done) => {
+  if (!navigator.geolocation || !outlets.length) return done("");
+  navigator.geolocation.getCurrentPosition((p) => done(nearestOutlet(outlets, p.coords.latitude, p.coords.longitude)),
+    () => done(""), { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 });
+});

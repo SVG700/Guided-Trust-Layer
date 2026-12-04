@@ -272,7 +272,7 @@ _dir_cache: list = []
 @router.get("/registry/{vpa}")
 def registry_record(vpa: str, db: DB = Depends(get_db)):
     """Who vouches for this VPA, its outlet, and the merchant's previous/new destinations (Payee Continuity)."""
-    return signed(public_record(db, vpa) or _404())
+    return signed(public_record(db, vpa.lower()) or _404())
 
 
 def _404():

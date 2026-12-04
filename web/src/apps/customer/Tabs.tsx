@@ -71,6 +71,12 @@ export function Settings({ lang, setLang, scale, setScale, contact, me }:
         <p className="eyebrow">Regular payees (Payee Continuity)</p>
         {regularPayees().map((r) => <div key={r.vpa} className="row between"><span>{r.name}</span><span className="mono faint">{r.vpa}</span></div>)}
       </div>
+      <div className="card tight stack">
+        <p className="eyebrow">Your data</p>
+        <p className="small"><b>Stays on this phone:</b> your location, payment history, regular payees.</p>
+        <p className="small"><b>Sent for a check:</b> the QR text, the amount, and a few yes/no answers (at a registered shop? is this QR registered here? on a call?).</p>
+        <p className="small"><b>Never sent:</b> your UPI PIN, bank account, contacts or GPS coordinates. Money goes through your own UPI app, never through us.</p>
+      </div>
     </div>
   );
 }

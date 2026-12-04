@@ -127,6 +127,7 @@ class ChangeIn(Strict):
 @router.post("/change-requests")
 def request_change(req: ChangeIn, user: User = Depends(merchant_only), db: DB = Depends(get_db)):
     m = _merchant(db, user)
+    req.old_vpa, req.new_vpa = req.old_vpa.strip().lower(), req.new_vpa.strip().lower()
     if req.old_vpa not in {d.vpa for d in m.destinations if d.status == "active"}:
         raise HTTPException(422, "old account is not one of your active accounts")
     if not VPA.match(req.new_vpa) or db.query(Destination).filter_by(vpa=req.new_vpa).first():

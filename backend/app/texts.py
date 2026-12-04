@@ -33,7 +33,7 @@ LINE = {
                 "hi": "{payee} अब इस खाते का उपयोग नहीं करते। उनका मौजूदा QR माँगें।"},
     "stale": {"en": "We could not confirm this payee's registration right now. Check the name.", "kn": "ಈಗ ಈ ಪಾವತಿದಾರರ ನೋಂದಣಿ ದೃಢಪಡಿಸಲು ಆಗಲಿಲ್ಲ. ಹೆಸರು ನೋಡಿ.",
               "hi": "अभी इस प्राप्तकर्ता का पंजीकरण पक्का नहीं हो सका। नाम देख लें।"},
-    "category": {"en": "You said {intent}. This payee is a {category}.", "kn": "ನೀವು {intent} ಎಂದಿರಿ. ಈ ಪಾವತಿದಾರರು {category}.",
+    "category": {"en": "You said {intent}. This payee is listed as {category}.", "kn": "ನೀವು {intent} ಎಂದಿರಿ. ಈ ಪಾವತಿದಾರರು {category}.",
                  "hi": "आपने {intent} कहा। यह प्राप्तकर्ता {category} है।"},
     "amount": {"en": "You said ₹{said}. This asks for ₹{amt}.", "kn": "ನೀವು ₹{said} ಎಂದಿರಿ. ಇಲ್ಲಿ ₹{amt} ಕೇಳಲಾಗಿದೆ.",
                "hi": "आपने ₹{said} कहा। यहाँ ₹{amt} माँगे गए हैं।"},

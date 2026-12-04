@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { call, isApp, signed, type Lang, type Me } from "../../lib/api";
-import { cacheDirectory, cachedDirectory, continuity, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
+import { cacheDirectory, cachedDirectory, continuity, outletHere, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
 import { Card, Mark, Tag } from "../../ui/kit";
 import { type UpiReply } from "../../lib/upi";
@@ -55,18 +55,20 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   function start(kind: "scan" | "tap") { home(); setQr(""); setCat(null); setAmt(""); setVia(kind); setStage(kind); }
 
   async function check(o: { qr: string; cat: string | null; amt: string; offline: boolean; lang: Lang; channel: "scan" | "tap" }): Promise<Checked> {
-    const pa = qrParam(o.qr, "pa") ?? "", pn = qrParam(o.qr, "pn");
+    const pa = (qrParam(o.qr, "pa") ?? "").toLowerCase(), pn = qrParam(o.qr, "pn");  // UPI IDs are case-insensitive
     const paise = Math.round(parseFloat(o.amt) * 100) || null;
     const cont = regular ? continuity(pa, pn, o.cat) : { known_payee_changed: false, previous_merchant_id: null, previous_vpa: null };
-    setCtx({ outletId: outlet, previousVpa: cont.previous_vpa, trustedContact: me?.trusted_contact ?? "your trusted person" });
-    if (o.offline) return offlineCheck(pa, pn, paise, outlet, dir, o.lang);
+    // Where am I? The demo panel decides in scenes and the browser; the phone app asks GPS. Coordinates never leave the phone.
+    const here = outlet || (!scene && isApp() ? await outletHere(dir?.outlets ?? []) : "");
+    setCtx({ outletId: here, previousVpa: cont.previous_vpa, trustedContact: me?.trusted_contact ?? "your trusted person" });
+    if (o.offline) return offlineCheck(pa, pn, paise, here, dir, o.lang);
     try {
       const r = await signed<Checked>("/checks", {
         qr_raw: o.qr, channel: sensors.qr_from_image ? "image" : o.channel, amount_paise: paise, lang: o.lang,
         intent: o.cat || paise ? { category: o.cat, max_amount_paise: paise, direction: "pay" } : null,
         context: { call_active: sensors.call_active, screen_share: sensors.screen_share, collect_request: sensors.collect_request,
                    first_time_payee: firstTime ?? !paidBefore(pa) },
-        site: site(dir?.outlets ?? [], outlet, pa), continuity: cont,
+        site: site(dir?.outlets ?? [], here, pa), continuity: cont,
       });
       logActivity({ check_id: r.check_id, at: r.issued_at, name: r.payee.display_name ?? pn ?? pa, state: r.signal.state, amount: r.amount_paise });
       return r;
@@ -110,8 +112,8 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                 lang: s.lang ?? lang, channel: "scan" as const };
     setQr(o.qr); setCat(o.cat); setAmt(o.amt); setOutlet(s.outlet ?? ""); setRegular(!!s.regular);
     setSensors({ ...NO_SENSORS, ...s.sensors }); setFirstTime(s.sensors?.first_time_payee ?? false);
-    if (s.lang) setLang(s.lang);
-    if (s.offline) setOffline(true);
+    setLang(s.lang ?? me?.lang ?? "en");  // a Kannada scene must not leave the next scenes in Kannada
+    setOffline(!!s.offline);
     setTab("home");
   }
   // play() sets state; run the check once that state has landed so check() reads the scene's sensors.

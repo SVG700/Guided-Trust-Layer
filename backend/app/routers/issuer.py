@@ -143,6 +143,7 @@ class AttestIn(Strict):
 
 
 def _attest(db, i, m, vpa, outlet_id, level, actor):
+    vpa = vpa.strip().lower()
     if not VPA.match(vpa):
         raise HTTPException(422, "invalid UPI ID")
     if db.query(Destination).filter_by(vpa=vpa).first():

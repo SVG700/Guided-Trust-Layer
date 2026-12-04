@@ -37,6 +37,8 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
   if (!d) return <div className="stage"><p className="empty">Opening envelope…</p></div>;
   const e = d.envelope, [statusText, tone] = STATUS[d.psp_status] ?? [d.psp_status, ""];
   const risky = RISKY(d), paid = d.psp_status === "success";
+  // Reconciliation is worth a second badge only when it says something the status does not ("matched", "mismatch").
+  const recon = d.recon_status && ![d.psp_status, statusText.toLowerCase()].includes(d.recon_status.toLowerCase()) ? d.recon_status : null;
 
   return (
     <div className="stage stage-in">
@@ -50,7 +52,7 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
           </div>
           <p className="display d-lg num">{rupees(e.amount_paise)}</p>
           <p className="muted">to <b>{e.payee.display_name ?? e.payee.vpa}</b></p>
-          <div className="row wrap" style={{ justifyContent: "center" }}><Tag value={tone}>{statusText}</Tag>{d.recon_status && <Tag value={d.recon_status}>{d.recon_status.toLowerCase()}</Tag>}</div>
+          <div className="row wrap" style={{ justifyContent: "center" }}><Tag value={tone}>{statusText}</Tag>{recon && <Tag value={recon}>{recon.toLowerCase()}</Tag>}</div>
         </section>
 
         {risky && !d.report && (
@@ -64,11 +66,11 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
         <section className="env-card rise" style={{ ["--d" as any]: 1 }}>
           <p className="eyebrow">Payment gateway</p>
           <dl className="kv">
-            <dt>UTR</dt><dd className="mono">{d.utr ?? "not issued yet"}</dd>
+            <dt>UTR</dt><dd className="mono">{d.utr ?? (["failed", "cancelled"].includes(d.psp_status) ? "none, payment did not complete" : "not issued yet")}</dd>
             <dt>Our reference</dt><dd className="mono">{d.tr}</dd>
             <dt>To UPI ID</dt><dd className="mono">{d.vpa}</dd>
             <dt>Approved</dt><dd>{when(d.created_at)}</dd>
-            <dt>Bank status</dt><dd>{statusText}{d.recon_status ? ` · ${d.recon_status.toLowerCase()}` : ""}</dd>
+            <dt>Bank status</dt><dd>{statusText}{recon ? ` · ${recon.toLowerCase()}` : ""}</dd>
           </dl>
           {d.events.length > 0 && <ol className="timeline">{d.events.map((ev: any, i: number) => (
             <li key={i}><span className="dot" /><span><b>{ev.type}</b> · {rupees(ev.amount_paise)} · UTR <span className="mono">{ev.utr}</span><span className="tiny faint" style={{ display: "block" }}>{when(ev.at)} · {ev.sig_valid ? "signed by gateway ✓" : "signature FAILED"}</span></span></li>

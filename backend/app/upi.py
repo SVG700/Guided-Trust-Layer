@@ -67,7 +67,7 @@ def parse(raw: str) -> ParsedQR:
     pa = q.pop("pa", "")
     if not VPA.match(pa):
         raise ParseError("QR_INVALID", "bad or missing payee address")
-    p = ParsedQR(raw=raw, pa=pa)
+    p = ParsedQR(raw=raw, pa=pa.lower())  # UPI IDs are case-insensitive; "@FAM" and "@fam" are one account
     p.pn = _clean(q.pop("pn", None), 99)
     p.tr = _clean(q.pop("tr", None), 35)
     p.tn = _clean(q.pop("tn", None), 80)

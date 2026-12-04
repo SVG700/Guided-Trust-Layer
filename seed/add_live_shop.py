@@ -20,7 +20,7 @@ from app.services import issuance  # noqa: E402
 
 if len(sys.argv) < 2 or not re.fullmatch(r"[\w.\-]{2,256}@[A-Za-z][\w]{1,63}", sys.argv[1]):
     sys.exit("usage: add_live_shop.py <real-upi-id> [shop name]   e.g. add_live_shop.py ravi@okaxis \"Team Aegis Stall\"")
-vpa, name = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "Team Aegis Stall")
+vpa, name = sys.argv[1].lower(), (sys.argv[2] if len(sys.argv) > 2 else "Team Aegis Stall")
 
 with SessionLocal() as db:
     if db.query(Destination).filter_by(vpa=vpa).first():
