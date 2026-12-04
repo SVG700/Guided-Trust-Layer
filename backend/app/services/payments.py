@@ -54,10 +54,13 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
 
 
 def upi_deeplink(p: Payment) -> str:
-    # The first build's link: tested on a real phone, money moved and arrived (4 Dec).
     name = p.envelope["payee"].get("display_name") or p.check.parsed.get("pn") or p.vpa
-    return (f"upi://pay?pa={quote(p.vpa, safe='@.')}&pn={quote(name)}&am={p.amount_paise // 100}.{p.amount_paise % 100:02d}"
-            f"&cu=INR&tr={p.tr}&tn={quote('Checked by Guided Trust')}")
+    link = f"upi://pay?pa={quote(p.vpa, safe='@.')}&pn={quote(name)}&am={p.amount_paise // 100}.{p.amount_paise % 100:02d}&cu=INR"
+    # tr (order/bill ref) and tn are merchant fields. Sent to a personal UPI ID from another app, GPay/PhonePe
+    # can treat it as a risky merchant request and refuse ("scan a valid QR"), so personal payees get the plain link.
+    if not p.check.parsed.get("mc"):
+        return link
+    return f"{link}&tr={p.tr}&tn={quote('Checked by Guided Trust')}"
 
 
 # What the payer's UPI app said when it handed control back. Reported by the phone, so not proof of payment:

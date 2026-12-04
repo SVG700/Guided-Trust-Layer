@@ -387,10 +387,13 @@ def test_report_is_emailed_through_resend(monkeypatch):
     assert headers["Authorization"] == "Bearer re_test" and pk["ref"] in payload["subject"]
 
 
-def test_upi_link_is_the_phone_tested_one():
-    r = chk("street_chai", amount_paise=2000)
+def test_upi_link_personal_payee_is_plain_merchant_keeps_ref():
+    r = chk("street_chai", amount_paise=2000)  # personal UPI ID: no merchant code in the QR
     link = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 2000}).json()["result"]["upi_deeplink"]
-    assert link.startswith("upi://pay?pa=") and "&am=20.00&cu=INR&tr=GTL" in link and link.endswith("&tn=Checked%20by%20Guided%20Trust")
+    assert link.startswith("upi://pay?pa=") and link.endswith("&am=20.00&cu=INR") and "tr=" not in link
+    r = chk("genuine_tiffin", amount_paise=12000, **HERE(True))  # merchant QR (mc=5814)
+    link = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 12000}).json()["result"]["upi_deeplink"]
+    assert "&am=120.00&cu=INR&tr=GTL" in link and link.endswith("&tn=Checked%20by%20Guided%20Trust")
 
 
 def test_upi_app_success_reply_marks_paid_with_its_reference():
