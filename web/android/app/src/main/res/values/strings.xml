@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Guided Trust</string>
-    <string name="title_activity_main">Guided Trust</string>
+    <string name="app_name">Guided Trust Layer</string>
+    <string name="title_activity_main">Guided Trust Layer</string>
     <string name="package_name">in.guidedtrust.demo</string>
     <string name="custom_url_scheme">in.guidedtrust.demo</string>
 </resources>

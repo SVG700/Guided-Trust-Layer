@@ -12,7 +12,7 @@ export function DashShell({ me, product, nav, current, onNav, title, subtitle, a
   return (
     <div className="dash">
       <aside className="card side" aria-label={`${product} navigation`}>
-        <div className="brand"><Mark /><div><b>Guided Trust</b><div className="tiny faint">{product}</div></div></div>
+        <div className="brand"><Mark /><div><b>Guided Trust Layer</b><div className="tiny faint">{product}</div></div></div>
         <nav className="stack" style={{ gap: 4 }}>
           {nav.map((n) => (
             <button key={n.key} className="nav-item" aria-current={current === n.key ? "page" : undefined} onClick={() => onNav(n.key)}>

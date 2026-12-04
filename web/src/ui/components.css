@@ -17,8 +17,8 @@
   font-weight: 600; font-size: 0.92rem; cursor: pointer; text-decoration: none; white-space: nowrap;
   transition: transform 0.15s var(--ease), background 0.15s, box-shadow 0.15s;
 }
-.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow); }
-.btn:active:not(:disabled) { transform: translateY(0); }
+@media (hover: hover) { .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow); } }
+.btn:active:not(:disabled) { transform: scale(0.97); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.ink { background: var(--ink); color: var(--on-tile); border-color: var(--ink); }
 .btn.ghost { background: transparent; border-color: transparent; }
@@ -92,8 +92,8 @@
 .scrim { position: fixed; inset: 0; background: var(--scrim); backdrop-filter: blur(4px); display: grid; place-items: end center; z-index: 50; animation: fade 0.2s; }
 @media (min-width: 720px) { .scrim { place-items: center; } }
 .sheet {
-  width: min(560px, 100%); max-height: 88vh; overflow: auto; background: var(--surface-solid); border-radius: var(--r-xl) var(--r-xl) 0 0;
-  padding: 24px; box-shadow: var(--shadow-lift); animation: rise 0.28s var(--ease);
+  width: min(560px, 100%); max-height: 88dvh; overflow: auto; background: var(--surface-solid); border-radius: var(--r-xl) var(--r-xl) 0 0;
+  padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); box-shadow: var(--shadow-lift); animation: rise var(--t-med) var(--ease); overscroll-behavior: contain;
 }
 @media (min-width: 720px) { .sheet { border-radius: var(--r-xl); } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
@@ -113,7 +113,6 @@
 
 .divider { height: 1px; background: var(--hairline); margin: 4px 0; }
 .empty { padding: 28px; text-align: center; color: var(--ink-3); font-size: 0.9rem; }
-.sim-banner { position: sticky; top: 0; z-index: 40; text-align: center; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; padding: 6px; background: var(--tile); color: var(--on-tile-2); }
 .card.dark .btn:not(.ink):not(.danger) { background: var(--tile-2); color: var(--on-tile); border-color: rgba(255, 255, 255, 0.12); }
 .card.dark .btn.ink { background: var(--on-tile); color: var(--tile); border-color: var(--on-tile); }
 .locked { opacity: 0.5; }

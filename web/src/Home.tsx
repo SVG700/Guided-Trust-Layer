@@ -21,7 +21,7 @@ export default function Home({ user, onLogin }: { user: Me | null; onLogin: (u: 
   return (
     <main style={{ maxWidth: 1180, margin: "0 auto", padding: "32px 20px 60px" }} className="stack-lg">
       <header className="row between">
-        <div className="row"><Mark size={34} /><b className="display" style={{ fontSize: "1.6rem" }}>Guided Trust</b></div>
+        <div className="row"><Mark size={34} /><b className="display" style={{ fontSize: "1.6rem" }}>Guided Trust Layer</b></div>
         {user && <div className="row"><span className="small muted">Signed in as {user.display_name}</span>
           <button className="btn sm" onClick={async () => { await logout(); location.reload(); }}>Sign out</button></div>}
       </header>

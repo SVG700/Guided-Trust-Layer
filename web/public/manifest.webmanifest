@@ -1,2 +1,2 @@
-{ "name": "Guided Trust Layer (demo)", "short_name": "Trust", "start_url": "/", "display": "standalone",
+{ "name": "Guided Trust Layer", "short_name": "Trust Layer", "start_url": "/", "display": "standalone",
   "background_color": "#FFFFFF", "theme_color": "#0B57D0", "icons": [] }

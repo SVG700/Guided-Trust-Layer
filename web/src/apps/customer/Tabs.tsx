@@ -53,26 +53,26 @@ export function Settings({ lang, setLang, scale, setScale, contact, me }:
             : <a className="btn sm ink" href="#/login">Sign in</a>}
       </div>
       <div className="card tight stack">
-        <p className="eyebrow">Language</p>
+        <h3 className="section-title">Language</h3>
         <Segmented label="Language" value={lang} onChange={setLang} options={[["en", "English"], ["kn", "ಕನ್ನಡ"], ["hi", "हिंदी"]]} />
         <p className="tiny faint">Tulu is planned next.</p>
       </div>
       <div className="card tight stack">
-        <p className="eyebrow">Text size</p>
+        <h3 className="section-title">Text size</h3>
         <Segmented label="Text size" value={scale} onChange={setScale} options={[["1", "A"], ["1.15", "A+"], ["1.3", "A++"]]} />
         <p className="tiny faint">Light and dark follow your phone's setting automatically.</p>
       </div>
       {(isApp() || server()) && <ServerField />}
       <div className="card tight stack">
-        <p className="eyebrow">Trusted person</p>
+        <h3 className="section-title">Trusted person</h3>
         <p>{contact}</p><p className="tiny faint">Gets a message only when you press "Ask someone".</p>
       </div>
       <div className="card tight stack">
-        <p className="eyebrow">Regular payees (Payee Continuity)</p>
+        <h3 className="section-title">Regular payees (Payee Continuity)</h3>
         {regularPayees().map((r) => <div key={r.vpa} className="row between"><span>{r.name}</span><span className="mono faint">{r.vpa}</span></div>)}
       </div>
       <div className="card tight stack">
-        <p className="eyebrow">Your data</p>
+        <h3 className="section-title">Your data</h3>
         <p className="small"><b>Stays on this phone:</b> your location, payment history, regular payees.</p>
         <p className="small"><b>Sent for a check:</b> the QR text, the amount, and a few yes/no answers (at a registered shop? is this QR registered here? on a call?).</p>
         <p className="small"><b>Never sent:</b> your UPI PIN, bank account, contacts or GPS coordinates. Money goes through your own UPI app, never through us.</p>
@@ -86,7 +86,7 @@ function ServerField() {
   const [v, setV] = useState(server());
   return (
     <form className="card tight stack" onSubmit={(e) => { e.preventDefault(); setServer(v); location.reload(); }}>
-      <p className="eyebrow">Server (laptop address)</p>
+      <h3 className="section-title">Server (laptop address)</h3>
       <input className="input mono" value={v} onChange={(e) => setV(e.target.value)} placeholder="http://192.168.1.5:8000" inputMode="url" autoCapitalize="off" />
       <button className="btn sm">Save and reload</button>
       <p className="tiny faint">Laptop and phone must be on the same Wi-Fi or hotspot.</p>

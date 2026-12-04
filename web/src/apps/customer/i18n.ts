@@ -4,7 +4,7 @@ import type { Lang } from "../../lib/api";
 // Kannada and Hindi need a native-speaker review before any real use.
 const T = {
   en: {
-    home: "Home", history: "History", shops: "Shops", profile: "Profile", scanPay: "Scan & Pay", tapPay: "Tap to Pay", balance: "Bank balance", credit: "Credit score", recent: "Recent payments", report: "Report a problem", pointCamera: "Point at the QR", holdNear: "Hold near the shop's tag", verifying: "Checking this payee", opening: "Opening your UPI app", done: "Done",
+    home: "Home", history: "History", shops: "Shops", profile: "Profile", scanPay: "Scan & Pay", tapPay: "Tap to Pay", balance: "Bank balance", recent: "Recent payments", report: "Report a problem", pointCamera: "Point at the QR", holdNear: "Hold near the shop's tag", verifying: "Checking this payee", opening: "Opening your UPI app", done: "Done",
     pay: "Pay", nearby: "Nearby", activity: "Activity", settings: "Settings",
     hello: "Check before you pay", scan: "Scan QR", demoQr: "Demo QR", pick: "Pick a QR",
     forWhat: "What is this payment for?", howMuch: "How much do you mean to pay?", say: "Say it",
@@ -15,7 +15,7 @@ const T = {
     nearbyTitle: "Verified shops nearby", useLocation: "Use my location", offline: "Offline",
   },
   kn: {
-    home: "ಮುಖಪುಟ", history: "ಇತಿಹಾಸ", shops: "ಅಂಗಡಿಗಳು", profile: "ಪ್ರೊಫೈಲ್", scanPay: "ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಪಾವತಿಸಿ", tapPay: "ಟ್ಯಾಪ್ ಮಾಡಿ ಪಾವತಿಸಿ", balance: "ಬ್ಯಾಂಕ್ ಬ್ಯಾಲೆನ್ಸ್", credit: "ಕ್ರೆಡಿಟ್ ಸ್ಕೋರ್", recent: "ಇತ್ತೀಚಿನ ಪಾವತಿಗಳು", report: "ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ", pointCamera: "QR ಕಡೆ ಕ್ಯಾಮೆರಾ ಹಿಡಿಯಿರಿ", holdNear: "ಅಂಗಡಿಯ ಟ್ಯಾಗ್ ಹತ್ತಿರ ಹಿಡಿಯಿರಿ", verifying: "ಪಾವತಿದಾರರನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದೆ", opening: "ನಿಮ್ಮ UPI ಆ್ಯಪ್ ತೆರೆಯುತ್ತಿದೆ", done: "ಮುಗಿದಿದೆ",
+    home: "ಮುಖಪುಟ", history: "ಇತಿಹಾಸ", shops: "ಅಂಗಡಿಗಳು", profile: "ಪ್ರೊಫೈಲ್", scanPay: "ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಪಾವತಿಸಿ", tapPay: "ಟ್ಯಾಪ್ ಮಾಡಿ ಪಾವತಿಸಿ", balance: "ಬ್ಯಾಂಕ್ ಬ್ಯಾಲೆನ್ಸ್", recent: "ಇತ್ತೀಚಿನ ಪಾವತಿಗಳು", report: "ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ", pointCamera: "QR ಕಡೆ ಕ್ಯಾಮೆರಾ ಹಿಡಿಯಿರಿ", holdNear: "ಅಂಗಡಿಯ ಟ್ಯಾಗ್ ಹತ್ತಿರ ಹಿಡಿಯಿರಿ", verifying: "ಪಾವತಿದಾರರನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದೆ", opening: "ನಿಮ್ಮ UPI ಆ್ಯಪ್ ತೆರೆಯುತ್ತಿದೆ", done: "ಮುಗಿದಿದೆ",
     pay: "ಪಾವತಿ", nearby: "ಹತ್ತಿರ", activity: "ಚಟುವಟಿಕೆ", settings: "ಸೆಟ್ಟಿಂಗ್",
     hello: "ಪಾವತಿಸುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ", scan: "QR ಸ್ಕ್ಯಾನ್", demoQr: "ಡೆಮೊ QR", pick: "QR ಆಯ್ಕೆಮಾಡಿ",
     forWhat: "ಈ ಪಾವತಿ ಯಾವುದಕ್ಕೆ?", howMuch: "ಎಷ್ಟು ಪಾವತಿಸಬೇಕು?", say: "ಹೇಳಿ",
@@ -26,7 +26,7 @@ const T = {
     nearbyTitle: "ಹತ್ತಿರದ ಪರಿಶೀಲಿತ ಅಂಗಡಿಗಳು", useLocation: "ನನ್ನ ಸ್ಥಳ ಬಳಸಿ", offline: "ಆಫ್‌ಲೈನ್",
   },
   hi: {
-    home: "होम", history: "इतिहास", shops: "दुकानें", profile: "प्रोफ़ाइल", scanPay: "स्कैन करें, भुगतान करें", tapPay: "टैप करके भुगतान", balance: "बैंक बैलेंस", credit: "क्रेडिट स्कोर", recent: "हाल के भुगतान", report: "समस्या की रिपोर्ट करें", pointCamera: "QR की ओर कैमरा रखें", holdNear: "दुकान के टैग के पास रखें", verifying: "प्राप्तकर्ता की जाँच हो रही है", opening: "आपका UPI ऐप खुल रहा है", done: "हो गया",
+    home: "होम", history: "इतिहास", shops: "दुकानें", profile: "प्रोफ़ाइल", scanPay: "स्कैन करें, भुगतान करें", tapPay: "टैप करके भुगतान", balance: "बैंक बैलेंस", recent: "हाल के भुगतान", report: "समस्या की रिपोर्ट करें", pointCamera: "QR की ओर कैमरा रखें", holdNear: "दुकान के टैग के पास रखें", verifying: "प्राप्तकर्ता की जाँच हो रही है", opening: "आपका UPI ऐप खुल रहा है", done: "हो गया",
     pay: "भुगतान", nearby: "आसपास", activity: "गतिविधि", settings: "सेटिंग",
     hello: "भुगतान से पहले जाँचें", scan: "QR स्कैन", demoQr: "डेमो QR", pick: "QR चुनें",
     forWhat: "यह भुगतान किसके लिए है?", howMuch: "कितना भुगतान करना है?", say: "बोलिए",

@@ -13,6 +13,9 @@ body {
 }
 h1, h2, h3, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
+button, a, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+html.device { -webkit-user-select: none; user-select: none; }  /* app, not a page: long-press must not select labels */
+html.device input, html.device textarea, html.device .mono, html.device .selectable { -webkit-user-select: text; user-select: text; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
 ::selection { background: var(--ink); color: var(--on-tile); }
@@ -39,4 +42,7 @@ a { color: inherit; }
 .grow { flex: 1; min-width: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* Reduced motion: no travel, no loops. State changes still fade so feedback stays readable. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-property: opacity, color, background-color, border-color !important; transition-duration: 120ms !important; }
+}

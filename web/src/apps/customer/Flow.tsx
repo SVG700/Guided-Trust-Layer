@@ -63,7 +63,7 @@ export function ScanStage({ lang, live, onCode, onClose }: { lang: Lang; live: L
           {locked && <svg className="vf-tick" viewBox="0 0 48 48"><path d="M13 25 L21 33 L36 16" /></svg>}
         </div>
         <p className="vf-hint" aria-live="polite">{locked ? label(locked) : t(lang, "pointCamera")}</p>
-        {cam !== "on" && <p className="vf-sub">{cam === "denied" ? "Camera not allowed. Allow it in phone Settings → Apps → Guided Trust → Permissions, or pick a demo QR below."
+        {cam !== "on" && <p className="vf-sub">{cam === "denied" ? "Camera not allowed. Allow it in phone Settings → Apps → Guided Trust Layer → Permissions, or pick a demo QR below."
           : cam === "failed" ? "Camera didn't start. Close other camera apps and try again, or pick a demo QR below."
           : canScan() ? "Starting camera…" : "This browser can't scan. Pick a demo QR below."}</p>}
         {(cam === "denied" || cam === "failed") && <button className="btn ghost on-dark" onClick={() => setCamTry((n) => n + 1)}>Try camera again</button>}

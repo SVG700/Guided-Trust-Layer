@@ -23,7 +23,6 @@ export default function App() {
 
   return (
     <>
-      <div className="sim-banner">Demo · demo shops are fictional · only the LIVE shop moves real money</div>
       {page}
       <Toaster />
     </>

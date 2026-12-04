@@ -142,7 +142,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
           {flow ?? (envelope ? <EnvelopeView id={envelope.id} lang={lang} onClose={() => setEnvelope(null)} /> : (
             <>
               <header className="app-bar">
-                <div className="row" style={{ gap: 8 }}><Mark size={26} /><b style={{ fontSize: "0.95rem" }}>Guided Trust</b></div>
+                <div className="row brand-mark"><Mark size={28} /><b>Guided Trust Layer</b></div>
                 <div className="row" style={{ gap: 6 }}>
                   {offline && <Tag value="CAUTION">{t(lang, "offline")}</Tag>}
                   <button className="avatar sm" onClick={() => setTab("profile")} aria-label="Profile">{(me?.display_name ?? "G")[0]}</button>
