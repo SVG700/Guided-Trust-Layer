@@ -127,6 +127,8 @@
 .pulse { position: absolute; top: -4px; left: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 4px var(--shade); animation: travel 1.2s var(--ease) infinite; }
 @keyframes travel { from { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { left: calc(100% - 10px); opacity: 0; } }
 .lock-row { display: flex; gap: 10px; align-items: flex-start; text-align: left; margin-top: 14px; padding: 12px 14px; border-radius: var(--r-md); background: var(--shade); font-size: 0.84rem; color: var(--ink-2); }
+.manual-pay summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.manual-pay ol { display: grid; gap: 6px; padding-left: 18px; margin: 4px 0 0; }
 .sim-upi { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-md); border: 1.5px dashed var(--hairline-strong); }
 
 /* Envelope / receipt */

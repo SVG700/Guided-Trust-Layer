@@ -3,7 +3,7 @@ import { call, isApp, type Lang } from "../../lib/api";
 import { rupees } from "../../lib/format";
 import { canTap, readTag } from "../../lib/nfc";
 import { canScan, startScan } from "../../lib/scan";
-import { canPayForResult, forResult, payForResult, UTR, type UpiReply } from "../../lib/upi";
+import { canPayForResult, forResult, openWithChooser, payForResult, UTR, type UpiReply } from "../../lib/upi";
 import { canListen, listen } from "../../lib/voice";
 import { Icons } from "../../ui/Shell";
 import { Mark } from "../../ui/kit";
@@ -273,6 +273,8 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
       .catch((e) => setUpiErr(String(e?.message ?? e).includes("NO_UPI_APP") ? "No UPI app found on this phone." : String(e?.message ?? e)));
   }
   const utrOk = !utr || UTR.test(utr);
+  const [copied, setCopied] = useState("");
+  function copy(v: string) { opened.current = true; navigator.clipboard?.writeText(v).then(() => setCopied(v)).catch(() => setCopied("")); }
 
   return (
     <div className="stage stage-in">
@@ -300,7 +302,17 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
             <button className="btn grow" disabled={busy || !utrOk} onClick={() => go("failure", undefined, utr || undefined)}>It failed</button>
             <button className="btn grow" disabled={busy} onClick={() => go("cancel")}>I didn't pay</button>
           </div>
-          <a className="btn ghost sm" href={link} onClick={() => { opened.current = true; }}>Try the UPI app again</a>
+          <p className="tiny faint">Payment failed? Your bank or UPI app declined it, not this check. Try another way:</p>
+          <button className="btn block" disabled={busy} onClick={() => { opened.current = true; setBack(false);
+            openWithChooser(link).catch(() => { location.href = link; }); }}>Pay with another UPI app</button>
+          <details className="manual-pay">
+            <summary>Pay by typing the UPI ID (works in every UPI app)</summary>
+            <ol className="tiny">
+              <li>Copy the UPI ID: <b className="mono">{e.payee.vpa}</b> <button className="btn ghost sm" onClick={() => copy(e.payee.vpa)}>{copied === e.payee.vpa ? "Copied" : "Copy"}</button></li>
+              <li>Open any UPI app → <b>Pay to UPI ID</b> → paste it. Check the name shown is <b>{e.payee.display_name ?? e.payee.vpa}</b>.</li>
+              <li>Pay exactly <b>{rupees(e.amount_paise)}</b>, then come back here and tap <b>Yes, paid</b>.</li>
+            </ol>
+          </details>
         </div> : <>
         <a className="btn ink lg block" href={link} onClick={(ev) => { opened.current = true; if (forResult && canPayForResult()) { ev.preventDefault(); openUpi(); } }}>Open UPI app</a>
         {upiErr && <p className="notice bad" role="alert">{upiErr}</p>}

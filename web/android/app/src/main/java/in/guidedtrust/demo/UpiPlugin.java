@@ -28,6 +28,23 @@ public class UpiPlugin extends Plugin {
         }
     }
 
+    /** Plain open (no result: opening for result made UPI apps decline personal payees), always via the app chooser,
+     *  so a payer whose default UPI app fails can pick another one. */
+    @PluginMethod
+    public void open(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!url.startsWith("upi://pay")) { call.reject("not a upi://pay link"); return; }
+        Intent pay = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        Intent chooser = Intent.createChooser(pay, "Pay with");
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(chooser);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("NO_UPI_APP");
+        }
+    }
+
     @ActivityCallback
     private void paid(PluginCall call, ActivityResult result) {
         JSObject out = new JSObject();

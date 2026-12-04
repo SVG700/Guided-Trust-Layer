@@ -4,7 +4,13 @@ import { isApp } from "./api";
 
 export interface UpiReply { status: "success" | "submitted" | "pending" | "failure" | "cancelled" | "unknown"; response: string }
 
-const Upi = registerPlugin<{ pay(o: { url: string }): Promise<{ resultCode: number; response: string | null; extras: Record<string, string | null> }> }>("Upi");
+const Upi = registerPlugin<{
+  pay(o: { url: string }): Promise<{ resultCode: number; response: string | null; extras: Record<string, string | null> }>;
+  open(o: { url: string }): Promise<void>;
+}>("Upi");
+
+/** Shows the "Pay with" list every time, so the payer can switch UPI app when one fails. */
+export const openWithChooser = (url: string) => Upi.open({ url });
 
 export const canPayForResult = () => isApp() && /Android/i.test(navigator.userAgent);
 
