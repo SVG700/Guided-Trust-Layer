@@ -4,7 +4,7 @@ DEMO. Every demo payee is fictional and no money moves, except payments to a LIV
 
 A trust layer for UPI: local associations, banks and institutions vouch for the shops they know; any UPI app can then check that a QR belongs to that shop, at that counter, for what the payer meant to pay.
 
-**Right now only the payer app is open** (`#/`). The shop owner, issuer and bank apps are locked (code kept in `web/src/apps/`); see `web/src/App.tsx`.
+Five apps in one bundle, all live on one backend: the payer app, the shop owner app, the issuer portal, the bank trust desk and **Sandbox UPI** (a demo UPI app with a pretend bank account, so the whole loop runs without real money). For a projector, open **`#/stage`**: the payer phone beside the bank, shop and issuer consoles, so one action (a swapped sticker, a revoked shop, a bank risk flag) visibly reaches every screen. Pitch notes: `JUDGES_BRIEF.md`.
 
 One payment, layer by layer:
 
@@ -15,12 +15,16 @@ One payment, layer by layer:
 5. **Envelope**: every payment keeps a sealed, signed envelope with the gateway details (UTR, reference, status, reconciliation).
 6. **Report**: one tap sends the envelope, the warning shown and the evidence hash to the bank fraud desk and a pre-filled 1930 complaint (simulated), with Call 1930 and cybercrime.gov.in links.
 
-Light and dark themes follow the phone. Bank balance and credit score on the home screen are clearly-labelled demo values (real ones need the UPI app / Account Aggregator and a credit bureau).
+Light and dark themes follow the phone. The bank balance on the home screen is a clearly-labelled demo value (a real one needs the UPI app or Account Aggregator).
 
 | App | URL | Demo user |
 |---|---|---|
 | Payer (mobile) | `#/` | asha, lakshmi (or no sign-in); sign in at `#/login` |
-| Shop owner, Issuer portal, Bank console | locked for now | kirana, bmta, bankadmin |
+| Shop owner | `#/merchant` | kirana, carpark, tiffin |
+| Issuer portal | `#/issuer` | bmta, acquirer, greenview |
+| Bank trust desk (incl. Intelligence: risk feed in, DPIP-style signals out, business case, AI case notes) | `#/bank` | bankadmin |
+| Stage view (projector) | `#/stage` | signs each pane in by itself |
+| Sandbox UPI | `#/sandbox` in a browser; its own launcher icon in the APK | no sign-in; demo PIN of your choice |
 
 All demo users share the test password in `seed/scenes.json` (`demo_password`). The home page has one-click "Open as demo user" buttons.
 
@@ -60,7 +64,7 @@ Printable demo QRs: `backend/.venv/bin/python seed/make_qrs.py`, then print `see
 
 PostgreSQL: `docker compose up` (API on :8000, web on :5173). Not yet run end to end; SQLite is the tested path.
 
-Tests: `backend/.venv/bin/pytest -q tests` (80 tests). Type check: `cd web && npx tsc`.
+Tests: `backend/.venv/bin/pytest -q tests` (94 tests). Type check: `cd web && npx tsc`.
 
 ## Android app (APK) for the judges
 
@@ -80,7 +84,9 @@ cd backend && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 **Fraud report e-mail.** Copy `backend/.env.example` to `backend/.env`, put in your Gmail address and a Gmail App Password (Google Account → Security → 2-Step Verification → App passwords), restart the API. Reports then arrive in that inbox, standing in for the bank fraud desk and 1930.
 
-## The 20 demo scenarios
+Between demo runs: the stage view's **Reset demo** button (or `backend/.venv/bin/python seed/reset_demo_moments.py`) clears bank risk flags and re-issues shops revoked during the demo, keeping history.
+
+## The 21 demo scenarios
 
 On the payer app, the panel to the right of the phone runs each one for real through the API.
 
@@ -98,16 +104,17 @@ On the payer app, the panel to the right of the phone runs each one for real thr
 | 10 | On a call, someone coaching you (Kannada) | Caution, 30 s hold enforced by the server, Ask someone |
 | 11 | "Scan to receive" money | Caution: you are SENDING |
 | 12 | Regular payee, new account | Caution hold: previous vs new account side by side |
-| 13 | Shop owner plate alert | Locked with the shop owner app |
-| 14 | Fake payment screenshot | Locked with the shop owner app |
+| 13 | Shop owner plate alert | Shop owner app: alert |
+| 14 | Fake payment screenshot | Shop owner app: no credit found |
 | 15 | Payment pending | Pending, reconciles later |
 | 16 | Payment succeeds | Matched |
 | 17 | Payment reversed | Reversed |
 | 18 | Chain pharmacy, one VPA for all outlets | Verified; cloned store id → Caution |
 | 19 | New merchant, no payment history | Verified on the issuer's word |
 | 20 | No internet at the shop | Offline check against the saved, signed shop list |
+| 21 | Bank flags a mule account | Not confirmed; after the bank pushes its risk feed (Intelligence), Stop advised |
 
-Every check and payment is recorded with its evidence pack and audit trail (bank console locked for now).
+Every check and payment is recorded with its evidence pack and audit trail (bank trust desk → Checks, Audit).
 
 ## Deploy online
 Render (app + API) and Supabase (database): see [DEPLOY.md](DEPLOY.md).

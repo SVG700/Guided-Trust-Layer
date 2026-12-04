@@ -110,7 +110,10 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   }
 
   function play(s: Scenario) {
-    if (s.then === "merchant") return;
+    // Shop-owner scenes: 13 runs its check here (that raises the owner's alert); 14 happens in the shop owner app only.
+    // Inside the stage view the shop owner pane is already on screen; on its own, open it in a new tab.
+    if (s.then === "merchant" && window === window.top) open("/?pane=merchant#/merchant", "_blank");
+    if (s.then === "merchant" && !s.qr) { home(); setScene(s); return; }
     home(); setScene(s);
     const o = { qr: s.qr ? QRS[s.qr] : "", cat: s.category ?? null, amt: s.rupees ? String(s.rupees) : "", offline: !!s.offline,
                 lang: s.lang ?? lang, channel: "scan" as const };
@@ -216,10 +219,10 @@ function DemoPanel({ scene, play, outlet, setOutlet, sensors, setSensors, offlin
       <Card title="Demo scenarios" action={<span className="tiny faint">tap to run for real</span>}>
         <div className="stack" style={{ gap: 2 }}>
           {SCENARIOS.map((s) => (
-            <button key={s.n} className="scenario" aria-current={scene?.n === s.n} disabled={s.then === "merchant"} onClick={() => play(s)}>
+            <button key={s.n} className="scenario" aria-current={scene?.n === s.n} onClick={() => play(s)}>
               <span className="n">{s.n}</span>
               <span><span style={{ fontWeight: 600, display: "block" }}>{s.title}</span>
-                <span className="tiny faint">{s.then === "merchant" ? "Shop owner app is locked for now" : s.expect}</span></span>
+                <span className="tiny faint">{s.expect}</span></span>
             </button>
           ))}
         </div>
