@@ -27,7 +27,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
 
   // the payment being made
   const [stage, setStage] = useState<Stage | null>(null);
-  const [via, setVia] = useState<"scan" | "tap">("scan");
+  const [via, setVia] = useState<"scan" | "tap" | "typed">("scan");
   const [qr, setQr] = useState("");
   const [cat, setCat] = useState<string | null>(null);
   const [amt, setAmt] = useState("");
@@ -53,8 +53,10 @@ export default function CustomerApp({ me }: { me: Me | null }) {
 
   function home() { setStage(null); setRes(null); setPaid(null); setJob(null); setEnvelope(null); setScene(null); }
   function start(kind: "scan" | "tap") { home(); setQr(""); setCat(null); setAmt(""); setVia(kind); setStage(kind); }
+  // A typed UPI ID goes through the same check as a scanned QR, straight to "how much and what for".
+  function payId(id: string) { home(); setQr(`upi://pay?pa=${encodeURIComponent(id).replace("%40", "@")}&cu=INR`); setCat(null); setAmt(""); setVia("typed"); setStage("intent"); }
 
-  async function check(o: { qr: string; cat: string | null; amt: string; offline: boolean; lang: Lang; channel: "scan" | "tap" }): Promise<Checked> {
+  async function check(o: { qr: string; cat: string | null; amt: string; offline: boolean; lang: Lang; channel: "scan" | "tap" | "typed" }): Promise<Checked> {
     const pa = (qrParam(o.qr, "pa") ?? "").toLowerCase(), pn = qrParam(o.qr, "pn");  // UPI IDs are case-insensitive
     const paise = Math.round(parseFloat(o.amt) * 100) || null;
     const cont = regular ? continuity(pa, pn, o.cat) : { known_payee_changed: false, previous_merchant_id: null, previous_vpa: null };
@@ -149,7 +151,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                 </div>
               </header>
               <div className="tab-body" key={tab}>
-                {tab === "home" && <HomeTab me={me} lang={lang} onScan={() => start("scan")} onTap={() => start("tap")}
+                {tab === "home" && <HomeTab me={me} lang={lang} onScan={() => start("scan")} onTap={() => start("tap")} onPayId={payId}
                                             onOpen={(id) => setEnvelope({ id, fresh: false })} onAll={() => setTab("history")} />}
                 {tab === "history" && <History lang={lang} onOpen={(id) => setEnvelope({ id, fresh: false })} />}
                 {tab === "shops" && <Nearby dir={dir} lang={lang} offline={offline} />}

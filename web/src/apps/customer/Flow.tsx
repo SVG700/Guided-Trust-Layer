@@ -309,7 +309,7 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
             <summary>Pay by typing the UPI ID (works in every UPI app)</summary>
             <ol className="tiny">
               <li>Copy the UPI ID: <b className="mono">{e.payee.vpa}</b> <button className="btn ghost sm" onClick={() => copy(e.payee.vpa)}>{copied === e.payee.vpa ? "Copied" : "Copy"}</button></li>
-              <li>Open any UPI app → <b>Pay to UPI ID</b> → paste it. Check the name shown is <b>{e.payee.display_name ?? e.payee.vpa}</b>.</li>
+              <li>Open any UPI app → <b>Pay to UPI ID</b> → paste it. Your UPI app shows the bank account holder's name, which can differ from the shop name.</li>
               <li>Pay exactly <b>{rupees(e.amount_paise)}</b>, then come back here and tap <b>Yes, paid</b>.</li>
             </ol>
           </details>

@@ -9,9 +9,13 @@ import { activity } from "./Tabs";
 // Demo money data. In a real build the balance comes from the bank via the UPI app (needs UPI PIN) or the Account Aggregator.
 const DEMO = { balance_paise: 2458040, account: "Demo Bank ••4821" };
 
-export default function HomeTab({ me, lang, onScan, onTap, onOpen, onAll }: {
-  me: Me | null; lang: Lang; onScan: () => void; onTap: () => void; onOpen: (paymentId: string) => void; onAll: () => void;
+const UPI_ID = /^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9]{2,64}$/;  // same rule as the server's parser
+
+export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAll }: {
+  me: Me | null; lang: Lang; onScan: () => void; onTap: () => void; onPayId: (id: string) => void; onOpen: (paymentId: string) => void; onAll: () => void;
 }) {
+  const [id, setId] = useState("");
+  const [idErr, setIdErr] = useState("");
   const items = activity();
   const [sheet, setSheet] = useState(false);
   const today = new Date();
@@ -27,7 +31,21 @@ export default function HomeTab({ me, lang, onScan, onTap, onOpen, onAll }: {
         <p className="small faint">{today.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
       </div>
 
-      <div className="hero-grid rise" style={{ ["--d" as any]: 1 }}>
+      <form className="upi-search rise" style={{ ["--d" as any]: 1 }} role="search" noValidate
+            onSubmit={(e) => { e.preventDefault(); const v = id.trim().toLowerCase();
+              if (UPI_ID.test(v)) { setIdErr(""); onPayId(v); } else setIdErr("Enter a UPI ID like name@okaxis"); }}>
+        <label className="upi-field">
+          <span className="sr-only">Pay to a UPI ID</span>
+          <span className="at" aria-hidden="true">@</span>
+          <input value={id} onChange={(e) => { setId(e.target.value); setIdErr(""); }} placeholder="Pay to UPI ID, e.g. name@okaxis"
+                 inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+                 aria-invalid={!!idErr} aria-describedby={idErr ? "upi-id-err" : undefined} />
+          <button className="btn ink sm" disabled={!id.trim()}>Check</button>
+        </label>
+        {idErr && <p id="upi-id-err" className="small field-err" role="alert">{idErr}</p>}
+      </form>
+
+      <div className="hero-grid rise" style={{ ["--d" as any]: 2 }}>
         <button className="hero-tile scan" onClick={onScan}>
           <span className="scan-glyph" aria-hidden="true"><i /><i /><i /><i /><b /></span>
           <span className="hero-label">{t(lang, "scanPay")}</span>
@@ -40,12 +58,12 @@ export default function HomeTab({ me, lang, onScan, onTap, onOpen, onAll }: {
         </button>
       </div>
 
-      <button className="balance-row rise" style={{ ["--d" as any]: 2 }} onClick={() => setSheet(true)}>
+      <button className="balance-row rise" style={{ ["--d" as any]: 3 }} onClick={() => setSheet(true)}>
         <span><span className="small muted">{t(lang, "balance")}</span><span className="masked num">₹ ••••••</span></span>
         <span className="small faint">Tap to check</span>
       </button>
 
-      <section className="card tight rise" style={{ ["--d" as any]: 3 }}>
+      <section className="card tight rise" style={{ ["--d" as any]: 4 }}>
         <div className="section-head"><h3>Protected this week</h3><p className="small faint">{items.length} checks · {warned} warnings</p></div>
         <div className="mini-bars" role="img" aria-label={`Checks per day: ${perDay.join(", ")}`}>
           {perDay.map((n, i) => (
@@ -57,7 +75,7 @@ export default function HomeTab({ me, lang, onScan, onTap, onOpen, onAll }: {
         </div>
       </section>
 
-      <section className="stack rise" style={{ ["--d" as any]: 4, gap: 8 }}>
+      <section className="stack rise" style={{ ["--d" as any]: 5, gap: 8 }}>
         <div className="row between"><h3 className="section-title">{t(lang, "recent")}</h3>{items.length > 0 && <button className="btn ghost sm" onClick={onAll}>View all</button>}</div>
         {!recent.length && <p className="tiny faint">Your payment envelopes will appear here.</p>}
         {recent.map((a) => (
@@ -69,7 +87,7 @@ export default function HomeTab({ me, lang, onScan, onTap, onOpen, onAll }: {
         ))}
       </section>
 
-      <p className="tip rise" style={{ ["--d" as any]: 5 }}>{Icons.shield}{t(lang, "neverShare")}</p>
+      <p className="tip rise" style={{ ["--d" as any]: 6 }}>{Icons.shield}{t(lang, "neverShare")}</p>
 
       <Sheet open={sheet} onClose={() => setSheet(false)} title={t(lang, "balance")}><Balance /></Sheet>
     </div>

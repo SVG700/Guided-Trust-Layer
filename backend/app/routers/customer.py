@@ -53,7 +53,7 @@ class ContinuityIn(Strict):
 
 class CheckIn(Strict):
     qr_raw: str = Field(max_length=2048)
-    channel: Literal["scan", "tap", "image", "link"] = "scan"
+    channel: Literal["scan", "tap", "typed", "image", "link"] = "scan"  # typed = UPI ID entered by the payer
     amount_paise: int | None = Field(None, gt=0, le=10_000_000_00)
     intent: IntentIn | None = None
     context: ContextIn = ContextIn()
@@ -80,7 +80,7 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
         partner_flag=bool(m and m.partner_flag), at_enrolled_outlet=req.site.at_enrolled_outlet,
         qr_registered_here=req.site.qr_registered_here, payee_category=category, amount_paise=amount,
         intent=intent, call_active=req.context.call_active, screen_share=req.context.screen_share,
-        qr_from_image=req.context.qr_from_image or req.channel not in ("scan", "tap"),  # tap = NFC tag at the counter
+        qr_from_image=req.context.qr_from_image or req.channel not in ("scan", "tap", "typed"),  # tap = NFC tag at the counter
         first_time_payee=req.context.first_time_payee, collect_request=req.context.collect_request,
         receive_lure=q.receive_lure, typical_amount_paise=req.context.typical_amount_paise,
         known_payee_changed=changed, change_confirmed_by_issuer=confirmed,

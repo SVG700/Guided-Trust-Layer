@@ -196,6 +196,15 @@
 .tap-glyph span:nth-child(2) { animation-delay: 0.9s; }
 .tap-glyph span:nth-child(3) { animation-delay: 1.8s; }
 .greeting { display: grid; gap: 4px; }
+.upi-search { display: grid; gap: 6px; }
+.upi-field { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 6px 6px 16px; border-radius: var(--r-pill);
+  border: 1px solid var(--hairline-strong); background: var(--surface-strong); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.upi-field:focus-within { border-color: var(--ink); box-shadow: 0 0 0 4px var(--shade); }
+.upi-field .at { font-weight: 600; color: var(--ink-3); }
+.upi-field input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 1rem; font-weight: 500; color: var(--ink); }
+.upi-field input::placeholder { color: var(--ink-3); font-weight: 400; }
+.upi-field .btn { min-height: 44px; padding: 0 18px; }
+.field-err { color: var(--stop); padding-left: 16px; }
 .section-head { display: grid; gap: 2px; margin-bottom: 16px; }
 .section-head h3, .section-title { font-size: 1rem; font-weight: 600; letter-spacing: -0.005em; }
 .balance-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 18px; border-radius: var(--r-lg);
