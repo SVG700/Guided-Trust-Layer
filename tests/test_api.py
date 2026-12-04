@@ -412,3 +412,11 @@ def test_upi_app_reply_is_logged_cancel_and_failure_included():
     pid2, ev = pay(chk("street_chai", amount_paise=2000), "success")  # a gateway-confirmed result is never overwritten
     c.post(f"/api/payments/{pid2}/upi-result", json={"status": "failure", "source": "payer"})
     assert c.get(f"/api/payments/{pid2}").json()["psp_status"] == "success"
+
+
+def test_payer_typed_utr_is_logged_and_shown():
+    pid, _ = pay(chk("street_chai", amount_paise=2000))
+    assert c.post(f"/api/payments/{pid}/upi-result", json={"status": "success", "source": "payer", "utr": "12345"}).status_code == 422
+    c.post(f"/api/payments/{pid}/upi-result", json={"status": "success", "source": "payer", "utr": "433800000001"})
+    d = c.get(f"/api/payments/{pid}").json()
+    assert d["psp_status"] == "success" and d["utr"] == "433800000001" and d["upi_results"][0]["source"] == "payer"

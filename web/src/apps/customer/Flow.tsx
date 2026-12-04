@@ -3,7 +3,7 @@ import { call, isApp, type Lang } from "../../lib/api";
 import { rupees } from "../../lib/format";
 import { canTap, readTag } from "../../lib/nfc";
 import { canScan, startScan } from "../../lib/scan";
-import { canPayForResult, classicHandoff, payForResult, type UpiReply } from "../../lib/upi";
+import { canPayForResult, forResult, payForResult, UTR, type UpiReply } from "../../lib/upi";
 import { canListen, listen } from "../../lib/voice";
 import { Icons } from "../../ui/Shell";
 import { Mark } from "../../ui/kit";
@@ -239,7 +239,7 @@ export function VerifyStage({ lang, pa, job, onResult, onBack }: {
 
 // ---------- Layer 4: Hand-off to the UPI app ----------
 export function HandoffStage({ lang, p, auto, onOutcome }: {
-  lang: Lang; p: { upi_deeplink: string; envelope: any }; auto?: string; onOutcome: (kind: string, upi?: UpiReply) => void;
+  lang: Lang; p: { upi_deeplink: string; envelope: any }; auto?: string; onOutcome: (kind: string, upi?: UpiReply, utr?: string) => void;
 }) {
   const e = p.envelope;
   const link = p.upi_deeplink;
@@ -253,14 +253,26 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
     }, calm() ? 0 : 1100);
     return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  function go(kind: string, upi?: UpiReply) { setBusy(true); onOutcome(kind, upi); }
+  function go(kind: string, upi?: UpiReply, ref?: string) { setBusy(true); onOutcome(kind, upi, ref); }
   const [upiErr, setUpiErr] = useState("");
+  const [back, setBack] = useState(false);  // the payer came back from the UPI app
+  const [utr, setUtr] = useState("");
+  const opened = useRef(false);
+  useEffect(() => {  // a UPI app gives a third-party app no proof of payment, so on return we ask, and log the answer
+    const seen = () => { if (document.visibilityState === "visible" && opened.current) setBack(true); };
+    const evs = ["visibilitychange", "resume"] as const;  // "resume": Capacitor's event when the app comes back to the front
+    evs.forEach((n) => document.addEventListener(n, seen));
+    window.addEventListener("focus", seen);
+    return () => { evs.forEach((n) => document.removeEventListener(n, seen)); window.removeEventListener("focus", seen); };
+  }, []);
   function openUpi() {
-    if (classicHandoff || !canPayForResult()) { location.href = link; return; }
+    opened.current = true;
+    if (!(forResult && canPayForResult())) { location.href = link; return; }
     setUpiErr("");
-    payForResult(p.upi_deeplink).then((r) => go(r.status, r))
+    payForResult(link).then((r) => go(r.status, r))
       .catch((e) => setUpiErr(String(e?.message ?? e).includes("NO_UPI_APP") ? "No UPI app found on this phone." : String(e?.message ?? e)));
   }
+  const utrOk = !utr || UTR.test(utr);
 
   return (
     <div className="stage stage-in">
@@ -277,16 +289,29 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
         <div className="lock-row"><span>{Icons.shield}</span>Amount and payee are locked. You type your UPI PIN only inside your UPI app.</div>
       </div>
       <div className={`stage-foot ${ready ? "" : "hide"}`}>
-        <a className="btn ink lg block" href={link} onClick={(ev) => { if (canPayForResult() && !classicHandoff) { ev.preventDefault(); openUpi(); } }}>Open UPI app</a>
+        {isApp() && back ? <div className="sim-upi" role="group" aria-label="Did the payment go through?">
+          <p className="eyebrow">Back from your UPI app · did the payment go through?</p>
+          <label className="tiny faint">UPI reference (UTR), 12 digits, from your UPI app's receipt · optional
+            <input className="input mono" inputMode="numeric" maxLength={12} value={utr} placeholder="e.g. 433812345678"
+              onChange={(ev) => setUtr(ev.target.value.replace(/\D/g, ""))} aria-invalid={!utrOk} /></label>
+          {!utrOk && <p className="tiny" role="alert">The UTR has 12 digits.</p>}
+          <div className="row">
+            <button className="btn ink grow" disabled={busy || !utrOk} onClick={() => go("success", undefined, utr || undefined)}>Yes, paid</button>
+            <button className="btn grow" disabled={busy} onClick={() => go("failure")}>It failed</button>
+            <button className="btn grow" disabled={busy} onClick={() => go("cancel")}>I didn't pay</button>
+          </div>
+          <a className="btn ghost sm" href={link} onClick={() => { opened.current = true; }}>Try the UPI app again</a>
+        </div> : <>
+        <a className="btn ink lg block" href={link} onClick={(ev) => { opened.current = true; if (forResult && canPayForResult()) { ev.preventDefault(); openUpi(); } }}>Open UPI app</a>
         {upiErr && <p className="notice bad" role="alert">{upiErr}</p>}
         <div className="sim-upi">
-          <p className="eyebrow">{isApp() ? "Back from your UPI app? If this screen didn't move on by itself, tap what happened:" : "Simulated UPI app · what happened?"}</p>
+          <p className="eyebrow">{isApp() ? "Back from your UPI app? Tap what happened:" : "Simulated UPI app · what happened?"}</p>
           <div className="row">
             <button className="btn grow" disabled={busy} onClick={() => go("success")}>Paid</button>
             <button className="btn grow" disabled={busy} onClick={() => go("pending")}>Pending</button>
             <button className="btn grow" disabled={busy} onClick={() => go("failure")}>Failed</button>
           </div>
-        </div>
+        </div></>}
       </div>
     </div>
   );

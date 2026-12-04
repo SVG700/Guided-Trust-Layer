@@ -22,5 +22,7 @@ export async function payForResult(url: string): Promise<UpiReply> {
   return readReply(r.response, r.extras);
 }
 
-// Build switch VITE_GTL_UPI_CLASSIC=1: open the UPI app without waiting for its reply (the payer taps what happened).
-export const classicHandoff = import.meta.env.VITE_GTL_UPI_CLASSIC === "1";
+// Opening the UPI app *for result* made the payment fail on a real phone (4 Dec: same link, same phones; plain open paid,
+// for-result failed with no reply). So the default is a plain open; VITE_GTL_UPI_FOR_RESULT=1 turns the for-result way back on.
+export const forResult = import.meta.env.VITE_GTL_UPI_FOR_RESULT === "1";
+export const UTR = /^\d{12}$/;  // the 12-digit UPI reference (UTR / RRN) on the UPI app's receipt

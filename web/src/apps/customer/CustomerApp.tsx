@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call, signed, type Lang, type Me } from "../../lib/api";
+import { call, isApp, signed, type Lang, type Me } from "../../lib/api";
 import { cacheDirectory, cachedDirectory, continuity, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
 import { Card, Mark, Tag } from "../../ui/kit";
@@ -89,13 +89,14 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     rememberPaid(r.parsed.pa); attachPayment(r.check_id, p.payment_id, p.envelope.amount_paise);
     setPaid(p); setStage("handoff");
   }
-  async function outcome(kind: string, upi?: UpiReply) {
+  async function outcome(kind: string, upi?: UpiReply, utr?: string) {
     if (!paid) return;
-    // Log every outcome, cancel and failure included: the UPI app's own reply when we have it, else what the payer tapped.
+    // Log every outcome, cancel and failure included: the UPI app's own reply when we have it, else what the payer said.
     const status = upi?.status ?? ({ success: "success", pending: "pending", failure: "failure", cancel: "cancelled", reversal: "success" } as Record<string, string>)[kind] ?? "unknown";
-    await call(`/payments/${paid.payment_id}/upi-result`, { status, source: upi ? "upi_app" : "payer", response: upi?.response ?? "" })
+    await call(`/payments/${paid.payment_id}/upi-result`, { status, source: upi ? "upi_app" : "payer", response: upi?.response ?? "", utr: utr ?? null })
       .catch(() => {}); // a lost log line must not trap the payer on this screen
-    if (!upi) {  // no reply from a real UPI app: drive the simulated payment gateway as before
+    // Real money in the phone app: never invent gateway events. Demo scenes and the browser drive the simulated gateway.
+    if (!upi && (scene || !isApp())) {
       const seq = kind === "reversal" ? ["success", "reversal"] : kind === "cancel" ? [] : [kind];
       for (const k of seq) await call("/psp/simulate", { payment_id: paid.payment_id, kind: k });
     }

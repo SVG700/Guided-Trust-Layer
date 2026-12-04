@@ -177,6 +177,7 @@ class UpiResultIn(Strict):
     source: Literal["upi_app", "payer"]  # upi_app: the UPI app's own reply; payer: the payer tapped what happened
     response: str = Field("", max_length=1000)  # the UPI app's raw reply, kept as evidence
     app: str | None = Field(None, max_length=120)
+    utr: str | None = Field(None, pattern=r"^\d{12}$")  # typed by the payer from the UPI app's receipt
 
 
 @router.post("/payments/{payment_id}/upi-result")
@@ -186,7 +187,7 @@ def upi_result(payment_id: str, req: UpiResultIn, db: DB = Depends(get_db), user
     f = payments.upi_fields(req.response)
     detail = {"status": req.status, "source": req.source, "app": req.app, "amount_paise": p.amount_paise, "vpa": p.vpa,
               "response_code": f.get("responsecode"), "txn_id": f.get("txnid"), "txn_ref": f.get("txnref"),
-              "approval_ref": f.get("approvalrefno") or f.get("approvalref"), "raw": req.response}
+              "approval_ref": req.utr or f.get("approvalrefno") or f.get("approvalref"), "raw": req.response}
     audit.record(db, user.id if user else "anonymous", "payment.upi_result", p.id, detail)
     if p.psp_status in ("approved", "pending", "cancelled", "failed"):  # never overwrite a PSP-confirmed result
         p.psp_status = payments.UPI_STATUS[req.status]
