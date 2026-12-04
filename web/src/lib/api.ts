@@ -22,7 +22,7 @@ export async function call<T = any>(path: string, body?: unknown, method?: strin
   let r: Response;
   try {
     r = await fetch(apiUrl(path), { method: method ?? (body !== undefined ? "POST" : "GET"), headers,
-                                    body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(12000) });
+                                    body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) /* free Render wakes from sleep in ~50 s */ });
   } catch {
     // No answer in 12 s or no network: a TypeError, so callers treat it as "offline" instead of spinning forever.
     throw new TypeError(`Can't reach the server${server() ? ` at ${server()}` : ""}. Is the phone on the same Wi-Fi and the server running?`);

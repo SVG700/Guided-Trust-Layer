@@ -1,5 +1,6 @@
 """Customer app API: check a QR, understand intent, approve, place reports, directory, public registry."""
 import hashlib
+import time
 from datetime import timedelta
 from typing import Literal
 
@@ -14,6 +15,7 @@ from ..models import Check, FraudReport, Outlet, Payment, PlaceReport, User, now
 from ..schemas import Strict, signed
 from ..signing import canonical, load_or_create, sign
 from ..security import current_user
+from .. import config
 from ..services import evidence, notify
 from ..services import intent as intent_svc
 from ..services import payments
@@ -227,9 +229,17 @@ def place_report(req: PlaceReportIn, db: DB = Depends(get_db)):
 def get_directory(region: str = "mlr-demo", db: DB = Depends(get_db)):
     if region != "mlr-demo":
         raise HTTPException(404, "unknown region")
+    # The directory takes ~47 queries; across regions (Render US <-> Supabase Mumbai) that is seconds. It changes rarely.
+    if _dir_cache and time.monotonic() - _dir_cache[0] < config.DIRECTORY_CACHE_S:
+        return _dir_cache[1]
     t = now()
-    return signed({"region": region, "issued_at": t.isoformat() + "Z",
-                   "expires_at": (t + timedelta(hours=24)).isoformat() + "Z", "outlets": directory(db)})
+    out = signed({"region": region, "issued_at": t.isoformat() + "Z",
+                  "expires_at": (t + timedelta(hours=24)).isoformat() + "Z", "outlets": directory(db)})
+    _dir_cache[:] = [time.monotonic(), out]
+    return out
+
+
+_dir_cache: list = []
 
 
 @router.get("/registry/{vpa}")

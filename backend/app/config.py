@@ -36,4 +36,5 @@ MAIL_WEBHOOK = os.getenv("GTL_MAIL_WEBHOOK") or None
 MAIL_SECRET = os.getenv("GTL_MAIL_SECRET") or None
 # Or Resend (resend.com, free): with no own domain it may only mail the address the Resend account was made with.
 RESEND_API_KEY = os.getenv("GTL_RESEND_API_KEY") or None
+DIRECTORY_CACHE_S = int(os.getenv("GTL_DIRECTORY_CACHE_S", "300"))  # tests set 0
 SIMULATED = True  # every response is stamped; no real money moves
