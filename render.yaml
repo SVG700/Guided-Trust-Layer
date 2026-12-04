@@ -1,7 +1,8 @@
 # Render Blueprint: one free web service serving the app and the API. Database: Supabase (see DEPLOY.md).
 services:
   - type: web
-    name: guided-trust
+    name: guided-trust-sg
+    region: singapore  # closest Render region to the Mumbai database
     runtime: docker
     plan: free
     dockerfilePath: ./backend/Dockerfile
