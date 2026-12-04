@@ -78,6 +78,7 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
               <li key={i}><span className="dot" /><span><b>{u.status}</b> · {u.source === "upi_app" ? "reported by your UPI app" : "you told us"}
                 {u.response_code && <> · code <span className="mono">{u.response_code}</span></>}
                 {u.txn_id && <> · txn <span className="mono">{u.txn_id}</span></>}
+                {u.approval_ref && <> · UPI ref <span className="mono">{u.approval_ref}</span></>}
                 <span className="tiny faint" style={{ display: "block" }}>{when(u.at)}</span></span></li>
             ))}</ol></>}
         </section>

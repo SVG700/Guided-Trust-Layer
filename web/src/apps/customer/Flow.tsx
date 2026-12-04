@@ -291,13 +291,13 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
       <div className={`stage-foot ${ready ? "" : "hide"}`}>
         {isApp() && back ? <div className="sim-upi" role="group" aria-label="Did the payment go through?">
           <p className="eyebrow">Back from your UPI app · did the payment go through?</p>
-          <label className="tiny faint">UPI reference (UTR), 12 digits, from your UPI app's receipt · optional
+          <label className="tiny faint">UPI reference ID (UTR), 12 digits, from your UPI app's screen (paid or failed) · optional
             <input className="input mono" inputMode="numeric" maxLength={12} value={utr} placeholder="e.g. 433812345678"
               onChange={(ev) => setUtr(ev.target.value.replace(/\D/g, ""))} aria-invalid={!utrOk} /></label>
           {!utrOk && <p className="tiny" role="alert">The UTR has 12 digits.</p>}
           <div className="row">
             <button className="btn ink grow" disabled={busy || !utrOk} onClick={() => go("success", undefined, utr || undefined)}>Yes, paid</button>
-            <button className="btn grow" disabled={busy} onClick={() => go("failure")}>It failed</button>
+            <button className="btn grow" disabled={busy || !utrOk} onClick={() => go("failure", undefined, utr || undefined)}>It failed</button>
             <button className="btn grow" disabled={busy} onClick={() => go("cancel")}>I didn't pay</button>
           </div>
           <a className="btn ghost sm" href={link} onClick={() => { opened.current = true; }}>Try the UPI app again</a>
