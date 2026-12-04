@@ -11,6 +11,10 @@ if _env.exists() and not os.getenv("GTL_IGNORE_DOTENV"):
         if "=" in line and not line.lstrip().startswith("#"):
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip())
+# Values pasted into a hosting dashboard often carry a trailing newline or space: strip them.
+for _k, _v in list(os.environ.items()):
+    if (_k == "DATABASE_URL" or _k.startswith("GTL_")) and _v != _v.strip():
+        os.environ[_k] = _v.strip()
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'backend' / 'gtl.db'}")
 for _p in ("postgres://", "postgresql://"):  # Supabase/Render hand out plain URLs; SQLAlchemy needs the psycopg driver named
     if DATABASE_URL.startswith(_p):
