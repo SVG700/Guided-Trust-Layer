@@ -387,12 +387,18 @@ def test_report_is_emailed_through_resend(monkeypatch):
     assert headers["Authorization"] == "Bearer re_test" and pk["ref"] in payload["subject"]
 
 
-def test_upi_link_adds_no_merchant_fields_to_a_personal_payee():
+def test_upi_link_is_the_phone_tested_one():
     r = chk("street_chai", amount_paise=2000)
     link = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 2000}).json()["result"]["upi_deeplink"]
-    assert link.startswith("upi://pay?pa=") and "am=20.00" in link and "&cu=INR" in link
-    if "tr=" not in QR["street_chai"]:
-        assert "tr=" not in link and "tn=" not in link  # these make UPI apps decline a P2P payment
+    assert link.startswith("upi://pay?pa=") and "&am=20.00&cu=INR&tr=GTL" in link and link.endswith("&tn=Checked%20by%20Guided%20Trust")
+
+
+def test_upi_app_success_reply_marks_paid_with_its_reference():
+    pid, _ = pay(chk("street_chai", amount_paise=2000))
+    raw = "txnId=AX9&responseCode=00&Status=SUCCESS&txnRef=GTL1&ApprovalRefNo=433812345678"
+    assert c.post(f"/api/payments/{pid}/upi-result", json={"status": "success", "source": "upi_app", "response": raw}).json()["psp_status"] == "success"
+    d = c.get(f"/api/payments/{pid}").json()
+    assert d["psp_status"] == "success" and d["utr"] == "433812345678"
 
 
 def test_upi_app_reply_is_logged_cancel_and_failure_included():

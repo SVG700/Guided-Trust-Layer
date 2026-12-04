@@ -161,12 +161,14 @@ def payment_status(payment_id: str, db: DB = Depends(get_db), user: User | None 
     """The transaction envelope as the payer sees it: what was approved, and what the payment gateway reported."""
     p = _own_payment(db, payment_id, user)
     r = db.query(FraudReport).filter_by(payment_id=p.id).first()
+    upi = [{"at": a.at.isoformat() + "Z", **a.detail} for a in db.query(AuditEvent)
+           .filter_by(action="payment.upi_result", object_id=p.id).order_by(AuditEvent.seq)]
     return {"payment_id": p.id, "psp_status": p.psp_status, "recon_status": p.recon_status, "amount_paise": p.amount_paise,
             "vpa": p.vpa, "tr": p.tr, "check_id": p.check_id, "created_at": p.created_at.isoformat() + "Z",
             "envelope": p.envelope, "envelope_sig": p.envelope_sig, "user_override": p.user_override, "events": _events(p),
-            "utr": next((e.utr for e in reversed(p.events) if e.type == "success"), None),
-            "upi_results": [{"at": a.at.isoformat() + "Z", **a.detail} for a in db.query(AuditEvent)
-                            .filter_by(action="payment.upi_result", object_id=p.id).order_by(AuditEvent.seq)],
+            "utr": next((e.utr for e in reversed(p.events) if e.type == "success"), None)
+                   or next((u["approval_ref"] for u in reversed(upi) if u.get("status") == "success" and u.get("approval_ref")), None),
+            "upi_results": upi,
             "report": r and {"ref": r.id, "status": r.status, "at": r.created_at.isoformat() + "Z"}}
 
 

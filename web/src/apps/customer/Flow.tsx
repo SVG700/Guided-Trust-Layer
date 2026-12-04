@@ -3,7 +3,7 @@ import { call, isApp, type Lang } from "../../lib/api";
 import { rupees } from "../../lib/format";
 import { canTap, readTag } from "../../lib/nfc";
 import { canScan, startScan } from "../../lib/scan";
-import { canPayForResult, classicHandoff, classicLink, payForResult, type UpiReply } from "../../lib/upi";
+import { canPayForResult, classicHandoff, payForResult, type UpiReply } from "../../lib/upi";
 import { canListen, listen } from "../../lib/voice";
 import { Icons } from "../../ui/Shell";
 import { Mark } from "../../ui/kit";
@@ -242,7 +242,7 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
   lang: Lang; p: { upi_deeplink: string; envelope: any }; auto?: string; onOutcome: (kind: string, upi?: UpiReply) => void;
 }) {
   const e = p.envelope;
-  const link = classicHandoff ? classicLink(p.upi_deeplink, e.tr) : p.upi_deeplink;
+  const link = p.upi_deeplink;
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -280,7 +280,7 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
         <a className="btn ink lg block" href={link} onClick={(ev) => { if (canPayForResult() && !classicHandoff) { ev.preventDefault(); openUpi(); } }}>Open UPI app</a>
         {upiErr && <p className="notice bad" role="alert">{upiErr}</p>}
         <div className="sim-upi">
-          <p className="eyebrow">{isApp() ? "Back from your UPI app · what happened?" : "Simulated UPI app · what happened?"}</p>
+          <p className="eyebrow">{isApp() ? "Back from your UPI app? If this screen didn't move on by itself, tap what happened:" : "Simulated UPI app · what happened?"}</p>
           <div className="row">
             <button className="btn grow" disabled={busy} onClick={() => go("success")}>Paid</button>
             <button className="btn grow" disabled={busy} onClick={() => go("pending")}>Pending</button>

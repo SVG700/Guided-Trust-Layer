@@ -22,8 +22,5 @@ export async function payForResult(url: string): Promise<UpiReply> {
   return readReply(r.response, r.extras);
 }
 
-// Build switch VITE_GTL_UPI_CLASSIC=1: the hand-off exactly as in the first build (8d85cc8), to compare on a real phone.
-// The link carries our tr/tn and the UPI app opens without waiting for a reply; the payer's tap is still logged.
+// Build switch VITE_GTL_UPI_CLASSIC=1: open the UPI app without waiting for its reply (the payer taps what happened).
 export const classicHandoff = import.meta.env.VITE_GTL_UPI_CLASSIC === "1";
-export const classicLink = (link: string, tr: string) =>
-  link.replace(/&(tr|tn)=[^&]*/g, "") + `&tr=${tr}&tn=Checked%20by%20Guided%20Trust`;
