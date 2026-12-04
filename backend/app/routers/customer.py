@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session as DB
 from .. import audit, texts
 from ..db import get_db
 from ..engine import DecisionInput, Intent, decide
-from ..models import Check, FraudReport, Outlet, Payment, PlaceReport, User, now
+from ..models import AuditEvent, Check, FraudReport, Outlet, Payment, PlaceReport, User, now
 from ..schemas import Strict, signed
 from ..signing import canonical, load_or_create, sign
 from ..security import current_user
@@ -165,7 +165,31 @@ def payment_status(payment_id: str, db: DB = Depends(get_db), user: User | None 
             "vpa": p.vpa, "tr": p.tr, "check_id": p.check_id, "created_at": p.created_at.isoformat() + "Z",
             "envelope": p.envelope, "envelope_sig": p.envelope_sig, "user_override": p.user_override, "events": _events(p),
             "utr": next((e.utr for e in reversed(p.events) if e.type == "success"), None),
+            "upi_results": [{"at": a.at.isoformat() + "Z", **a.detail} for a in db.query(AuditEvent)
+                            .filter_by(action="payment.upi_result", object_id=p.id).order_by(AuditEvent.seq)],
             "report": r and {"ref": r.id, "status": r.status, "at": r.created_at.isoformat() + "Z"}}
+
+
+class UpiResultIn(Strict):
+    status: Literal["success", "submitted", "pending", "failure", "cancelled", "unknown"]
+    source: Literal["upi_app", "payer"]  # upi_app: the UPI app's own reply; payer: the payer tapped what happened
+    response: str = Field("", max_length=1000)  # the UPI app's raw reply, kept as evidence
+    app: str | None = Field(None, max_length=120)
+
+
+@router.post("/payments/{payment_id}/upi-result")
+def upi_result(payment_id: str, req: UpiResultIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """Log every outcome of the hand-off, cancelled and failed included, in the tamper-evident audit log."""
+    p = _own_payment(db, payment_id, user)
+    f = payments.upi_fields(req.response)
+    detail = {"status": req.status, "source": req.source, "app": req.app, "amount_paise": p.amount_paise, "vpa": p.vpa,
+              "response_code": f.get("responsecode"), "txn_id": f.get("txnid"), "txn_ref": f.get("txnref"),
+              "approval_ref": f.get("approvalrefno") or f.get("approvalref"), "raw": req.response}
+    audit.record(db, user.id if user else "anonymous", "payment.upi_result", p.id, detail)
+    if p.psp_status in ("approved", "pending", "cancelled", "failed"):  # never overwrite a PSP-confirmed result
+        p.psp_status = payments.UPI_STATUS[req.status]
+    db.commit()
+    return {"payment_id": p.id, "psp_status": p.psp_status, "logged": detail}
 
 
 class ReportIn(Strict):

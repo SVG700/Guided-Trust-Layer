@@ -18,7 +18,7 @@ export async function openEvidence(checkId: string) {
 
 const STATUS: Record<string, [string, string]> = {
   approved: ["Waiting for your bank", "pending"], pending: ["Pending at the bank", "pending"], success: ["Paid", "success"],
-  failed: ["Failed", "failed"], reversed: ["Reversed", "reversed"],
+  failed: ["Failed", "failed"], reversed: ["Reversed", "reversed"], cancelled: ["Cancelled", "failed"],
 };
 const RISKY = (d: any) => ["CAUTION", "STOP_ADVISED", "UNVERIFIED"].includes(d.envelope.signal.state) || d.user_override
   || ["MISMATCH", "REVERSED", "UNVERIFIED"].includes(d.recon_status);
@@ -73,6 +73,13 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
           {d.events.length > 0 && <ol className="timeline">{d.events.map((ev: any, i: number) => (
             <li key={i}><span className="dot" /><span><b>{ev.type}</b> · {rupees(ev.amount_paise)} · UTR <span className="mono">{ev.utr}</span><span className="tiny faint" style={{ display: "block" }}>{when(ev.at)} · {ev.sig_valid ? "signed by gateway ✓" : "signature FAILED"}</span></span></li>
           ))}</ol>}
+          {d.upi_results?.length > 0 && <><p className="eyebrow" style={{ marginTop: 12 }}>UPI app log</p>
+            <ol className="timeline">{d.upi_results.map((u: any, i: number) => (
+              <li key={i}><span className="dot" /><span><b>{u.status}</b> · {u.source === "upi_app" ? "reported by your UPI app" : "you told us"}
+                {u.response_code && <> · code <span className="mono">{u.response_code}</span></>}
+                {u.txn_id && <> · txn <span className="mono">{u.txn_id}</span></>}
+                <span className="tiny faint" style={{ display: "block" }}>{when(u.at)}</span></span></li>
+            ))}</ol></>}
         </section>
 
         <section className="env-card rise" style={{ ["--d" as any]: 2 }}>

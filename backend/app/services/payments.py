@@ -54,9 +54,31 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
 
 
 def upi_deeplink(p: Payment) -> str:
-    name = p.envelope["payee"].get("display_name") or p.check.parsed.get("pn") or p.vpa
-    return (f"upi://pay?pa={quote(p.vpa, safe='@.')}&pn={quote(name)}&am={p.amount_paise // 100}.{p.amount_paise % 100:02d}"
-            f"&cu=INR&tr={p.tr}&tn={quote('Checked by Guided Trust')}")
+    """Rebuild the link from the shop's own QR plus the locked amount. We add no fields of our own (no tr, no tn):
+    UPI apps decline a personal (P2P) payee whose link carries merchant-only fields, after the PIN is typed."""
+    q = p.check.parsed
+    name = p.envelope["payee"].get("display_name") or q.get("pn") or p.vpa
+    link = f"upi://pay?pa={quote(p.vpa, safe='@.')}&pn={quote(name)}"
+    for k in ("mc", "tr", "tn", "mode", "orgid", "mid", "msid", "mtid"):  # merchant QRs keep their own fields
+        if q.get(k):
+            link += f"&{k}={quote(str(q[k]))}"
+    return link + f"&am={p.amount_paise // 100}.{p.amount_paise % 100:02d}&cu=INR"
+
+
+# What the payer's UPI app said when it handed control back. Reported by the phone, so not proof of payment:
+# only a signed PSP event (ingest below) can mark a payment MATCHED.
+UPI_STATUS = {"success": "success", "submitted": "pending", "pending": "pending", "failure": "failed",
+              "cancelled": "cancelled", "unknown": "approved"}
+
+
+def upi_fields(response: str) -> dict:
+    """Parse 'txnId=..&responseCode=..&Status=..&txnRef=..' (key case varies by app)."""
+    out = {}
+    for part in response.split("&"):
+        k, _, v = part.partition("=")
+        if k.strip():
+            out[k.strip().lower()] = v.strip()[:120]
+    return out
 
 
 def psp_sign(event: dict) -> dict:

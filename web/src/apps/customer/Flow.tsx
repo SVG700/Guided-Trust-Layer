@@ -3,6 +3,7 @@ import { call, isApp, type Lang } from "../../lib/api";
 import { rupees } from "../../lib/format";
 import { canTap, readTag } from "../../lib/nfc";
 import { canScan, startScan } from "../../lib/scan";
+import { canPayForResult, payForResult, type UpiReply } from "../../lib/upi";
 import { canListen, listen } from "../../lib/voice";
 import { Icons } from "../../ui/Shell";
 import { Mark } from "../../ui/kit";
@@ -238,7 +239,7 @@ export function VerifyStage({ lang, pa, job, onResult, onBack }: {
 
 // ---------- Layer 4: Hand-off to the UPI app ----------
 export function HandoffStage({ lang, p, auto, onOutcome }: {
-  lang: Lang; p: { upi_deeplink: string; envelope: any }; auto?: string; onOutcome: (kind: string) => void;
+  lang: Lang; p: { upi_deeplink: string; envelope: any }; auto?: string; onOutcome: (kind: string, upi?: UpiReply) => void;
 }) {
   const e = p.envelope;
   const [ready, setReady] = useState(false);
@@ -247,11 +248,18 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
     const id = setTimeout(() => {
       setReady(true);
       if (auto) return go(auto);
-      if (/Android/i.test(navigator.userAgent)) location.href = p.upi_deeplink; // real phone: the system shows its UPI app chooser
+      if (/Android/i.test(navigator.userAgent)) openUpi(); // real phone: the system shows its UPI app chooser
     }, calm() ? 0 : 1100);
     return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  function go(kind: string) { setBusy(true); onOutcome(kind); }
+  function go(kind: string, upi?: UpiReply) { setBusy(true); onOutcome(kind, upi); }
+  const [upiErr, setUpiErr] = useState("");
+  function openUpi() {
+    if (!canPayForResult()) { location.href = p.upi_deeplink; return; }
+    setUpiErr("");
+    payForResult(p.upi_deeplink).then((r) => go(r.status, r))
+      .catch((e) => setUpiErr(String(e?.message ?? e).includes("NO_UPI_APP") ? "No UPI app found on this phone." : String(e?.message ?? e)));
+  }
 
   return (
     <div className="stage stage-in">
@@ -268,7 +276,8 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
         <div className="lock-row"><span>{Icons.shield}</span>Amount and payee are locked. You type your UPI PIN only inside your UPI app.</div>
       </div>
       <div className={`stage-foot ${ready ? "" : "hide"}`}>
-        <a className="btn ink lg block" href={p.upi_deeplink}>Open UPI app</a>
+        <a className="btn ink lg block" href={p.upi_deeplink} onClick={(ev) => { if (canPayForResult()) { ev.preventDefault(); openUpi(); } }}>Open UPI app</a>
+        {upiErr && <p className="notice bad" role="alert">{upiErr}</p>}
         <div className="sim-upi">
           <p className="eyebrow">{isApp() ? "Back from your UPI app · what happened?" : "Simulated UPI app · what happened?"}</p>
           <div className="row">

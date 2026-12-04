@@ -3,6 +3,7 @@ import { call, signed, type Lang, type Me } from "../../lib/api";
 import { cacheDirectory, cachedDirectory, continuity, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
 import { Card, Mark, Tag } from "../../ui/kit";
+import { type UpiReply } from "../../lib/upi";
 import { type Approved, EnvelopeView, History } from "./Envelope";
 import { HandoffStage, IntentStage, qrParam, ScanStage, TapStage, VerifyStage } from "./Flow";
 import HomeTab from "./HomeTab";
@@ -88,10 +89,16 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     rememberPaid(r.parsed.pa); attachPayment(r.check_id, p.payment_id, p.envelope.amount_paise);
     setPaid(p); setStage("handoff");
   }
-  async function outcome(kind: string) {
+  async function outcome(kind: string, upi?: UpiReply) {
     if (!paid) return;
-    const seq = kind === "reversal" ? ["success", "reversal"] : kind === "cancel" ? [] : [kind];
-    for (const k of seq) await call("/psp/simulate", { payment_id: paid.payment_id, kind: k });
+    // Log every outcome, cancel and failure included: the UPI app's own reply when we have it, else what the payer tapped.
+    const status = upi?.status ?? ({ success: "success", pending: "pending", failure: "failure", cancel: "cancelled", reversal: "success" } as Record<string, string>)[kind] ?? "unknown";
+    await call(`/payments/${paid.payment_id}/upi-result`, { status, source: upi ? "upi_app" : "payer", response: upi?.response ?? "" })
+      .catch(() => {}); // a lost log line must not trap the payer on this screen
+    if (!upi) {  // no reply from a real UPI app: drive the simulated payment gateway as before
+      const seq = kind === "reversal" ? ["success", "reversal"] : kind === "cancel" ? [] : [kind];
+      for (const k of seq) await call("/psp/simulate", { payment_id: paid.payment_id, kind: k });
+    }
     setEnvelope({ id: paid.payment_id, fresh: true }); setStage("receipt");
   }
 

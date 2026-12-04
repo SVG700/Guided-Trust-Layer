@@ -385,3 +385,24 @@ def test_report_is_emailed_through_resend(monkeypatch):
     url, payload, headers = sent[0]
     assert url == "https://api.resend.com/emails" and payload["to"] == ["team@example.com"]
     assert headers["Authorization"] == "Bearer re_test" and pk["ref"] in payload["subject"]
+
+
+def test_upi_link_adds_no_merchant_fields_to_a_personal_payee():
+    r = chk("street_chai", amount_paise=2000)
+    link = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 2000}).json()["result"]["upi_deeplink"]
+    assert link.startswith("upi://pay?pa=") and "am=20.00" in link and "&cu=INR" in link
+    if "tr=" not in QR["street_chai"]:
+        assert "tr=" not in link and "tn=" not in link  # these make UPI apps decline a P2P payment
+
+
+def test_upi_app_reply_is_logged_cancel_and_failure_included():
+    pid, _ = pay(chk("street_chai", amount_paise=2000))
+    raw = "txnId=AX123&responseCode=U30&Status=FAILURE&txnRef="
+    b = c.post(f"/api/payments/{pid}/upi-result", json={"status": "failure", "source": "upi_app", "response": raw}).json()
+    assert b["psp_status"] == "failed" and b["logged"]["response_code"] == "U30" and b["logged"]["txn_id"] == "AX123"
+    assert c.post(f"/api/payments/{pid}/upi-result", json={"status": "cancelled", "source": "payer"}).json()["psp_status"] == "cancelled"
+    logs = c.get(f"/api/payments/{pid}").json()["upi_results"]
+    assert [l["status"] for l in logs] == ["failure", "cancelled"] and logs[0]["raw"] == raw
+    pid2, ev = pay(chk("street_chai", amount_paise=2000), "success")  # a gateway-confirmed result is never overwritten
+    c.post(f"/api/payments/{pid2}/upi-result", json={"status": "failure", "source": "payer"})
+    assert c.get(f"/api/payments/{pid2}").json()["psp_status"] == "success"
