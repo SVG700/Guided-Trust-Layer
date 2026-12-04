@@ -3,7 +3,7 @@ import { call, isApp, type Lang } from "../../lib/api";
 import { rupees } from "../../lib/format";
 import { canTap, readTag } from "../../lib/nfc";
 import { canScan, startScan } from "../../lib/scan";
-import { canPayForResult, payForResult, type UpiReply } from "../../lib/upi";
+import { canPayForResult, classicHandoff, classicLink, payForResult, type UpiReply } from "../../lib/upi";
 import { canListen, listen } from "../../lib/voice";
 import { Icons } from "../../ui/Shell";
 import { Mark } from "../../ui/kit";
@@ -242,6 +242,7 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
   lang: Lang; p: { upi_deeplink: string; envelope: any }; auto?: string; onOutcome: (kind: string, upi?: UpiReply) => void;
 }) {
   const e = p.envelope;
+  const link = classicHandoff ? classicLink(p.upi_deeplink, e.tr) : p.upi_deeplink;
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -255,7 +256,7 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
   function go(kind: string, upi?: UpiReply) { setBusy(true); onOutcome(kind, upi); }
   const [upiErr, setUpiErr] = useState("");
   function openUpi() {
-    if (!canPayForResult()) { location.href = p.upi_deeplink; return; }
+    if (classicHandoff || !canPayForResult()) { location.href = link; return; }
     setUpiErr("");
     payForResult(p.upi_deeplink).then((r) => go(r.status, r))
       .catch((e) => setUpiErr(String(e?.message ?? e).includes("NO_UPI_APP") ? "No UPI app found on this phone." : String(e?.message ?? e)));
@@ -276,7 +277,7 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
         <div className="lock-row"><span>{Icons.shield}</span>Amount and payee are locked. You type your UPI PIN only inside your UPI app.</div>
       </div>
       <div className={`stage-foot ${ready ? "" : "hide"}`}>
-        <a className="btn ink lg block" href={p.upi_deeplink} onClick={(ev) => { if (canPayForResult()) { ev.preventDefault(); openUpi(); } }}>Open UPI app</a>
+        <a className="btn ink lg block" href={link} onClick={(ev) => { if (canPayForResult() && !classicHandoff) { ev.preventDefault(); openUpi(); } }}>Open UPI app</a>
         {upiErr && <p className="notice bad" role="alert">{upiErr}</p>}
         <div className="sim-upi">
           <p className="eyebrow">{isApp() ? "Back from your UPI app · what happened?" : "Simulated UPI app · what happened?"}</p>
