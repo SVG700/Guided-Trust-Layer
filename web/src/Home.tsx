@@ -7,7 +7,7 @@ import { Card, ErrorNote, Mark } from "./ui/kit";
 const ROLES: { key: string; title: string; icon: ReactNode; user: string; who: string; about: string }[] = [
   { key: "merchant", title: "Shop owner", icon: Icons.store, user: "kirana", who: "Lakshmi Kirana",
     about: "Your QR plate is still yours: see verified credits, swap alerts from customers, and move your UPI ID safely." },
-  { key: "issuer", title: "Issuer portal", icon: Icons.shield, user: "bmta", who: "Bunder Merchants' Trade Assn.",
+  { key: "issuer", title: "Issuer portal", icon: Icons.shield, user: "bmta", who: "Beeri Market Traders' Assn.",
     about: "Associations and banks vouch for the shops they know: enrol, sign credentials, approve UPI ID changes." },
   { key: "bank", title: "Bank trust desk", icon: Icons.chart, user: "bankadmin", who: "Bank fraud & risk team",
     about: "Every warning, override and payment with its evidence pack, reconciliation and the audit chain." },
@@ -48,6 +48,7 @@ export default function Home({ user, want, onLogin }: { user: Me | null; want?: 
           </form>
           {want && <p className="notice warn small">The {ROLES.find((r) => r.key === want)?.title.toLowerCase()} needs a {want} account. Pick it below.</p>}
           <p className="tiny faint">Demo accounts use the seeded test password. Pick a role below to sign in as its demo user.</p>
+          <a className="btn sm block" href="#/stage">Stage view for a projector: payer, bank, shop and issuer side by side →</a>
         </Card>
       </section>
 

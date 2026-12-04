@@ -510,3 +510,28 @@ def test_case_note_branch_qr_and_ondc_search():
     o = c.get("/api/ondc/search").json()
     assert verify(SRV, o["result"], o["sig"]) and o["result"]["context"]["action"] == "on_search"
     assert o["result"]["message"]["catalog"]["bpp/providers"][0]["tags"][0]["code"] == "gtl:verified_by"
+
+
+def test_sandbox_upi_refuses_bad_amounts_overdraft_and_paying_twice():
+    h = sandbox("Mala")
+    for am in ("Infinity", "NaN", "20.005", "abc"):
+        assert c.post("/api/sandbox/pay", headers=h, json={"pa": "x@okaxis", "am": am, "pin": "1234"}).status_code == 422
+    held = c.post("/api/sandbox/pay", headers=h, json={"pa": "x@okaxis", "am": "50000.00", "pin": "1234", "outcome": "pending"}).json()
+    assert "responseCode=Z9" in held["response"] and held["balance_paise"] == 10_000_00  # "pending" cannot overdraw
+    r = chk("street_chai", amount_paise=2317)  # an amount no other test uses
+    a = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 2317}).json()["result"]
+    pa = a["envelope"]["payee"]["vpa"]
+    assert c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "0.01", "pin": "1234"}).json()["txn"]["payment_id"] is None
+    one = c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "23.17", "pin": "1234", "outcome": "pending"}).json()
+    two = c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "23.17", "pin": "1234"}).json()
+    assert one["txn"]["payment_id"] == a["payment_id"] and two["txn"]["payment_id"] is None  # one payment, one debit
+
+
+def test_branch_qr_key_opens_only_its_own_evidence_pack():
+    from app.routers.intel import qr_key
+    h = login("asha")
+    r = chk("street_chai", headers=h, amount_paise=2000)
+    other = chk("street_chai", amount_paise=2000)["check_id"]
+    assert c.get(f"/api/evidence/{r['check_id']}.html").status_code == 403  # Asha's pack needs Asha, a bank, or the key
+    assert c.get(f"/api/evidence/{r['check_id']}.html", params={"k": qr_key(r["check_id"])}).status_code == 200
+    assert c.get(f"/api/evidence/{r['check_id']}.html", params={"k": qr_key(other)}).status_code == 403

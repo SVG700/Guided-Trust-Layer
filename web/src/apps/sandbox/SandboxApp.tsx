@@ -50,7 +50,7 @@ export default function SandboxApp({ uri }: { uri: string | null }) {
           {acct === undefined && !err ? <p className="empty" style={{ padding: 24 }}>Opening Sandbox UPI…</p>
             : acct === null ? <Setup onDone={(a) => setAcct(a)} />
             : acct && link ? <Pay acct={acct} link={link} fromLink={fromLink} onBack={() => { setLink(null); load(); }}
-                                  onPaid={(a) => setAcct({ ...acct, balance_paise: a })} />
+                                  onPaid={(a) => setAcct({ ...acct, balance_paise: a })} onLocked={() => setAcct({ ...acct, locked: true })} />
             : acct && <Home acct={acct} onPay={setLink} onChange={setAcct} />}
         </div>
       </div>
@@ -135,7 +135,7 @@ function Home({ acct, onPay, onChange }: { acct: Account; onPay: (l: Link) => vo
   );
 }
 
-function Pay({ acct, link, fromLink, onBack, onPaid }: { acct: Account; link: Link; fromLink: boolean; onBack: () => void; onPaid: (bal: number) => void }) {
+function Pay({ acct, link, fromLink, onBack, onPaid, onLocked }: { acct: Account; link: Link; fromLink: boolean; onBack: () => void; onPaid: (bal: number) => void; onLocked: () => void }) {
   const [am, setAm] = useState(link.am);
   const [pin, setPin] = useState("");
   const [outcome, setOutcome] = useState<Outcome>("success");
@@ -151,7 +151,7 @@ function Pay({ acct, link, fromLink, onBack, onPaid }: { acct: Account; link: Li
       const r = await sbx<{ txn: Txn; response: string; balance_paise: number }>("/pay",
         { pa: link.pa, pn: link.pn, am: Number(am).toFixed(2), tr: link.tr, pin, outcome });
       setDone(r); onPaid(r.balance_paise);
-    } catch (x: any) { setErr(x.message); setPin(""); } finally { setBusy(false); }
+    } catch (x: any) { setErr(x.message); setPin(""); if (/PIN_LOCKED/.test(x.message)) onLocked(); } finally { setBusy(false); }
   }
   // Back to the app that opened this link, with the standard UPI reply (or "cancelled": no reply).
   function leave(response: string, status: string) {

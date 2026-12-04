@@ -15,6 +15,8 @@ from ..security import current_user, require
 from ..services import evidence, payments
 from ..services.registry import issuer_summary
 
+from . import intel
+
 router = APIRouter(prefix="/api")
 bank_only = require("bank")
 
@@ -103,9 +105,11 @@ def _evidence_allowed(c: Check, user: User | None):
 
 
 @router.get("/evidence/{check_id}.html", response_class=HTMLResponse)
-def get_evidence_html(check_id: str, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+def get_evidence_html(check_id: str, k: str | None = None, db: DB = Depends(get_db),
+                      user: User | None = Depends(current_user)):
     c = db.get(Check, check_id) or _404()
-    _evidence_allowed(c, user)
+    if not (k and intel.qr_key_ok(c.id, k)):  # the branch QR carries a server-signed key, so staff need no login
+        _evidence_allowed(c, user)
     body = signed(evidence.build(db, c))
     return evidence.as_html(body["result"], body["sig"])
 

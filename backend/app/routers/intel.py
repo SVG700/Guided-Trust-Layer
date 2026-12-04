@@ -1,10 +1,13 @@
 """Bank intelligence desk: risk feeds in (MuleHunter-style), privacy-safe signals out (DPIP-style), AI case notes,
 an ONDC-format search over the verified-shop registry, and the branch hand-off QR. SIMULATED integrations."""
 import hashlib
+import json
 import io
+import os
 import re
 from collections import Counter
 from datetime import timedelta
+from urllib.parse import quote
 
 import qrcode
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -14,14 +17,17 @@ from sqlalchemy.orm import Session as DB
 
 from .. import audit
 from ..db import get_db
-from ..models import Check, Credential, Payment, PlaceReport, RiskFlag, User, now
+from ..config import ROOT
+from ..models import Check, Credential, Destination, Issuer, Payment, PlaceReport, RiskFlag, User, now
 from ..schemas import Strict, signed
 from ..security import current_user, require
-from ..services import casenote, evidence
-from ..services.registry import directory
+from ..services import casenote, evidence, issuance
+from ..services.registry import directory, latest_credential
+from ..signing import load_or_create, public_b64, sign, verify
 
 router = APIRouter(prefix="/api")
 bank_only = require("bank")
+PUBLIC_URL = (os.getenv("GTL_PUBLIC_URL") or "").rstrip("/")  # QR host; else the request's own host
 VPA = r"^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$"
 
 
@@ -69,10 +75,11 @@ def clear_flag(flag_id: str, user: User = Depends(bank_only), db: DB = Depends(g
 @router.get("/bank/intel")
 def intel(user: User = Depends(bank_only), db: DB = Depends(get_db)):
     flags = db.query(RiskFlag).order_by(RiskFlag.created_at.desc()).limit(100).all()
-    stopped = {f.vpa: db.query(Check).filter(Check.created_at >= f.created_at).all() for f in flags if f.active}
-    return {"flags": [_flag(f) | {"checks_stopped": sum(1 for c in stopped.get(f.vpa, [])
-                                                        if c.parsed["pa"] == f.vpa and "BANK_RISK_FLAG" in c.signal["reasons"])}
-                      for f in flags], "dpip": dpip_signals(db)["result"], "business": business(db)}
+    active = [f for f in flags if f.active]
+    checks = db.query(Check).filter(Check.created_at >= min(f.created_at for f in active)).all() if active else []
+    stopped = Counter(c.parsed["pa"] for c in checks if "BANK_RISK_FLAG" in c.signal["reasons"])
+    return {"flags": [_flag(f) | {"checks_stopped": stopped[f.vpa] if f.active else 0} for f in flags],
+            "dpip": dpip_signals(db)["result"], "business": business(db)}
 
 
 def _h(vpa: str) -> str:
@@ -133,7 +140,8 @@ def branch_qr(check_id: str, request: Request, db: DB = Depends(get_db), user: U
     c = db.get(Check, check_id) or _404()
     if c.user_id and not (user and (user.role == "bank" or user.id == c.user_id)):
         raise HTTPException(403, "not allowed")
-    img = qrcode.make(f"{str(request.base_url).rstrip('/')}/api/evidence/{c.id}.html", box_size=8, border=2)
+    base = PUBLIC_URL or str(request.base_url).rstrip("/")
+    img = qrcode.make(f"{base}/api/evidence/{c.id}.html?k={quote(qr_key(c.id))}", box_size=8, border=2)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return Response(buf.getvalue(), media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
@@ -156,6 +164,40 @@ def ondc_search(category: str | None = None, db: DB = Depends(get_db)):
                                                    {"code": "issuer", "value": s["issuer_name"]},
                                                    {"code": "identity_level", "value": f"I{s['identity_level']}"}]}]}
                                                for s in shops]}}})
+
+
+def qr_key(check_id: str) -> str:
+    """Server-signed key for one evidence pack: whoever holds the printed QR may read that one pack, nothing else."""
+    return sign(load_or_create("srv-1"), {"evidence": check_id})
+
+
+def qr_key_ok(check_id: str, k: str) -> bool:
+    return verify(public_b64(load_or_create("srv-1")), {"evidence": check_id}, k)
+
+
+def reset_demo_moments(db: DB, actor: str) -> dict:
+    """Undo the live demo moments: clear bank risk flags and re-issue credentials revoked during the demo.
+    Credentials the seed revokes on purpose (scenario 4) stay revoked. History and the audit log are kept."""
+    scenes = json.loads((ROOT / "seed/scenes.json").read_text())
+    keep = {d["vpa"] for m in scenes["merchants"] for d in m["destinations"] if d.get("revoke")}
+    flags = db.query(RiskFlag).filter_by(active=True).all()
+    for f in flags:
+        f.active = False
+        audit.record(db, actor, "risk.cleared", f.id, {"vpa": f.vpa})
+    reissued = []
+    for dest in db.query(Destination).all():
+        c = latest_credential(db, dest)
+        if c and c.status == "revoked" and dest.vpa not in keep:
+            issuance.issue(db, db.get(Issuer, c.issuer_id), dest, c.level, actor, plate=c.payload.get("plate", 1),
+                           note="reissued")
+            reissued.append(dest.vpa)
+    db.commit()
+    return {"cleared_flags": len(flags), "reissued": reissued}
+
+
+@router.post("/bank/demo-reset")
+def demo_reset(user: User = Depends(bank_only), db: DB = Depends(get_db)):
+    return reset_demo_moments(db, user.id)
 
 
 def _404():

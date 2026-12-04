@@ -12,3 +12,5 @@
 .iss-nowrap { white-space: nowrap; word-break: normal; }
 .iss-page > *, .iss-page .grid-2 > * { min-width: 0; }
 .main > .iss-page { min-width: 0; }
+.grid-2.iss-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+@media (max-width: 900px) { .grid-2.iss-detail { grid-template-columns: minmax(0, 1fr); } }

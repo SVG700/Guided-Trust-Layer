@@ -7,7 +7,8 @@
 .card.tight { padding: 16px; border-radius: var(--r-lg); }
 .card.dark { background: var(--tile); color: var(--on-tile); border-color: var(--tile-2); }
 .card.dark .muted, .card.dark .faint, .card.dark .eyebrow { color: var(--on-tile-2); }
-.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.card-head h3 { flex: 1 1 auto; min-width: 10ch; }
 .card-head h3 { font-size: 1rem; font-weight: 600; }
 
 /* ---------- Buttons ---------- */

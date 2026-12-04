@@ -74,7 +74,7 @@ export function MerchantDetail({ m, events, can, onBack, onChanged }:
   return (
     <div className="stack-lg iss-page">
       <div className="row"><button className="btn ghost sm" onClick={onBack}>← All merchants</button></div>
-      <div className="grid-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.4fr)" }}>
+      <div className="grid-2 iss-detail">
         <Card dark>
           <div className="eyebrow">{title(m.family)} · {m.category ? title(m.category) : "uncategorised"}</div>
           <h2 className="display d-lg" style={{ margin: "10px 0 18px" }}>{m.display_name}</h2>

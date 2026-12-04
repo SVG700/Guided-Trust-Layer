@@ -90,19 +90,26 @@ class PayIn(Strict):
 def _guided_payment(db: DB, req: PayIn, paise: int) -> Payment | None:
     """The Guided Trust payment this link came from: by its reference if the link has one, else the newest approved
     payment to the same UPI ID for the same amount (personal-payee links carry no reference)."""
-    q = db.query(Payment).filter(Payment.psp_status.in_(("approved", "pending", "cancelled", "failed")))
+    # Only payments still waiting on a bank, to the same UPI ID for the same amount, that Sandbox UPI has not paid yet.
+    paid = db.query(SandboxTxn.payment_id).filter(SandboxTxn.payment_id.isnot(None), SandboxTxn.status != "failed")
+    q = db.query(Payment).filter(Payment.psp_status.in_(("approved", "cancelled", "failed")), Payment.id.notin_(paid),
+                                 Payment.vpa == req.pa.strip().lower(), Payment.amount_paise == paise)
     if req.tr:
         return q.filter_by(tr=req.tr).first()
+    # shortcut: personal-payee links carry no reference, so two payers sending the same amount to the same UPI ID
+    # within the window can be confused; a real PSP matches on its own transaction id.
     since = now() - timedelta(seconds=ENVELOPE_TTL_S + 600)  # the 5-minute envelope plus time spent in the UPI app
-    return (q.filter(Payment.vpa == req.pa.strip().lower(), Payment.amount_paise == paise, Payment.created_at >= since)
-            .order_by(Payment.created_at.desc()).first())
+    return q.filter(Payment.created_at >= since).order_by(Payment.created_at.desc()).first()
 
 
 @router.post("/pay")
 def pay(req: PayIn, a: SandboxAccount = Depends(me), db: DB = Depends(get_db)):
     try:
-        paise = int((Decimal(req.am) * 100).to_integral_exact())
-    except (InvalidOperation, ValueError):
+        d = Decimal(req.am)
+        if not d.is_finite() or d != d.quantize(Decimal("0.01")):
+            raise ValueError
+        paise = int(d * 100)
+    except (InvalidOperation, ValueError, OverflowError):
         raise HTTPException(422, "INVALID_AMOUNT: amount must be like 20.00")
     if not 0 < paise <= 1_00_000_00:
         raise HTTPException(422, "INVALID_AMOUNT: ₹0.01 to ₹1,00,000")
@@ -117,7 +124,8 @@ def pay(req: PayIn, a: SandboxAccount = Depends(me), db: DB = Depends(get_db)):
     a.failed_pins = 0
 
     kind, reason, code = req.outcome, None, "00"
-    if kind == "success" and paise > a.balance_paise:
+    # shortcut: read-then-write on balance and PIN tries; fine for one demo phone, use a conditional UPDATE for real load.
+    if kind != "failure" and paise > a.balance_paise:
         kind, reason, code = "failure", "Insufficient balance", "Z9"
     elif kind == "failure":
         reason, code = "Declined by the bank (sandbox)", "U30"

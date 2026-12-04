@@ -20,6 +20,7 @@ export async function openEvidence(checkId: string) {
 function BranchQR({ checkId }: { checkId: string }) {
   const [src, setSrc] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
   useEffect(() => {
     if (!open || src) return;
     fetch(apiUrl(`/evidence/${checkId}/qr.png`), { headers: token() ? { Authorization: `Bearer ${token()}` } : {} })
@@ -116,7 +117,7 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
             <dt>Envelope</dt><dd>{sigOk === null ? "signature not checkable in this browser" : sigOk ? "sealed and signed ✓" : "signature FAILED"}</dd>
           </dl>
         </section>
-        <BranchQR checkId={d.check_id} />
+        <BranchQR key={d.check_id} checkId={d.check_id} />
       </div>
       <div className="stage-foot">
         {!d.report && !risky && <button className="btn block" onClick={() => setReporting(true)}>{t(lang, "report")}</button>}

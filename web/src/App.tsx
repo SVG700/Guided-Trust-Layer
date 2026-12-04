@@ -16,12 +16,14 @@ const sandboxHash = () => location.hash.startsWith("#/sandbox")
   ? { uri: new URLSearchParams(location.hash.split("?")[1] ?? "").get("pay") } : null;
 
 // One bundle, five apps: payer (#/), shop owner (#/merchant), issuer portal (#/issuer), bank console (#/bank), Sandbox UPI.
-let signingIn = false;
-const DEMO_USER = { merchant: "kirana", issuer: "bmta", bank: "bankadmin" } as const;
+let signingIn = false, autoFailed = false;
+// Car park owner: scenario 2 (swapped sticker) raises its plate alert, the clearest shop-side moment.
+const DEMO_USER = { merchant: "carpark", issuer: "bmta", bank: "bankadmin" } as const;
 const ROLE_HOME: Record<string, string> = { customer: "#/", merchant: "#/merchant", issuer: "#/issuer", bank: "#/bank" };
 export default function App() {
   const [hash, setHash] = useState(location.hash || "#/");
   const [user, setUser] = useState<Me | null | undefined>(undefined);
+  const [, rerender] = useState(0);
   const [sandbox, setSandbox] = useState<{ uri: string | null } | null | undefined>(isApp() ? undefined : sandboxHash());
   useEffect(() => { if (isApp()) launchInfo().then((i) => setSandbox(i.sandbox ? { uri: i.uri } : null)); }, []);
   useEffect(() => {
@@ -37,8 +39,12 @@ export default function App() {
   const role = (["merchant", "issuer", "bank"] as const).find((r) => hash.startsWith(`#/${r}`));
   if (hash.startsWith("#/stage")) return <Stage />;
   // A stage pane signs itself in as that role's demo user, so the projector view needs no clicks.
-  if (role && pane() && user?.role !== role) {
-    if (!signingIn) { signingIn = true; signIn(DEMO_USER[role], scenes.demo_password).then(setUser).finally(() => { signingIn = false; }); }
+  if (role && pane() && user?.role !== role && !autoFailed) {
+    if (!signingIn) {
+      signingIn = true;
+      signIn(DEMO_USER[role], scenes.demo_password).then(setUser)
+        .catch(() => { autoFailed = true; rerender((n) => n + 1); }).finally(() => { signingIn = false; });
+    }
     return null;
   }
   const login = <Home user={user} want={role} onLogin={(u) => { setUser(u); location.hash = ROLE_HOME[u.role] ?? "#/"; }} />;

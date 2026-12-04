@@ -251,7 +251,8 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
     if (auto) return;
     const id = setInterval(() => {
       if (left.current || document.visibilityState !== "visible") return;
-      call<{ events: unknown[] }>(`/payments/${p.payment_id}`).then((d) => { if (d.events.length && !left.current) go("gateway"); }).catch(() => {});
+      call<{ events: { type: string }[] }>(`/payments/${p.payment_id}`)  // a final result only: "pending" keeps waiting here
+        .then((d) => { if (d.events.some((ev) => ev.type !== "pending") && !left.current) go("gateway"); }).catch(() => {});
     }, 2000);
     return () => clearInterval(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
