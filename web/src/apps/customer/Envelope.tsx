@@ -71,6 +71,7 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
             <dt>To UPI ID</dt><dd className="mono">{d.vpa}</dd>
             <dt>Approved</dt><dd>{when(d.created_at)}</dd>
             <dt>Bank status</dt><dd>{statusText}{recon ? ` · ${recon.toLowerCase()}` : ""}</dd>
+            {d.events.some((ev: any) => ev.source === "sandbox_upi") && <><dt>Paid with</dt><dd>Sandbox UPI · demo money</dd></>}
           </dl>
           {d.events.length > 0 && <ol className="timeline">{d.events.map((ev: any, i: number) => (
             <li key={i}><span className="dot" /><span><b>{ev.type}</b> · {rupees(ev.amount_paise)} · UTR <span className="mono">{ev.utr}</span><span className="tiny faint" style={{ display: "block" }}>{when(ev.at)} · {ev.sig_valid ? "signed by gateway ✓" : "signature FAILED"}</span></span></li>

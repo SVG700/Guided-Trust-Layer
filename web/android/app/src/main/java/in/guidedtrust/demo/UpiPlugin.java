@@ -45,6 +45,28 @@ public class UpiPlugin extends Plugin {
         }
     }
 
+    /** Which app this screen is: Guided Trust, or Sandbox UPI (with the upi://pay link it was opened with, if any). */
+    @PluginMethod
+    public void launchInfo(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("sandbox", getActivity() instanceof SandboxUpiActivity);
+        Uri data = getActivity().getIntent().getData();
+        out.put("uri", data == null ? null : data.toString());
+        call.resolve(out);
+    }
+
+    /** Sandbox UPI only: hand the standard UPI reply (txnId=..&Status=..) back to the app that opened it, then close. */
+    @PluginMethod
+    public void finishWithResult(PluginCall call) {
+        if (!(getActivity() instanceof SandboxUpiActivity)) { call.reject("only Sandbox UPI can finish with a result"); return; }
+        Intent reply = new Intent();
+        reply.putExtra("response", call.getString("response", ""));
+        reply.putExtra("Status", call.getString("status", ""));
+        getActivity().setResult(android.app.Activity.RESULT_OK, reply);
+        call.resolve();
+        getActivity().finish();
+    }
+
     @ActivityCallback
     private void paid(PluginCall call, ActivityResult result) {
         JSObject out = new JSObject();

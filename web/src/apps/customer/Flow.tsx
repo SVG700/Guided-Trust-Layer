@@ -239,12 +239,22 @@ export function VerifyStage({ lang, pa, job, onResult, onBack }: {
 
 // ---------- Layer 4: Hand-off to the UPI app ----------
 export function HandoffStage({ lang, p, auto, onOutcome }: {
-  lang: Lang; p: { upi_deeplink: string; envelope: any }; auto?: string; onOutcome: (kind: string, upi?: UpiReply, utr?: string) => void;
+  lang: Lang; p: { payment_id: string; upi_deeplink: string; envelope: any }; auto?: string; onOutcome: (kind: string, upi?: UpiReply, utr?: string) => void;
 }) {
   const e = p.envelope;
   const link = p.upi_deeplink;
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const left = useRef(false);  // this screen already handed over: never report twice
+  // A gateway result (Sandbox UPI, or a PSP webhook) can arrive while the payer is in the UPI app: show the receipt at once.
+  useEffect(() => {
+    if (auto) return;
+    const id = setInterval(() => {
+      if (left.current || document.visibilityState !== "visible") return;
+      call<{ events: unknown[] }>(`/payments/${p.payment_id}`).then((d) => { if (d.events.length && !left.current) go("gateway"); }).catch(() => {});
+    }, 2000);
+    return () => clearInterval(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const id = setTimeout(() => {
       setReady(true);
@@ -253,7 +263,7 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
     }, calm() ? 0 : 1100);
     return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  function go(kind: string, upi?: UpiReply, ref?: string) { setBusy(true); onOutcome(kind, upi, ref); }
+  function go(kind: string, upi?: UpiReply, ref?: string) { if (left.current) return; left.current = true; setBusy(true); onOutcome(kind, upi, ref); }
   const [upiErr, setUpiErr] = useState("");
   const [back, setBack] = useState(false);  // the payer came back from the UPI app
   const [utr, setUtr] = useState("");
@@ -316,6 +326,8 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
         </div> : <>
         <a className="btn ink lg block" href={link} onClick={(ev) => { opened.current = true; if (forResult && canPayForResult()) { ev.preventDefault(); openUpi(); } }}>Open UPI app</a>
         {upiErr && <p className="notice bad" role="alert">{upiErr}</p>}
+        {!isApp() && <a className="btn block" href={`#/sandbox?pay=${encodeURIComponent(link)}`} target="_blank" rel="opener"
+          onClick={() => { opened.current = true; }}>Pay with Sandbox UPI (demo money)</a>}
         <div className="sim-upi">
           <p className="eyebrow">{isApp() ? "Back from your UPI app? Tap what happened:" : "Simulated UPI app · what happened?"}</p>
           <div className="row">

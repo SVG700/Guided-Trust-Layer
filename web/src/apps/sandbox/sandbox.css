@@ -1,0 +1,21 @@
+/* Sandbox UPI: amber, plain and labelled on every screen, so it can never pass for a real UPI app. */
+.phone-stage.solo { grid-template-columns: 420px; }
+.sbx { overflow-y: auto; overscroll-behavior: contain; }
+.sbx-flag { position: sticky; top: 0; z-index: 2; padding: 8px 16px; text-align: center; font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.04em; background: var(--caution); color: var(--on-caution); }
+.sbx-logo { width: 56px; height: 56px; border-radius: var(--r-md); display: grid; place-items: center; font-weight: 700; font-size: 1.5rem;
+  background: var(--caution); color: var(--on-caution); }
+.sbx-logo.sm { width: 44px; height: 44px; font-size: 1.1rem; flex: none; }
+.sbx-card { display: grid; gap: 4px; padding: 18px 20px; border-radius: var(--r-lg); background: var(--tile); color: var(--on-tile); box-shadow: var(--shadow); }
+.sbx-card .btn { background: transparent; color: inherit; border-color: currentColor; }
+.sbx-pin { font-size: 1.5rem; letter-spacing: 0.5em; text-align: center; }
+.sbx-result { justify-items: center; text-align: center; align-content: center; }
+.sbx-tick { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-size: 2.4rem; font-weight: 700;
+  animation: sbx-pop var(--t-slow) var(--spring) both; }
+.sbx-success { background: var(--verified-tint); color: var(--verified); }
+.sbx-failed { background: var(--stop-tint); color: var(--stop); }
+.sbx-pending { background: var(--caution-tint); color: var(--caution-ink); }
+.sbx-dl { width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; text-align: left; font-size: 0.85rem; }
+.sbx-dl dt { color: var(--ink-3); }
+.sbx-dl dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+@keyframes sbx-pop { from { transform: scale(0.6); opacity: 0; } }

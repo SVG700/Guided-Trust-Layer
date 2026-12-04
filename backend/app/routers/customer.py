@@ -153,7 +153,7 @@ def _own_payment(db: DB, payment_id: str, user: User | None) -> Payment:
 
 def _events(p: Payment) -> list[dict]:
     return [{"type": e.type, "utr": e.utr, "amount_paise": e.amount_paise, "vpa": e.vpa, "recon_status": e.recon_status,
-             "sig_valid": e.sig_valid, "at": e.received_at.isoformat() + "Z"} for e in p.events]
+             "sig_valid": e.sig_valid, "source": (e.raw or {}).get("source"), "at": e.received_at.isoformat() + "Z"} for e in p.events]
 
 
 @router.get("/payments/{payment_id}")

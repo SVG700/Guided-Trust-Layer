@@ -24,6 +24,29 @@
 
         </activity>
 
+        <!-- Sandbox UPI: own launcher icon and task (taskAffinity), and a handler for upi://pay links.
+             Opened from Guided Trust it stacks on top and returns there when it finishes. No real money. -->
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".SandboxUpiActivity"
+            android:label="@string/sandbox_name"
+            android:icon="@mipmap/ic_sandbox"
+            android:roundIcon="@mipmap/ic_sandbox"
+            android:taskAffinity="in.guidedtrust.demo.sandbox"
+            android:theme="@style/AppTheme.NoActionBar"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="upi" android:host="pay" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -83,11 +83,13 @@ def psp_sign(event: dict) -> dict:
     return {"event": event, "sig": sign(load_or_create(PSP_KEY_ID), event), "key_id": PSP_KEY_ID}
 
 
-def simulate(p: Payment, kind: str, amount_paise: int | None = None, vpa: str | None = None) -> dict:
+def simulate(p: Payment, kind: str, amount_paise: int | None = None, vpa: str | None = None,
+             utr: str | None = None, source: str = "mock_psp") -> dict:
     """What a PSP webhook would send. kind: pending | success | failure | reversal."""
     return psp_sign({"event_id": f"psp_{secrets.token_hex(8)}", "type": kind, "tr": p.tr, "vpa": vpa or p.vpa,
                      "amount_paise": p.amount_paise if amount_paise is None else amount_paise, "currency": "INR",
-                     "utr": f"{secrets.randbelow(10**12):012d}", "occurred_at": iso(now()), "sandbox": True})
+                     "utr": utr or f"{secrets.randbelow(10**12):012d}", "occurred_at": iso(now()), "sandbox": True,
+                     "source": source})
 
 
 def reconcile(p: Payment | None, e: dict, sig_ok: bool) -> str:

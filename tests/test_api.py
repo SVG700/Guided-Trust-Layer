@@ -442,3 +442,41 @@ def test_upi_id_case_does_not_matter_and_real_app_qr_formats_verify():
     dup = c.post("/api/issuer/merchants", headers=h, json={"display_name": "Dup", "mcc": "5814", "vpa": "casestall@fam",
                                                           "outlet": {"names": {"en": "Dup"}, "lat": 12.8, "lon": 74.8, "msid": "DUP01"}})
     assert dup.status_code == 409
+
+
+def sandbox(name="Asha", pin="1234"):
+    r = c.post("/api/sandbox/accounts", json={"name": name, "pin": pin})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["vpa"].endswith("@sandbox") and b["balance_paise"] == 10_000_00
+    return {"X-Sandbox-Token": b["token"]}
+
+
+def test_sandbox_upi_pays_a_checked_link_and_guided_trust_sees_the_gateway_result():
+    h = sandbox()
+    r = chk("street_chai", amount_paise=2000)
+    a = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 2000}).json()["result"]
+    pa = a["envelope"]["payee"]["vpa"]
+    bad = c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "20.00", "pin": "9999"})
+    assert bad.status_code == 400 and "2 tries left" in bad.json()["error"]["detail"]
+    b = c.post("/api/sandbox/pay", headers=h, json={"pa": pa.upper(), "pn": "Chai", "am": "20.00", "pin": "1234"}).json()
+    assert b["balance_paise"] == 10_000_00 - 2000 and "Status=SUCCESS" in b["response"] and b["txn"]["payment_id"] == a["payment_id"]
+    d = c.get(f"/api/payments/{a['payment_id']}").json()
+    assert d["psp_status"] == "success" and d["recon_status"] == "MATCHED"
+    assert d["events"][0]["utr"] == b["txn"]["utr"] and d["events"][0]["source"] == "sandbox_upi"
+
+
+def test_sandbox_upi_declines_and_locks_like_a_bank():
+    h = sandbox("Ravi", "123456")
+    r = chk("street_chai", amount_paise=2000)
+    a = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 2000}).json()["result"]
+    pa = a["envelope"]["payee"]["vpa"]
+    b = c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "20.00", "pin": "123456", "outcome": "failure"}).json()
+    assert "Status=FAILURE" in b["response"] and b["balance_paise"] == 10_000_00
+    assert c.get(f"/api/payments/{a['payment_id']}").json()["psp_status"] == "failed"
+    poor = c.post("/api/sandbox/pay", headers=h, json={"pa": "someone@okaxis", "am": "20000.00", "pin": "123456"}).json()
+    assert "responseCode=Z9" in poor["response"] and poor["txn"]["payment_id"] is None
+    for _ in range(3):
+        c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "1.00", "pin": "000000"})
+    assert c.post("/api/sandbox/pay", headers=h, json={"pa": pa, "am": "1.00", "pin": "123456"}).status_code == 423
+    assert c.get("/api/sandbox/me").status_code == 401

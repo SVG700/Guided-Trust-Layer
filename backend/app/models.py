@@ -224,3 +224,30 @@ class SigningKey(Base):
     __tablename__ = "signing_keys"
     id: Mapped[str] = mapped_column(String(60), primary_key=True)
     pem: Mapped[str] = mapped_column(Text)
+
+
+class SandboxAccount(Base):
+    """Sandbox UPI: a pretend bank account for the demo payer app. No real bank, no real money, never a real UPI PIN."""
+    __tablename__ = "sandbox_accounts"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("sbx"))
+    vpa: Mapped[str] = mapped_column(String(80), unique=True)  # <name><4 digits>@sandbox
+    name: Mapped[str] = mapped_column(String(60))
+    balance_paise: Mapped[int] = mapped_column(Integer)
+    pin_hash: Mapped[str] = mapped_column(String(200))  # the demo PIN, hashed like a password
+    failed_pins: Mapped[int] = mapped_column(Integer, default=0)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class SandboxTxn(Base):
+    __tablename__ = "sandbox_txns"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("sbt"))
+    account_id: Mapped[str] = mapped_column(ForeignKey("sandbox_accounts.id"))
+    payee_vpa: Mapped[str] = mapped_column(String(320))
+    payee_name: Mapped[str] = mapped_column(String(120))
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))  # success | failed | pending
+    reason: Mapped[str | None] = mapped_column(String(120))
+    utr: Mapped[str] = mapped_column(String(24))
+    payment_id: Mapped[str | None] = mapped_column(ForeignKey("payments.id"))  # the Guided Trust payment it settled
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)

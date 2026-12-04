@@ -95,6 +95,8 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   }
   async function outcome(kind: string, upi?: UpiReply, utr?: string) {
     if (!paid) return;
+    // The gateway already reported (Sandbox UPI or a PSP webhook): its signed event is the result; nothing to log or simulate.
+    if (kind === "gateway") { setEnvelope({ id: paid.payment_id, fresh: true }); setStage("receipt"); return; }
     // Log every outcome, cancel and failure included: the UPI app's own reply when we have it, else what the payer said.
     const status = upi?.status ?? ({ success: "success", pending: "pending", failure: "failure", cancel: "cancelled", reversal: "success" } as Record<string, string>)[kind] ?? "unknown";
     await call(`/payments/${paid.payment_id}/upi-result`, { status, source: upi ? "upi_app" : "payer", response: upi?.response ?? "", utr: utr ?? null })

@@ -7,7 +7,14 @@ export interface UpiReply { status: "success" | "submitted" | "pending" | "failu
 const Upi = registerPlugin<{
   pay(o: { url: string }): Promise<{ resultCode: number; response: string | null; extras: Record<string, string | null> }>;
   open(o: { url: string }): Promise<void>;
+  launchInfo(): Promise<{ sandbox: boolean; uri: string | null }>;
+  finishWithResult(o: { response: string; status: string }): Promise<void>;
 }>("Upi");
+
+/** Android: is this screen the Sandbox UPI app (and with which upi://pay link)? */
+export const launchInfo = () => Upi.launchInfo().catch(() => ({ sandbox: false, uri: null }));
+/** Sandbox UPI: close and hand the UPI reply back to the app that opened it. */
+export const finishSandbox = (response: string, status: string) => Upi.finishWithResult({ response, status });
 
 /** Shows the "Pay with" list every time, so the payer can switch UPI app when one fails. */
 export const openWithChooser = (url: string) => Upi.open({ url });
