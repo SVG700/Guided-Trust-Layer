@@ -19,13 +19,21 @@ export async function call<T = any>(path: string, body?: unknown, method?: strin
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token()) headers.Authorization = `Bearer ${token()}`;
+  // Free Render sleeps when idle: while it wakes (~50 s) its proxy answers 503 with a loading page and never runs
+  // the request, so retrying (even a POST) is safe. Give up after 90 s.
+  const deadline = Date.now() + 90_000;
   let r: Response;
-  try {
-    r = await fetch(apiUrl(path), { method: method ?? (body !== undefined ? "POST" : "GET"), headers,
-                                    body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) /* free Render wakes from sleep in ~50 s */ });
-  } catch {
-    // No answer in 12 s or no network: a TypeError, so callers treat it as "offline" instead of spinning forever.
-    throw new TypeError(`Can't reach the server${server() ? ` at ${server()}` : ""}. Is the phone on the same Wi-Fi and the server running?`);
+  for (;;) {
+    try {
+      r = await fetch(apiUrl(path), { method: method ?? (body !== undefined ? "POST" : "GET"), headers,
+                                      body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) });
+    } catch {
+      // No answer or no network: a TypeError, so callers treat it as "offline" instead of spinning forever.
+      throw new TypeError(`Can't reach the server${server() ? ` at ${server()}` : ""}. Check the internet connection and try again.`);
+    }
+    const waking = r.status === 503 && !(r.headers.get("content-type") ?? "").includes("json");
+    if (!waking || Date.now() > deadline) break;
+    await new Promise((ok) => setTimeout(ok, 3000));
   }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(r.status, data.error?.code ?? "ERROR", data.error?.detail ?? `request failed (${r.status})`);
