@@ -1,0 +1,74 @@
+import { verifySigned } from "./sig";
+
+const TOKEN = "gtl.token";
+export const token = () => sessionStorage.getItem(TOKEN);
+export const setToken = (t: string | null) => (t ? sessionStorage.setItem(TOKEN, t) : sessionStorage.removeItem(TOKEN));
+
+// In the Android app the page is served from the phone itself, so the API is on the laptop: http://<laptop-ip>:8000.
+// In the browser it stays same-origin ("" → Vite proxies /api).
+export const isApp = () => !!(window as any).Capacitor?.isNativePlatform?.();
+export const server = () => localStorage.getItem("gtl.server") ?? import.meta.env.VITE_GTL_SERVER ?? "";
+export const setServer = (s: string) => localStorage.setItem("gtl.server", s.trim().replace(/\/+$/, ""));
+export const apiUrl = (path: string) => server() + "/api" + path;
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) { super(message); }
+}
+
+export async function call<T = any>(path: string, body?: unknown, method?: string): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token()) headers.Authorization = `Bearer ${token()}`;
+  let r: Response;
+  try {
+    r = await fetch(apiUrl(path), { method: method ?? (body !== undefined ? "POST" : "GET"), headers,
+                                    body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(12000) });
+  } catch {
+    // No answer in 12 s or no network: a TypeError, so callers treat it as "offline" instead of spinning forever.
+    throw new TypeError(`Can't reach the server${server() ? ` at ${server()}` : ""}. Is the phone on the same Wi-Fi and the server running?`);
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, data.error?.code ?? "ERROR", data.error?.detail ?? `request failed (${r.status})`);
+  return data;
+}
+
+export type Signed<T> = T & { sigOk: boolean | null };
+
+/** Calls an endpoint that returns {result, sig}; checks the signature in the browser. */
+export async function signed<T = any>(path: string, body?: unknown): Promise<Signed<T>> {
+  const data = await call(path, body);
+  return { ...data.result, sigOk: await verifySigned(data) };
+}
+
+export type Role = "customer" | "merchant" | "issuer" | "bank";
+export interface Me { id: string; username: string; display_name: string; role: Role; lang: Lang;
+  issuer_id: string | null; merchant_id: string | null; trusted_contact: string | null }
+export type Lang = "en" | "kn" | "hi";
+
+export async function login(username: string, password: string): Promise<Me> {
+  const r = await call<{ token: string; user: Me }>("/auth/login", { username, password });
+  setToken(r.token);
+  return r.user;
+}
+export async function logout() {
+  await call("/auth/logout", {}).catch(() => {});
+  setToken(null);
+}
+export const me = () => (token() ? call<Me>("/auth/me").catch(() => null) : Promise.resolve(null));
+
+// --- Shared result types --------------------------------------------------------------
+export type TrustState = "VERIFIED" | "UNVERIFIED" | "CAUTION" | "STOP_ADVISED";
+export interface IssuerSummary { id: string; name: string; kind: string; about?: string; contact?: string; accredited: boolean; [k: string]: unknown }
+export interface OutletSummary { id: string; names: Record<string, string>; address: string; msid: string | null }
+export interface CheckResult {
+  check_id: string; issued_at: string; amount_paise: number | null; direction: string;
+  parsed: { pa: string; pn: string | null; mc: string | null; tr: string | null; tn: string | null; msid: string | null;
+            mode_label: string | null; sign_status: "absent" | "present_format_valid" | "present_malformed" };
+  payee: { found: boolean; merchant_id: string | null; display_name: string | null; category: string | null;
+           outlet: OutletSummary | null; shared_vpa: boolean; identity_level: number; presence_level: number; status: string;
+           issuer: IssuerSummary | null;
+           credential: { id: string; level: number; expires_at: string; plate: number; revoked_reason: string | null } | null };
+  signal: { state: TrustState; action: string; rule_id: string; reasons: string[] };
+  text: { headline: string; line: string; voice_line: string; direction: string; [k: string]: string };
+  hold_until: string | null;
+}

@@ -1,0 +1,73 @@
+/* Guided Trust Layer design tokens.
+   Look: soft grey canvas, frosted light cards, serif display type, ink-black pills, monochrome data.
+   The four trust colours are the only saturated colour in the product (WCAG AA checked in 02-experience §6). */
+:root {
+  --canvas: #E6E7E9;
+  --canvas-2: #DCDDE0;
+  --surface: rgba(255, 255, 255, 0.66);
+  --surface-solid: #F7F7F8;
+  --surface-strong: rgba(255, 255, 255, 0.9);
+  --hairline: rgba(17, 18, 20, 0.08);
+  --hairline-strong: rgba(17, 18, 20, 0.14);
+  --ink: #111214;
+  --ink-2: #4B4F57;
+  --ink-3: #80858E;
+  --tile: #151618;           /* dark active tile */
+  --tile-2: #26282C;
+  --on-tile: #F4F4F5;
+  --on-tile-2: #A3A7AE;
+  --focus: #0B57D0;
+
+  --verified: #146C2E;  --verified-tint: #E3F1E7;
+  --unverified: #4A5160; --unverified-tint: #ECEEF1;
+  --caution: #F5B700;   --caution-ink: #6B4E00; --caution-tint: #FFF1CC; --on-caution: #1F1A00;
+  --stop: #B3261E;      --stop-tint: #FBE6E4;
+
+  --font-display: "Instrument Serif", "Noto Serif", Georgia, serif;
+  --font-ui: "Inter Variable", Inter, "Noto Sans Kannada", "Noto Sans Devanagari", system-ui, sans-serif;
+
+  --r-xl: 28px; --r-lg: 22px; --r-md: 16px; --r-sm: 12px; --r-pill: 999px;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 12px 32px -18px rgba(17, 18, 20, 0.28);
+  --shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 24px 48px -24px rgba(17, 18, 20, 0.4);
+  --blur: saturate(160%) blur(22px);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --text-scale: 1;
+  color-scheme: light;
+
+  /* Theme-aware translucents (dark values below). */
+  --glass: rgba(255, 255, 255, 0.62);
+  --shade: rgba(17, 18, 20, 0.055);
+  --shade-2: rgba(17, 18, 20, 0.12);
+  --edge: rgba(255, 255, 255, 0.75);
+  --scrim: rgba(17, 18, 20, 0.28);
+  --glow-1: rgba(255, 255, 255, 0.85);
+  --glow-2: rgba(255, 255, 255, 0.6);
+  --bezel: #151618;
+
+  /* Motion: short and calm. Everything is switched off under prefers-reduced-motion (base.css). */
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --t-fast: 160ms; --t-med: 280ms; --t-slow: 480ms;
+}
+
+/* Dark theme follows the phone's setting automatically. The "tile" inverts: emphasis is light-on-dark. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #0C0D0F; --canvas-2: #141518;
+    --surface: rgba(28, 29, 33, 0.7); --surface-solid: #141518; --surface-strong: rgba(38, 40, 45, 0.92);
+    --hairline: rgba(255, 255, 255, 0.08); --hairline-strong: rgba(255, 255, 255, 0.15);
+    --ink: #F1F2F4; --ink-2: #B3B7BF; --ink-3: #868B94;
+    --tile: #ECEDEF; --tile-2: #D6D8DC; --on-tile: #111214; --on-tile-2: #555A63;
+    --focus: #8AB4F8;
+    --verified: #3FBF6F; --verified-tint: rgba(63, 191, 111, 0.15);
+    --unverified: #A9B0BC; --unverified-tint: rgba(169, 176, 188, 0.12);
+    --caution: #F5B700; --caution-ink: #FFD45E; --caution-tint: rgba(245, 183, 0, 0.15);
+    --stop: #EF5350; --stop-tint: rgba(239, 83, 80, 0.16);
+    --glass: rgba(255, 255, 255, 0.05); --shade: rgba(255, 255, 255, 0.06); --shade-2: rgba(255, 255, 255, 0.13);
+    --edge: rgba(255, 255, 255, 0.07); --scrim: rgba(0, 0, 0, 0.55);
+    --glow-1: rgba(120, 130, 150, 0.14); --glow-2: rgba(90, 100, 120, 0.1);
+    --bezel: #050506;
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.7);
+    --shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -24px rgba(0, 0, 0, 0.85);
+  }
+}

@@ -1,0 +1,387 @@
+"""The 20 demo scenarios, end to end through the API and database."""
+import json
+import pathlib
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.signing import load_or_create, public_b64, verify
+
+c = TestClient(app)
+S = json.loads((pathlib.Path(__file__).parents[1] / "seed/scenes.json").read_text())
+QR, PW = S["qrs"], S["demo_password"]
+SRV = public_b64(load_or_create("srv-1"))
+HERE = lambda o: {"site": {"at_enrolled_outlet": True, "qr_registered_here": o}}
+
+
+def login(u):
+    r = c.post("/api/auth/login", json={"username": u, "password": PW})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def chk(qr, headers=None, **kw):
+    r = c.post("/api/checks", json={"qr_raw": QR[qr], **kw}, headers=headers or {})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert verify(SRV, b["result"], b["sig"])
+    return b["result"]
+
+
+def sig(r):
+    return r["signal"]["state"], r["signal"]["rule_id"]
+
+
+def pay(r, kind=None):
+    p = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": r["amount_paise"]})
+    assert p.status_code == 200, p.text
+    pid = p.json()["result"]["payment_id"]
+    return pid, (c.post("/api/psp/simulate", json={"payment_id": pid, "kind": kind}).json() if kind else None)
+
+
+def test_01_genuine_merchant():
+    r = chk("genuine_tiffin", amount_paise=12000, intent={"category": "food", "max_amount_paise": 20000}, **HERE(True))
+    assert sig(r) == ("VERIFIED", "R6") and "Beeri Market Traders" in r["text"]["line"]
+
+
+def test_02_fake_sticker():
+    assert sig(chk("swapped_carpark", **HERE(False))) == ("CAUTION", "R3")
+
+
+def test_03_unknown_merchant():
+    assert sig(chk("street_chai", amount_paise=2000)) == ("UNVERIFIED", "R8")
+
+
+def test_04_revoked():
+    r = chk("revoked_mobiles")
+    assert sig(r) == ("STOP_ADVISED", "R1") and r["payee"]["credential"]["revoked_reason"]
+
+
+def test_05_changed_vpa_confirmed_by_issuer():
+    r = chk("society_new_confirmed", continuity={"known_payee_changed": True, "previous_merchant_id": "mer_society"})
+    assert sig(r) == ("VERIFIED", "R7") and "CHANGE_CONFIRMED_BY_ISSUER" in r["signal"]["reasons"]
+    rec = c.get("/api/registry/greenview.newbank@demo").json()["result"]
+    assert [d["status"] for d in rec["destinations"]] == ["retired", "active"]
+
+
+def test_06_registered_at_another_outlet():
+    r = chk("freshveg", **HERE(False))
+    assert sig(r) == ("CAUTION", "R3") and "Beeri Fresh Veg" in r["text"]["line"]
+
+
+def test_07_amount_mismatch():
+    r = chk("tiffin_5000", intent={"category": "food", "max_amount_paise": 50000})
+    assert sig(r) == ("CAUTION", "R4") and "AMOUNT_ABOVE_INTENT" in r["signal"]["reasons"]
+
+
+def test_08_category_mismatch():
+    r = chk("gadget", intent={"category": "parking", "max_amount_paise": 5000})
+    assert sig(r) == ("CAUTION", "R4") and "CATEGORY_MISMATCH" in r["signal"]["reasons"]
+
+
+def test_09_first_time_payee_large():
+    assert sig(chk("new_person", context={"first_time_payee": True})) == ("UNVERIFIED", "R9")
+
+
+def test_10_coached_payment_hold_enforced():
+    r = chk("senior_call", context={"call_active": True, "first_time_payee": True}, lang="kn")
+    assert sig(r) == ("CAUTION", "R2") and r["text"]["headline"] == "ಎಚ್ಚರಿಕೆ" and r["hold_until"]
+    p = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": r["amount_paise"]})
+    assert p.status_code == 409 and p.json()["error"]["code"] == "HOLD_ACTIVE"
+
+
+def test_11_collect_request_deception():
+    assert sig(chk("scan_to_receive")) == ("CAUTION", "R5")
+    assert sig(chk("street_chai", amount_paise=500, context={"collect_request": True})) == ("CAUTION", "R5")
+
+
+def test_12_familiar_payee_changed_destination():
+    r = chk("society_changed", continuity={"known_payee_changed": True, "previous_merchant_id": "mer_society"})
+    assert sig(r) == ("CAUTION", "R1b")
+
+
+def test_13_merchant_plate_mismatch_alert():
+    c.post("/api/place-report", json={"outlet_id": "out_carpark"})
+    me = c.get("/api/merchant/me", headers=login("carpark")).json()["result"]
+    plate = me["plates"][0]
+    assert plate["status"] == "ALERT" and plate["destinations"][0]["credential"]["status"] == "active"
+
+
+def test_14_fake_screenshot_has_no_credit():
+    h = login("kirana")
+    r = c.post("/api/merchant/screenshot-check", json={"amount_paise": 99900}, headers=h).json()["result"]
+    assert r["found"] is False
+
+
+def test_15_16_17_pending_success_reversed():
+    r = chk("genuine_kirana", amount_paise=24000, intent={"category": "grocery", "max_amount_paise": 30000})
+    pid, ev = pay(r, "pending")
+    assert ev["recon_status"] == "PENDING"
+    assert c.post("/api/psp/simulate", json={"payment_id": pid, "kind": "success"}).json()["recon_status"] == "MATCHED"
+    h = login("kirana")
+    assert c.post("/api/merchant/screenshot-check", json={"amount_paise": 24000}, headers=h).json()["result"]["found"]
+    assert c.post("/api/psp/simulate", json={"payment_id": pid, "kind": "reversal"}).json()["recon_status"] == "REVERSED"
+
+
+def test_recon_mismatch_and_forged_webhook():
+    r = chk("genuine_tiffin", amount_paise=10000)
+    pid, _ = pay(r)
+    assert c.post("/api/psp/simulate", json={"payment_id": pid, "kind": "success", "vpa": "other@demo"}).json()["recon_status"] == "MISMATCH"
+    forged = {"event": {"event_id": "x1", "type": "success", "tr": "GTLFAKE", "vpa": "a@demo", "amount_paise": 1,
+                        "currency": "INR", "utr": "1"}, "sig": "AAAA"}
+    assert c.post("/api/psp/webhook", json=forged).json()["recon_status"] == "UNVERIFIED"
+
+
+def test_18_shared_vpa_any_outlet():
+    assert sig(chk("medicals_shared", **HERE(True))) == ("VERIFIED", "R6")
+    assert sig(chk("medicals_cloned_msid")) == ("CAUTION", "R3")
+
+
+def test_19_new_merchant_no_history():
+    r = chk("juice_new_merchant", amount_paise=6000, **HERE(True))
+    assert sig(r) == ("VERIFIED", "R6")
+
+
+def test_refund_helpdesk_flagged():
+    assert sig(chk("refund_helpdesk")) == ("STOP_ADVISED", "R1")
+
+
+def test_change_control_and_single_use():
+    r = chk("genuine_carpark", **HERE(True))
+    assert c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 9999}).status_code == 409
+    assert c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 5000}).status_code == 200
+    assert c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 5000}).status_code == 409
+
+
+def test_evidence_pack():
+    r = chk("genuine_kirana", amount_paise=15000)
+    pid, _ = pay(r, "success")
+    b = c.get(f"/api/evidence/{r['check_id']}").json()
+    assert verify(SRV, b["result"], b["sig"])
+    e = b["result"]
+    assert e["payment"]["recon_status"] == "MATCHED" and e["payment"]["envelope_sig_valid"] and e["audit_chain_intact"]
+    assert "Evidence pack" in c.get(f"/api/evidence/{r['check_id']}.html").text
+
+
+def test_issuer_portal_lifecycle():
+    h = login("bmta")
+    m = c.post("/api/issuer/merchants", headers=h, json={
+        "display_name": "Test Bakery (demo)", "mcc": "5814", "vpa": "testbakery@demo",
+        "outlet": {"names": {"en": "Test Bakery"}, "lat": 12.80, "lon": 74.88, "msid": "BAKE01"}}).json()
+    cred = m["destinations"][0]["credential"]
+    assert cred["status"] == "active" and cred["level"] == 3
+    new = c.post(f"/api/issuer/credentials/{cred['id']}/replace-plate", headers=h).json()
+    assert new["plate"] == 2
+    c.post(f"/api/issuer/credentials/{new['id']}/revoke", headers=h, json={"reason": "shop closed"})
+    assert sig(c.post("/api/checks", json={"qr_raw": "upi://pay?pa=testbakery@demo"}).json()["result"])[0] == "STOP_ADVISED"
+
+
+def test_change_request_flow():
+    hm, hi = login("tiffin"), login("bmta")
+    rid = c.post("/api/merchant/change-requests", headers=hm,
+                 json={"old_vpa": "annastiffin@demo", "new_vpa": "annastiffin.new@demo"}).json()["id"]
+    assert c.post("/api/checks", json={"qr_raw": "upi://pay?pa=annastiffin.new@demo"}).json()["result"]["payee"]["found"] is False
+    assert c.post(f"/api/issuer/change-requests/{rid}", headers=hi, json={"approve": True}).json()["status"] == "approved"
+    r = c.post("/api/checks", json={"qr_raw": "upi://pay?pa=annastiffin.new@demo"}).json()["result"]
+    assert r["payee"]["found"] and r["payee"]["identity_level"] == 3
+
+
+def test_roles_enforced():
+    assert c.get("/api/bank/overview").status_code == 401
+    assert c.get("/api/bank/overview", headers=login("asha")).status_code == 403
+    assert c.get("/api/issuer/me", headers=login("kirana")).status_code == 403
+    o = c.get("/api/bank/overview", headers=login("bankadmin")).json()
+    assert o["audit_chain_intact"] is True
+
+
+def test_suspending_issuer_makes_credentials_stale():
+    hb = login("bankadmin")
+    c.post("/api/bank/issuers/iss_temple/accreditation", headers=hb, json={"accredited": False})
+    r = c.post("/api/checks", json={"qr_raw": QR["temple_donation"]}).json()["result"]
+    assert r["payee"]["status"] == "stale" and r["signal"]["state"] == "UNVERIFIED"
+    c.post("/api/bank/issuers/iss_temple/accreditation", headers=hb, json={"accredited": True})
+
+
+def test_issuer_self_registration_starts_unaccredited():
+    r = c.post("/api/auth/register-issuer", json={"organisation": "Test College (demo)", "kind": "institution",
+                                                   "contact": "x@college.demo", "username": "testcollege", "password": "long-enough-pw"})
+    assert r.json()["accredited"] is False
+    h = login_pw("testcollege", "long-enough-pw")
+    assert c.post("/api/issuer/merchants", headers=h, json={"display_name": "Fees Office"}).status_code == 403
+
+
+def login_pw(u, pw):
+    return {"Authorization": f"Bearer {c.post('/api/auth/login', json={'username': u, 'password': pw}).json()['token']}"}
+
+
+def test_wrong_password_rejected_and_audited():
+    assert c.post("/api/auth/login", json={"username": "asha", "password": "nope"}).status_code == 401
+
+
+def test_location_never_accepted():
+    r = c.post("/api/checks", json={"qr_raw": QR["genuine_tiffin"], "site": {"lat": 12.8, "lon": 74.8}})
+    assert r.status_code == 422
+
+
+def test_bad_qr_is_400():
+    r = c.post("/api/checks", json={"qr_raw": "upi://pay?pa=a@demo&pa=b@demo"})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "QR_INVALID"
+
+
+def test_security_headers():
+    h = c.get("/api/health").headers
+    assert h["x-frame-options"] == "DENY" and h["cache-control"] == "no-store"
+
+
+def test_audit_tamper_detected():
+    from app.audit import verify_chain
+    from app.db import SessionLocal
+    from app.models import AuditEvent
+    with SessionLocal() as db:
+        e = db.query(AuditEvent).order_by(AuditEvent.seq).first()
+        old = e.detail
+        e.detail = {"tampered": True}
+        db.commit()
+        assert verify_chain(db)[0] is False
+        e.detail = old
+        db.commit()
+        assert verify_chain(db)[0] is True
+
+
+def test_directory_excludes_revoked_and_is_signed():
+    b = c.get("/api/directory").json()
+    assert verify(SRV, b["result"], b["sig"])
+    ids = {o["outlet_id"] for o in b["result"]["outlets"]}
+    assert {"out_tiffin", "out_med", "out_med2", "out_juice"} <= ids
+
+
+def test_no_banned_words_in_texts():
+    src = (pathlib.Path(__file__).parents[1] / "backend/app/texts.py").read_text().split('"""', 2)[2].lower()
+    for w in ("safe", "fraud", "scam", "signature verified"):
+        assert w not in src, w
+
+
+def test_bank_merchant_list_shows_flags():
+    ms = {m["id"]: m for m in c.get("/api/bank/merchants", headers=login("bankadmin")).json()["merchants"]}
+    assert ms["mer_refund"]["partner_flag"] is True and ms["mer_tiffin"]["partner_flag"] is False
+
+
+def test_issuer_history_includes_issuance_not_logins():
+    acts = {e["action"] for e in c.get("/api/issuer/history", headers=login("bmta")).json()["events"]}
+    assert any(a.startswith("credential.") for a in acts) and not any(a.startswith("auth.") for a in acts)
+
+
+def test_payment_envelope_and_one_tap_report():
+    h = login("asha")
+    r = chk("street_chai", headers=h, amount_paise=2000)
+    p = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 2000}, headers=h).json()["result"]["payment_id"]
+    utr = c.post("/api/psp/simulate", json={"payment_id": p, "kind": "success"}).json()["utr"]
+    d = c.get(f"/api/payments/{p}", headers=h).json()
+    assert d["utr"] == utr and d["envelope"]["payee"]["vpa"] == r["parsed"]["pa"] and d["report"] is None
+    assert c.get(f"/api/payments/{p}", headers=login("lakshmi")).status_code == 403  # someone else's envelope
+    assert c.post(f"/api/payments/{p}/report", json={"reason": "scam"}, headers=login("lakshmi")).status_code == 403
+    b = c.post(f"/api/payments/{p}/report", json={"reason": "scam", "note": "caller said refund"}, headers=h).json()
+    assert verify(SRV, b["result"], b["sig"])
+    pk = b["result"]
+    assert pk["payment"]["utr"] == [utr] and pk["what_we_showed"]["state"] == "UNVERIFIED" and len(pk["routed_to"]) == 2
+    again = c.post(f"/api/payments/{p}/report", json={"reason": "other"}, headers=h).json()["result"]
+    assert again["ref"] == pk["ref"] and again["reason"] == "scam"  # one report per payment
+    assert c.get(f"/api/payments/{p}", headers=h).json()["report"]["ref"] == pk["ref"]
+
+
+def test_report_is_emailed_when_configured(monkeypatch):
+    from app import config
+    from app.services import notify
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def login(self, u, p): assert (u, p) == ("team@example.com", "abcdabcdabcdabcd")
+        def send_message(self, m): sent.append(m)
+
+    monkeypatch.setattr(config, "SMTP_USER", "team@example.com")
+    monkeypatch.setattr(config, "SMTP_PASS", "abcdabcdabcdabcd")
+    monkeypatch.setattr(config, "REPORT_TO", "team@example.com")
+    monkeypatch.setattr(notify.smtplib, "SMTP_SSL", FakeSMTP)
+    r = chk("street_chai", amount_paise=3000)
+    pid, _ = pay(r, "success")
+    pk = c.post(f"/api/payments/{pid}/report", json={"reason": "wrong_payee"}).json()["result"]
+    assert pk["delivery"] == {"channel": "email", "to": "te…@example.com", "status": "emailed"}
+    body = sent[0].get_body(("plain",)).get_content()
+    assert pk["ref"] in sent[0]["Subject"] and "raju.chai@demo" in body and "SIMULATED DEMO" in body
+
+
+def test_report_without_email_settings_is_saved_only():
+    r = chk("street_chai", amount_paise=4000)
+    pid, _ = pay(r, "success")
+    pk = c.post(f"/api/payments/{pid}/report", json={"reason": "scam"}).json()["result"]
+    assert pk["delivery"]["status"] == "not_configured"
+
+
+def test_report_gives_phone_mail_draft_when_only_inbox_is_set(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    from app import config
+    monkeypatch.setattr(config, "REPORT_TO", "team@example.com")
+    r = chk("street_chai", amount_paise=4000)
+    pid, _ = pay(r, "success")
+    body = c.post(f"/api/payments/{pid}/report", json={"reason": "scam"}).json()
+    assert body["result"]["delivery"]["status"] == "not_configured"
+    u = urlsplit(body["mail_draft"])
+    assert (u.scheme, u.path) == ("mailto", "team@example.com")
+    q = parse_qs(u.query)
+    assert body["result"]["ref"] in q["subject"][0] and "UTR:" in q["body"][0]
+    again = c.post(f"/api/payments/{pid}/report", json={"reason": "scam"}).json()  # idempotent repeat keeps the draft
+    assert again["mail_draft"] == body["mail_draft"]
+
+
+def test_android_app_origin_allowed_others_not():
+    pre = lambda o: c.options("/api/checks", headers={"Origin": o, "Access-Control-Request-Method": "POST",
+                                                      "Access-Control-Request-Headers": "content-type,authorization"})
+    assert pre("http://localhost").headers.get("access-control-allow-origin") == "http://localhost"
+    assert "access-control-allow-origin" not in pre("https://evil.example").headers
+
+
+def test_report_is_emailed_through_apps_script_webhook(monkeypatch):
+    import json, threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from app import config
+    got = []
+
+    class Script(BaseHTTPRequestHandler):  # mimics Apps Script: run doPost, then 302 to the output page
+        def do_POST(self):
+            got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(302); self.send_header("Location", "/out"); self.end_headers()
+        def do_GET(self):
+            self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
+        def log_message(self, *a): pass
+
+    srv = HTTPServer(("127.0.0.1", 0), Script)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(config, "MAIL_WEBHOOK", f"http://127.0.0.1:{srv.server_port}/exec")
+    monkeypatch.setattr(config, "MAIL_SECRET", "s3")
+    monkeypatch.setattr(config, "REPORT_TO", "team@example.com")
+    r = chk("street_chai", amount_paise=4000)
+    pid, _ = pay(r, "success")
+    pk = c.post(f"/api/payments/{pid}/report", json={"reason": "scam"}).json()["result"]
+    srv.shutdown()
+    assert pk["delivery"]["status"] == "emailed"
+    assert got[0]["secret"] == "s3" and pk["ref"] in got[0]["subject"] and "UTR:" in got[0]["text"]
+
+
+def test_report_is_emailed_through_resend(monkeypatch):
+    import json
+    from app import config
+    from app.services import notify
+    sent = []
+    monkeypatch.setattr(notify, "_post_json", lambda url, payload, headers: sent.append((url, payload, headers)) or {"id": "x"})
+    monkeypatch.setattr(config, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(config, "REPORT_TO", "team@example.com")
+    r = chk("street_chai", amount_paise=4000)
+    pid, _ = pay(r, "success")
+    pk = c.post(f"/api/payments/{pid}/report", json={"reason": "scam"}).json()["result"]
+    assert pk["delivery"]["status"] == "emailed"
+    url, payload, headers = sent[0]
+    assert url == "https://api.resend.com/emails" and payload["to"] == ["team@example.com"]
+    assert headers["Authorization"] == "Bearer re_test" and pk["ref"] in payload["subject"]

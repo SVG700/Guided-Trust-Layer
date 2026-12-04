@@ -1,0 +1,18 @@
+# Render Blueprint: one free web service serving the app and the API. Database: Supabase (see DEPLOY.md).
+services:
+  - type: web
+    name: guided-trust
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL        # Supabase "Session pooler" connection string
+        sync: false
+      - key: GTL_RESEND_API_KEY  # same value as in backend/.env
+        sync: false
+      - key: GTL_REPORT_TO       # inbox for fraud reports (your Resend sign-up e-mail)
+        sync: false
+      - key: GTL_RATE_LIMIT_PER_MIN  # judges on one venue Wi-Fi share an IP
+        value: "600"

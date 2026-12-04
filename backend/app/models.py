@@ -1,0 +1,226 @@
+"""Database schema. Money is integer paise; times are UTC. One source of truth for all four apps."""
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)  # stored naive UTC (SQLite has no tz)
+
+
+def uid(prefix: str):
+    return lambda: f"{prefix}_{uuid.uuid4().hex[:12]}"
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("usr"))
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    display_name: Mapped[str] = mapped_column(String(120))
+    role: Mapped[str] = mapped_column(String(16))  # customer | merchant | issuer | bank
+    password_hash: Mapped[str] = mapped_column(String(200))
+    lang: Mapped[str] = mapped_column(String(4), default="en")
+    issuer_id: Mapped[str | None] = mapped_column(ForeignKey("issuers.id"))
+    merchant_id: Mapped[str | None] = mapped_column(ForeignKey("merchants.id"))
+    trusted_contact: Mapped[str | None] = mapped_column(String(120))
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Issuer(Base):
+    __tablename__ = "issuers"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("iss"))
+    name: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(32))  # acquirer | psp | local_association | institution
+    region: Mapped[str] = mapped_column(String(32), default="mlr-demo")
+    public_key_b64: Mapped[str] = mapped_column(String(64))
+    accredited: Mapped[bool] = mapped_column(Boolean, default=True)
+    contact: Mapped[str | None] = mapped_column(String(160))
+    about: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class Merchant(Base):
+    __tablename__ = "merchants"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("mer"))
+    display_name: Mapped[str] = mapped_column(String(160))
+    legal_name: Mapped[str | None] = mapped_column(String(160))
+    family: Mapped[str] = mapped_column(String(16), default="merchant")  # merchant | institution | person
+    category: Mapped[str | None] = mapped_column(String(32))
+    mcc: Mapped[str | None] = mapped_column(String(4))
+    gstin: Mapped[str | None] = mapped_column(String(15))
+    udyam: Mapped[str | None] = mapped_column(String(19))
+    issuer_id: Mapped[str | None] = mapped_column(ForeignKey("issuers.id"))
+    status: Mapped[str] = mapped_column(String(16), default="active")  # pending | active | suspended
+    partner_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    issuer: Mapped["Issuer | None"] = relationship()
+    outlets: Mapped[list["Outlet"]] = relationship(back_populates="merchant")
+    destinations: Mapped[list["Destination"]] = relationship(back_populates="merchant")
+
+
+class Outlet(Base):
+    __tablename__ = "outlets"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("out"))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id"))
+    names: Mapped[dict] = mapped_column(JSON)  # {en, kn, hi}
+    address: Mapped[str | None] = mapped_column(String(240))
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    radius_m: Mapped[int] = mapped_column(Integer, default=40)
+    msid: Mapped[str | None] = mapped_column(String(20))
+    enrolled: Mapped[bool] = mapped_column(Boolean, default=True)
+    merchant: Mapped[Merchant] = relationship(back_populates="outlets")
+
+
+class Destination(Base):
+    """A payment destination (VPA). outlet_id NULL = shared across all the merchant's outlets."""
+    __tablename__ = "destinations"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("dst"))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id"))
+    outlet_id: Mapped[str | None] = mapped_column(ForeignKey("outlets.id"))
+    vpa: Mapped[str] = mapped_column(String(320), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="active")  # active | retired
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    merchant: Mapped[Merchant] = relationship(back_populates="destinations")
+    outlet: Mapped["Outlet | None"] = relationship()
+
+
+class Credential(Base):
+    __tablename__ = "credentials"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("cred"))
+    destination_id: Mapped[str] = mapped_column(ForeignKey("destinations.id"))
+    issuer_id: Mapped[str] = mapped_column(ForeignKey("issuers.id"))
+    level: Mapped[int] = mapped_column(Integer)  # 2 issuer-signed, 3 issuer-signed outlet credential
+    payload: Mapped[dict] = mapped_column(JSON)
+    sig_b64: Mapped[str] = mapped_column(String(120))
+    issued_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    status: Mapped[str] = mapped_column(String(16), default="active")  # active | revoked | superseded
+    revoked_reason: Mapped[str | None] = mapped_column(String(200))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    destination: Mapped[Destination] = relationship()
+    issuer: Mapped[Issuer] = relationship()
+
+
+class ChangeRequest(Base):
+    """A merchant asks to move payments to a new VPA. Only the issuer can approve."""
+    __tablename__ = "change_requests"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("chg"))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id"))
+    old_vpa: Mapped[str] = mapped_column(String(320))
+    new_vpa: Mapped[str] = mapped_column(String(320))
+    reason: Mapped[str | None] = mapped_column(String(240))
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | approved | rejected
+    requested_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    decided_by: Mapped[str | None] = mapped_column(String(40))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    merchant: Mapped[Merchant] = relationship()
+
+
+class Check(Base):
+    """One trust check (scan → signal). Retained for the evidence pack; no location stored."""
+    __tablename__ = "checks"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("chk"))
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    qr_raw: Mapped[str] = mapped_column(Text)
+    channel: Mapped[str] = mapped_column(String(8))
+    parsed: Mapped[dict] = mapped_column(JSON)
+    inputs: Mapped[dict] = mapped_column(JSON)  # intent, context, site booleans, continuity
+    payee: Mapped[dict] = mapped_column(JSON)
+    signal: Mapped[dict] = mapped_column(JSON)
+    text: Mapped[dict] = mapped_column(JSON)
+    amount_paise: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("pay"))
+    check_id: Mapped[str] = mapped_column(ForeignKey("checks.id"))
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    vpa: Mapped[str] = mapped_column(String(320))
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    tr: Mapped[str] = mapped_column(String(40))  # our transaction reference, sent to the PSP
+    envelope: Mapped[dict] = mapped_column(JSON)
+    envelope_sig: Mapped[str] = mapped_column(String(120))
+    nonce: Mapped[str] = mapped_column(String(40), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    user_override: Mapped[bool] = mapped_column(Boolean, default=False)
+    hold_outcome: Mapped[str | None] = mapped_column(String(32))  # waited | asked_ok | asked_stop | skipped
+    psp_status: Mapped[str] = mapped_column(String(16), default="approved")  # approved|pending|success|failed|reversed
+    recon_status: Mapped[str | None] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    check: Mapped[Check] = relationship()
+    events: Mapped[list["PspEvent"]] = relationship(back_populates="payment", order_by="PspEvent.received_at")
+
+
+class PspEvent(Base):
+    __tablename__ = "psp_events"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("evt"))
+    event_id: Mapped[str] = mapped_column(String(64), unique=True)  # idempotency key
+    payment_id: Mapped[str | None] = mapped_column(ForeignKey("payments.id"))
+    type: Mapped[str] = mapped_column(String(16))  # pending | success | failure | reversal
+    vpa: Mapped[str] = mapped_column(String(320))
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    tr: Mapped[str | None] = mapped_column(String(40))
+    utr: Mapped[str] = mapped_column(String(24))
+    raw: Mapped[dict] = mapped_column(JSON)
+    sig_valid: Mapped[bool] = mapped_column(Boolean)
+    recon_status: Mapped[str] = mapped_column(String(16))
+    received_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    payment: Mapped["Payment | None"] = relationship(back_populates="events")
+
+
+class PlaceReport(Base):
+    """Anonymous place-level report: outlet + reason + hour. No user, no coordinates."""
+    __tablename__ = "place_reports"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("rpt"))
+    outlet_id: Mapped[str] = mapped_column(ForeignKey("outlets.id"))
+    reason: Mapped[str] = mapped_column(String(40))
+    hour: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(16), default="open")  # open | reviewed | tamper_reported
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class FraudReport(Base):
+    """One-tap report from the payer: a signed packet routed to the bank fraud desk and the 1930 / NCRP complaint (simulated)."""
+    __tablename__ = "fraud_reports"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("frd"))
+    payment_id: Mapped[str] = mapped_column(ForeignKey("payments.id"), unique=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    reason: Mapped[str] = mapped_column(String(24))
+    packet: Mapped[dict] = mapped_column(JSON)
+    packet_sig: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(16), default="sent")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class AuditEvent(Base):
+    """Append-only, hash-chained: editing any row breaks every later hash."""
+    __tablename__ = "audit_events"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    actor: Mapped[str] = mapped_column(String(80))
+    action: Mapped[str] = mapped_column(String(60))
+    object_id: Mapped[str | None] = mapped_column(String(60))
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+
+
+class SigningKey(Base):
+    """Ed25519 private keys when running on PostgreSQL (cloud hosts wipe local files on restart). SQLite runs keep backend/keys/*.pem."""
+    __tablename__ = "signing_keys"
+    id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    pem: Mapped[str] = mapped_column(Text)

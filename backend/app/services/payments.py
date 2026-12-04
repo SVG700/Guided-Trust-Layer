@@ -1,0 +1,109 @@
+"""Intent Envelope, simulated payment provider (PSP), reconciliation. SIMULATED: no real money moves."""
+import base64
+import hashlib
+import secrets
+from datetime import timedelta
+from urllib.parse import quote
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session as DB
+
+from .. import audit
+from ..config import ENVELOPE_TTL_S, HOLD_S
+from ..models import Check, Payment, PspEvent, now
+from ..signing import load_or_create, public_b64, sign, verify
+
+PSP_KEY_ID = "mockpsp-1"
+
+
+def iso(d) -> str:
+    return d.replace(microsecond=0).isoformat() + "Z"
+
+
+def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_outcome: str | None) -> Payment:
+    """Approve a checked payment. Change control: amount and payee come only from the signed check."""
+    t = now()
+    if (t - check.created_at).total_seconds() > ENVELOPE_TTL_S:
+        raise HTTPException(409, "CHECK_EXPIRED: scan again")
+    if check.amount_paise and amount_paise != check.amount_paise:
+        raise HTTPException(409, "CHANGE_VOIDS_APPROVAL: amount differs from what was checked")
+    if check.signal["action"].startswith("HOLD") and (t - check.created_at).total_seconds() < HOLD_S:
+        raise HTTPException(409, "HOLD_ACTIVE: wait for the cooling-off to finish")
+    if amount_paise <= 0:
+        raise HTTPException(422, "amount must be positive")
+    if db.query(Payment).filter_by(check_id=check.id).first():
+        raise HTTPException(409, "ALREADY_APPROVED: one payment per check")
+    override = check.signal["state"] in ("CAUTION", "STOP_ADVISED")
+    nonce = base64.urlsafe_b64encode(secrets.token_bytes(16)).decode().rstrip("=")
+    tr = f"GTL{secrets.token_hex(6).upper()}"
+    env = {"v": 1, "check_id": check.id, "nonce": nonce, "issued_at": iso(t),
+           "expires_at": iso(t + timedelta(seconds=ENVELOPE_TTL_S)), "sandbox": True,
+           "payee": {"vpa": check.parsed["pa"], "display_name": check.payee.get("display_name"),
+                     "identity_level": check.payee.get("identity_level")},
+           "amount_paise": amount_paise, "currency": "INR", "direction": "SENDING", "tr": tr,
+           "intent": check.inputs.get("intent"), "signal": check.signal, "user_override": override,
+           "hold_outcome": hold_outcome, "qr_raw_sha256": hashlib.sha256(check.qr_raw.encode()).hexdigest()}
+    p = Payment(check_id=check.id, user_id=user_id, vpa=check.parsed["pa"], amount_paise=amount_paise, tr=tr,
+                envelope=env, envelope_sig=sign(load_or_create("srv-1"), env), nonce=nonce,
+                expires_at=t + timedelta(seconds=ENVELOPE_TTL_S), user_override=override, hold_outcome=hold_outcome)
+    db.add(p)
+    db.flush()
+    audit.record(db, user_id or "anonymous", "payment.approved", p.id,
+                 {"vpa": p.vpa, "amount_paise": amount_paise, "signal": check.signal["state"], "override": override})
+    return p
+
+
+def upi_deeplink(p: Payment) -> str:
+    name = p.envelope["payee"].get("display_name") or p.check.parsed.get("pn") or p.vpa
+    return (f"upi://pay?pa={quote(p.vpa, safe='@.')}&pn={quote(name)}&am={p.amount_paise // 100}.{p.amount_paise % 100:02d}"
+            f"&cu=INR&tr={p.tr}&tn={quote('Checked by Guided Trust')}")
+
+
+def psp_sign(event: dict) -> dict:
+    return {"event": event, "sig": sign(load_or_create(PSP_KEY_ID), event), "key_id": PSP_KEY_ID}
+
+
+def simulate(p: Payment, kind: str, amount_paise: int | None = None, vpa: str | None = None) -> dict:
+    """What a PSP webhook would send. kind: pending | success | failure | reversal."""
+    return psp_sign({"event_id": f"psp_{secrets.token_hex(8)}", "type": kind, "tr": p.tr, "vpa": vpa or p.vpa,
+                     "amount_paise": p.amount_paise if amount_paise is None else amount_paise, "currency": "INR",
+                     "utr": f"{secrets.randbelow(10**12):012d}", "occurred_at": iso(now()), "sandbox": True})
+
+
+def reconcile(p: Payment | None, e: dict, sig_ok: bool) -> str:
+    if not sig_ok or p is None:
+        return "UNVERIFIED"
+    if e["type"] == "reversal":
+        return "REVERSED"
+    if e["type"] in ("pending", "failure"):
+        return "PENDING" if e["type"] == "pending" else "FAILED"
+    if e["vpa"] != p.vpa or e["currency"] != "INR" or e["amount_paise"] > p.amount_paise:
+        return "MISMATCH"
+    if e["amount_paise"] < p.amount_paise:
+        return "PARTIAL"
+    return "MATCHED" if now() <= p.expires_at + timedelta(minutes=30) else "UNVERIFIED"
+
+
+STATUS = {"pending": "pending", "success": "success", "failure": "failed", "reversal": "reversed"}
+
+
+def ingest(db: DB, body: dict) -> PspEvent:
+    """Webhook handler: verify the PSP signature, dedupe on event_id, reconcile against the envelope."""
+    e, sig = body.get("event") or {}, body.get("sig", "")
+    required = {"event_id", "type", "tr", "vpa", "amount_paise", "currency", "utr"}
+    if not required <= e.keys() or e["type"] not in STATUS:
+        raise HTTPException(422, "malformed event")
+    if existing := db.query(PspEvent).filter_by(event_id=e["event_id"]).first():
+        return existing  # idempotent replay
+    sig_ok = verify(public_b64(load_or_create(PSP_KEY_ID)), e, sig)
+    p = db.query(Payment).filter_by(tr=e["tr"]).first()
+    status = reconcile(p, e, sig_ok)
+    ev = PspEvent(event_id=e["event_id"], payment_id=p.id if p else None, type=e["type"], vpa=e["vpa"],
+                  amount_paise=e["amount_paise"], currency=e["currency"], tr=e["tr"], utr=e["utr"], raw=e,
+                  sig_valid=sig_ok, recon_status=status)
+    db.add(ev)
+    if p and sig_ok:
+        p.psp_status, p.recon_status = STATUS[e["type"]], status
+    db.flush()
+    audit.record(db, PSP_KEY_ID, "psp.event", ev.id, {"type": e["type"], "recon": status, "sig_valid": sig_ok})
+    return ev

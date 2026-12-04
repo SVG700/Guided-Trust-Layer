@@ -1,0 +1,303 @@
+{
+ "region": "mlr-demo",
+ "issuers": [
+  {
+   "id": "iss_acq",
+   "name": "Demo Acquirer Bank (simulated)",
+   "kind": "acquirer",
+   "public_key_b64": "HgkDdp27sVq6jWUObs5Qyv1qhUdzALcgfGTECCoXGnk=",
+   "accredited": true
+  },
+  {
+   "id": "iss_psp",
+   "name": "Demo PSP (simulated)",
+   "kind": "psp",
+   "public_key_b64": "ZpmvquEmVl69KuUx0j2hwJw3/z32M4CAx92sy/RDaRs=",
+   "accredited": true
+  },
+  {
+   "id": "iss_bmta",
+   "name": "Beeri Market Traders' Association (demo)",
+   "kind": "local_association",
+   "public_key_b64": "7wi6/zWBu7ifc3rpSQVjUGoGuB7pkhEODzEUD6W6iUM=",
+   "accredited": true
+  },
+  {
+   "id": "iss_gvra",
+   "name": "Greenview Residents' Association (demo)",
+   "kind": "local_association",
+   "public_key_b64": "PeYSKbYHCHJdieWtz70B1IsxpscIZ6wC+PUWj+CoGYI=",
+   "accredited": true
+  }
+ ],
+ "payees": [
+  {
+   "pa": "annastiffin@demo",
+   "name": "Anna's Tiffin Room (demo)",
+   "family": "merchant",
+   "category": "food",
+   "entity": "ent_tiffin",
+   "level": 3,
+   "partner_flag": false,
+   "outlet": {
+    "id": "out_tiffin",
+    "names": {
+     "en": "Anna's Tiffin Room",
+     "kn": "ಅನ್ನಾ ಟಿಫಿನ್ ರೂಮ್",
+     "hi": "अन्ना टिफ़िन रूम"
+    },
+    "lat": 12.8072,
+    "lon": 74.879,
+    "radius_m": 40,
+    "msid": "TIFFIN01"
+   },
+   "credential": {
+    "id": "cred_ent_tiffin_annastiffin",
+    "pa": "annastiffin@demo",
+    "entity": "ent_tiffin",
+    "level": 3,
+    "outlet_id": "out_tiffin",
+    "issuer": "iss_bmta",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "9DIjZ3NVr3ANhymtbmKe26tpX+WxLTV+9buyVjYuZvF9RQP2+UBvZVJflbq/6WLvgOzZEhyG0lxNPG3mtASGAQ=="
+  },
+  {
+   "pa": "freshveg.beeri@demo",
+   "name": "Beeri Fresh Veg (demo)",
+   "family": "merchant",
+   "category": "grocery",
+   "entity": "ent_veg",
+   "level": 2,
+   "partner_flag": false,
+   "outlet": {
+    "id": "out_veg",
+    "names": {
+     "en": "Beeri Fresh Veg",
+     "kn": "ಬೀರಿ ಫ್ರೆಶ್ ವೆಜ್",
+     "hi": "बीरी फ़्रेश वेज"
+    },
+    "lat": 12.8066,
+    "lon": 74.8801,
+    "radius_m": 40
+   },
+   "credential": {
+    "id": "cred_ent_veg_freshveg.beeri",
+    "pa": "freshveg.beeri@demo",
+    "entity": "ent_veg",
+    "level": 2,
+    "outlet_id": "out_veg",
+    "issuer": "iss_bmta",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "m20ppOCwqRwX5cE44Gf6mQuXuLHeTOsanIOhepqxtdwroaGS0gKpkh3IJPRg3fX1+mCC5faDWa29pQ+/yjreBw=="
+  },
+  {
+   "pa": "demomedicals@demo",
+   "name": "Demo Medicals",
+   "family": "merchant",
+   "category": "pharmacy",
+   "entity": "ent_med",
+   "level": 2,
+   "partner_flag": false,
+   "outlet": {
+    "id": "out_med",
+    "names": {
+     "en": "Demo Medicals",
+     "kn": "ಡೆಮೊ ಮೆಡಿಕಲ್ಸ್",
+     "hi": "डेमो मेडिकल्स"
+    },
+    "lat": 12.8058,
+    "lon": 74.8812,
+    "radius_m": 40
+   },
+   "credential": {
+    "id": "cred_ent_med_demomedicals",
+    "pa": "demomedicals@demo",
+    "entity": "ent_med",
+    "level": 2,
+    "outlet_id": "out_med",
+    "issuer": "iss_acq",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "/cpNERksaCCkdFGRGIBnIiOoAWTpw6w1DlOtyc5iRjNSxJmxNpEMynJDAqcAxRVEvTRPq/vynwnCoWyyeCOVCw=="
+  },
+  {
+   "pa": "carpark.campus@demo",
+   "name": "Campus Car Park (demo)",
+   "family": "merchant",
+   "category": "parking",
+   "entity": "ent_carpark",
+   "level": 2,
+   "partner_flag": false,
+   "outlet": {
+    "id": "out_carpark",
+    "names": {
+     "en": "Campus Car Park",
+     "kn": "ಕ್ಯಾಂಪಸ್ ಕಾರ್ ಪಾರ್ಕ್",
+     "hi": "कैंपस कार पार्क"
+    },
+    "lat": 12.8079,
+    "lon": 74.8783,
+    "radius_m": 60,
+    "msid": "CARPARK01"
+   },
+   "credential": {
+    "id": "cred_ent_carpark_carpark.campus",
+    "pa": "carpark.campus@demo",
+    "entity": "ent_carpark",
+    "level": 2,
+    "outlet_id": "out_carpark",
+    "issuer": "iss_acq",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "B3bgOgn5Qp6dp0z3rm5qUvqW29LwIPzB018x+rjj1fdBqYHmRWGAPnXSpaGvaa4X9CnlAxsy22eEvTnFkYY/Bw=="
+  },
+  {
+   "pa": "demokirana@demo",
+   "name": "Demo Kirana Stores",
+   "family": "merchant",
+   "category": "grocery",
+   "entity": "ent_kirana",
+   "level": 2,
+   "partner_flag": false,
+   "outlet": {
+    "id": "out_kirana",
+    "names": {
+     "en": "Demo Kirana Stores",
+     "kn": "ಡೆಮೊ ಕಿರಾಣಿ ಸ್ಟೋರ್ಸ್",
+     "hi": "डेमो किराना स्टोर्स"
+    },
+    "lat": 12.805,
+    "lon": 74.8825,
+    "radius_m": 40,
+    "msid": "KIRANA01"
+   },
+   "credential": {
+    "id": "cred_ent_kirana_demokirana",
+    "pa": "demokirana@demo",
+    "entity": "ent_kirana",
+    "level": 2,
+    "outlet_id": "out_kirana",
+    "issuer": "iss_psp",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "z/0oDEOZSQIsCGnzWtFoH5P47SSGLLsjKauWp2/82eaCXE34ZAUJZRoAmOkIp1rDDKxaXB0FYzfoXlqRCngnDA=="
+  },
+  {
+   "pa": "gadgetpoint@demo",
+   "name": "Gadget Point (demo)",
+   "family": "merchant",
+   "category": "electronics",
+   "entity": "ent_gadget",
+   "level": 2,
+   "partner_flag": false,
+   "outlet": {
+    "id": "out_gadget",
+    "names": {
+     "en": "Gadget Point",
+     "kn": "ಗ್ಯಾಜೆಟ್ ಪಾಯಿಂಟ್",
+     "hi": "गैजेट पॉइंट"
+    },
+    "lat": 12.87,
+    "lon": 74.843,
+    "radius_m": 40
+   },
+   "credential": {
+    "id": "cred_ent_gadget_gadgetpoint",
+    "pa": "gadgetpoint@demo",
+    "entity": "ent_gadget",
+    "level": 2,
+    "outlet_id": "out_gadget",
+    "issuer": "iss_acq",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "GV7b1ycJNLr2VkBdA0wQhOzzjAqGBKBSuk8PpqGEqbA/GafhuH4QF0RKw76C7/0x1j3DxisW4ccupPVDfV76Cw=="
+  },
+  {
+   "pa": "oldmobiles@demo",
+   "name": "Old Mobiles (demo)",
+   "family": "merchant",
+   "category": "electronics",
+   "entity": "ent_oldmob",
+   "level": 2,
+   "partner_flag": false,
+   "outlet": null,
+   "credential": {
+    "id": "cred_ent_oldmob_oldmobiles",
+    "pa": "oldmobiles@demo",
+    "entity": "ent_oldmob",
+    "level": 2,
+    "outlet_id": null,
+    "issuer": "iss_acq",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "Ld7vTi3JodhRIi1nOtJDb8V9XqlrOOYYh98dVyvhyN2HZWppJXnLo78rjoFhXyXAQTvSAuxI3AAW8JUmC2FOAA=="
+  },
+  {
+   "pa": "greenview.society@demo",
+   "name": "Greenview Apartments Maintenance (demo)",
+   "family": "institution",
+   "category": "society",
+   "entity": "ent_greenview",
+   "level": 2,
+   "partner_flag": false,
+   "outlet": null,
+   "credential": {
+    "id": "cred_ent_greenview_greenview.society",
+    "pa": "greenview.society@demo",
+    "entity": "ent_greenview",
+    "level": 2,
+    "outlet_id": null,
+    "issuer": "iss_gvra",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "mBCsJI3E1RSg4ypf9cViQjFng1aPuJ18paamzCRxBmOoK9gVtJzDsIcvr+2hMDGqmWqYT0Hjt4/uBV/Bb9n1BQ=="
+  },
+  {
+   "pa": "greenview.newbank@demo",
+   "name": "Greenview Apartments Maintenance (demo)",
+   "family": "institution",
+   "category": "society",
+   "entity": "ent_greenview",
+   "level": 2,
+   "partner_flag": false,
+   "outlet": null,
+   "credential": {
+    "id": "cred_ent_greenview_greenview.newbank",
+    "pa": "greenview.newbank@demo",
+    "entity": "ent_greenview",
+    "level": 2,
+    "outlet_id": null,
+    "issuer": "iss_gvra",
+    "issued_at": "2026-12-03T14:17:24Z",
+    "expires_at": "2027-03-03T14:17:24Z"
+   },
+   "credential_sig": "cBdOAY4udDA///ufSMbBKCyH0TmO4B1NHFGkPiyxHHXPyOZIJt4MVOs5H/zBQeJQn+6tz0stw0cvSnb4HIBSDw=="
+  },
+  {
+   "pa": "refund.helpdesk@demo",
+   "name": "Refund Helpdesk",
+   "family": "person",
+   "category": null,
+   "entity": "ent_refund",
+   "level": 1,
+   "partner_flag": true,
+   "outlet": null
+  }
+ ],
+ "revocations": [
+  {
+   "credential_id": "cred_ent_oldmob_oldmobiles",
+   "reason": "issuer KYC withdrawn"
+  }
+ ]
+}

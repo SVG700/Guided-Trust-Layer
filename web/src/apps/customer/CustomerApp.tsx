@@ -1,0 +1,221 @@
+import { useEffect, useState } from "react";
+import { call, signed, type Lang, type Me } from "../../lib/api";
+import { cacheDirectory, cachedDirectory, continuity, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
+import { Icons } from "../../ui/Shell";
+import { Card, Mark, Tag } from "../../ui/kit";
+import { type Approved, EnvelopeView, History } from "./Envelope";
+import { HandoffStage, IntentStage, qrParam, ScanStage, TapStage, VerifyStage } from "./Flow";
+import HomeTab from "./HomeTab";
+import { t } from "./i18n";
+import { QRS, SCENARIOS, type Scenario, type Sensors } from "./scenarios";
+import Signal, { type CheckCtx, type Checked } from "./Signal";
+import { attachPayment, logActivity, Nearby, Settings } from "./Tabs";
+import "./customer.css";
+
+type Tab = "home" | "history" | "shops" | "profile";
+// One payment, layer by layer: capture (scan/tap) → intent → verify → signal → hand-off to the UPI app → envelope.
+type Stage = "scan" | "tap" | "intent" | "verify" | "signal" | "handoff" | "receipt";
+const NO_SENSORS: Sensors = { call_active: false, screen_share: false, qr_from_image: false, collect_request: false };
+
+export default function CustomerApp({ me }: { me: Me | null }) {
+  const [lang, setLang] = useState<Lang>(me?.lang ?? "en");
+  const [scale, setScale] = useState(localStorage.getItem("gtl.scale") ?? "1");
+  const [tab, setTab] = useState<Tab>("home");
+  const [dir, setDir] = useState<Directory | null>(cachedDirectory());
+  const [offline, setOffline] = useState(false);
+
+  // the payment being made
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [via, setVia] = useState<"scan" | "tap">("scan");
+  const [qr, setQr] = useState("");
+  const [cat, setCat] = useState<string | null>(null);
+  const [amt, setAmt] = useState("");
+  const [job, setJob] = useState<Promise<Checked> | null>(null);
+  const [res, setRes] = useState<Checked | null>(null);
+  const [ctx, setCtx] = useState<CheckCtx | null>(null);
+  const [paid, setPaid] = useState<Approved | null>(null);
+  const [envelope, setEnvelope] = useState<{ id: string; fresh: boolean } | null>(null);
+
+  // demo controls (simulated phone signals)
+  const [outlet, setOutlet] = useState("");
+  const [sensors, setSensors] = useState<Sensors>(NO_SENSORS);
+  const [firstTime, setFirstTime] = useState<boolean | null>(null);
+  const [regular, setRegular] = useState(false);
+  const [scene, setScene] = useState<Scenario | null>(null);
+
+  useEffect(() => { document.documentElement.style.setProperty("--text-scale", scale); localStorage.setItem("gtl.scale", scale); }, [scale]);
+  useEffect(() => {
+    signed<Directory>("/directory?region=mlr-demo")
+      .then((d) => { setDir(d); if (d.sigOk !== false) cacheDirectory(d); })
+      .catch(() => setOffline(true));
+  }, []);
+
+  function home() { setStage(null); setRes(null); setPaid(null); setJob(null); setEnvelope(null); setScene(null); }
+  function start(kind: "scan" | "tap") { home(); setQr(""); setCat(null); setAmt(""); setVia(kind); setStage(kind); }
+
+  async function check(o: { qr: string; cat: string | null; amt: string; offline: boolean; lang: Lang; channel: "scan" | "tap" }): Promise<Checked> {
+    const pa = qrParam(o.qr, "pa") ?? "", pn = qrParam(o.qr, "pn");
+    const paise = Math.round(parseFloat(o.amt) * 100) || null;
+    const cont = regular ? continuity(pa, pn, o.cat) : { known_payee_changed: false, previous_merchant_id: null, previous_vpa: null };
+    setCtx({ outletId: outlet, previousVpa: cont.previous_vpa, trustedContact: me?.trusted_contact ?? "your trusted person" });
+    if (o.offline) return offlineCheck(pa, pn, paise, outlet, dir, o.lang);
+    try {
+      const r = await signed<Checked>("/checks", {
+        qr_raw: o.qr, channel: sensors.qr_from_image ? "image" : o.channel, amount_paise: paise, lang: o.lang,
+        intent: o.cat || paise ? { category: o.cat, max_amount_paise: paise, direction: "pay" } : null,
+        context: { call_active: sensors.call_active, screen_share: sensors.screen_share, collect_request: sensors.collect_request,
+                   first_time_payee: firstTime ?? !paidBefore(pa) },
+        site: site(dir?.outlets ?? [], outlet, pa), continuity: cont,
+      });
+      logActivity({ check_id: r.check_id, at: r.issued_at, name: r.payee.display_name ?? pn ?? pa, state: r.signal.state, amount: r.amount_paise });
+      return r;
+    } catch (e) {
+      if (e instanceof TypeError) { setOffline(true); throw new Error(e.message + " Or switch on the offline check (saved shop list)."); }
+      throw e;
+    }
+  }
+
+  function verify(o: Parameters<typeof check>[0]) { setStage("verify"); setJob(check(o)); }
+
+  async function onResult(r: Checked) {
+    setRes(r); setStage("signal");
+    if (scene?.then?.startsWith("pay-")) {  // payment-side demo scenes approve straight away
+      const p = await signed<Approved>(`/checks/${r.check_id}/approve`, { amount_paise: r.amount_paise });
+      approved(r, p);
+    }
+  }
+  function approved(r: Checked, p: Approved) {
+    rememberPaid(r.parsed.pa); attachPayment(r.check_id, p.payment_id, p.envelope.amount_paise);
+    setPaid(p); setStage("handoff");
+  }
+  async function outcome(kind: string) {
+    if (!paid) return;
+    const seq = kind === "reversal" ? ["success", "reversal"] : kind === "cancel" ? [] : [kind];
+    for (const k of seq) await call("/psp/simulate", { payment_id: paid.payment_id, kind: k });
+    setEnvelope({ id: paid.payment_id, fresh: true }); setStage("receipt");
+  }
+
+  function play(s: Scenario) {
+    if (s.then === "merchant") return;
+    home(); setScene(s);
+    const o = { qr: s.qr ? QRS[s.qr] : "", cat: s.category ?? null, amt: s.rupees ? String(s.rupees) : "", offline: !!s.offline,
+                lang: s.lang ?? lang, channel: "scan" as const };
+    setQr(o.qr); setCat(o.cat); setAmt(o.amt); setOutlet(s.outlet ?? ""); setRegular(!!s.regular);
+    setSensors({ ...NO_SENSORS, ...s.sensors }); setFirstTime(s.sensors?.first_time_payee ?? false);
+    if (s.lang) setLang(s.lang);
+    if (s.offline) setOffline(true);
+    setTab("home");
+  }
+  // play() sets state; run the check once that state has landed so check() reads the scene's sensors.
+  useEffect(() => {
+    if (scene && !stage && scene.qr) verify({ qr: QRS[scene.qr], cat: scene.category ?? null, amt: scene.rupees ? String(scene.rupees) : "",
+                                              offline: !!scene.offline, lang: scene.lang ?? lang, channel: "scan" });
+  }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A real UPI ID registered with seed/add_live_shop.py: paying it moves real money.
+  const live = (dir?.outlets ?? []).filter((o) => o.merchant_id === "mer_live")
+    .map((o) => ({ name: o.names.en, qr: `upi://pay?pa=${o.registered_pa[0]}&pn=${encodeURIComponent(o.names.en)}&cu=INR` }));
+  const flow = stage === "scan" ? <ScanStage lang={lang} live={live} onClose={home} onCode={(q) => { setQr(q); setStage("intent"); }} />
+    : stage === "tap" ? <TapStage lang={lang} live={live} onClose={home} onCode={(q) => { setQr(q); setStage("intent"); }} />
+    : stage === "intent" ? <IntentStage {...{ lang, qr, cat, setCat, amt, setAmt }} onBack={home}
+                             onCheck={() => verify({ qr, cat, amt, offline, lang, channel: via })} />
+    : stage === "verify" && job ? <VerifyStage lang={lang} pa={qrParam(qr, "pa") ?? ""} job={job} onResult={onResult} onBack={home} />
+    : stage === "signal" && res && ctx ? <div className="stage stage-in signal-stage"><Signal key={res.check_id} res={res} ctx={ctx} lang={lang} onBack={home} onApproved={(p) => approved(res, p)} /></div>
+    : stage === "handoff" && paid ? <HandoffStage lang={lang} p={paid} auto={scene?.then?.slice(4)} onOutcome={outcome} />
+    : stage === "receipt" && envelope ? <EnvelopeView id={envelope.id} fresh lang={lang} onClose={home} />
+    : null;
+
+  return (
+    <div className="phone-stage">
+      <div className="phone">
+        <div className="phone-screen">
+          {flow ?? (envelope ? <EnvelopeView id={envelope.id} lang={lang} onClose={() => setEnvelope(null)} /> : (
+            <>
+              <header className="app-bar">
+                <div className="row" style={{ gap: 8 }}><Mark size={26} /><b style={{ fontSize: "0.95rem" }}>Guided Trust</b></div>
+                <div className="row" style={{ gap: 6 }}>
+                  {offline && <Tag value="CAUTION">{t(lang, "offline")}</Tag>}
+                  <button className="avatar sm" onClick={() => setTab("profile")} aria-label="Profile">{(me?.display_name ?? "G")[0]}</button>
+                </div>
+              </header>
+              <div className="tab-body" key={tab}>
+                {tab === "home" && <HomeTab me={me} lang={lang} onScan={() => start("scan")} onTap={() => start("tap")}
+                                            onOpen={(id) => setEnvelope({ id, fresh: false })} onAll={() => setTab("history")} />}
+                {tab === "history" && <History lang={lang} onOpen={(id) => setEnvelope({ id, fresh: false })} />}
+                {tab === "shops" && <Nearby dir={dir} lang={lang} offline={offline} />}
+                {tab === "profile" && <Settings me={me} lang={lang} setLang={setLang} scale={scale} setScale={setScale} contact={me?.trusted_contact ?? "Not set"} />}
+              </div>
+              <nav className="tabbar" aria-label="Payer app">
+                <TabBtn k="home" icon={Icons.home} {...{ tab, setTab, lang }} />
+                <TabBtn k="history" icon={Icons.clock} {...{ tab, setTab, lang }} />
+                <button className="fab" onClick={() => start("scan")} aria-label={t(lang, "scanPay")}>{Icons.scan}</button>
+                <TabBtn k="shops" icon={Icons.pin} {...{ tab, setTab, lang }} />
+                <TabBtn k="profile" icon={Icons.users} {...{ tab, setTab, lang }} />
+              </nav>
+            </>
+          ))}
+        </div>
+      </div>
+
+      <DemoPanel {...{ scene, play, outlet, setOutlet, sensors, setSensors, offline, setOffline, regular, setRegular, firstTime, setFirstTime, dir }} />
+    </div>
+  );
+}
+
+function TabBtn({ k, icon, tab, setTab, lang }: { k: Tab; icon: React.ReactNode; tab: Tab; setTab: (t: Tab) => void; lang: Lang }) {
+  return <button aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{icon}{t(lang, k)}</button>;
+}
+
+/** Offline check (scenario 20): only the saved, signed shop list. No revocation news, so never stronger than "listed". */
+function offlineCheck(pa: string, pn: string | null, paise: number | null, outletId: string, dir: Directory | null, lang: Lang): Checked {
+  const hit = dir?.outlets.find((o) => o.registered_pa.includes(pa));
+  const here = !!hit && (!outletId || hit.outlet_id === outletId);
+  const name = hit ? hit.names[lang] ?? hit.names.en : pn ?? pa;
+  return {
+    check_id: "offline-" + Date.now(), issued_at: dir?.issued_at ?? new Date().toISOString(), amount_paise: paise, direction: "SENDING",
+    parsed: { pa, pn, mc: null, tr: null, tn: null, msid: null, mode_label: null, sign_status: "absent" },
+    payee: { found: !!hit, merchant_id: hit?.merchant_id ?? null, display_name: hit ? name : null, category: hit?.category ?? null,
+             outlet: null, shared_vpa: false, identity_level: hit?.identity_level ?? 0, presence_level: 0, status: hit ? "active" : "none",
+             issuer: null, credential: null },
+    signal: { state: here ? "VERIFIED" : hit ? "CAUTION" : "UNVERIFIED", action: "CONFIRM", rule_id: "OFFLINE", reasons: ["OFFLINE_DIRECTORY"] },
+    text: { headline: here ? "Listed shop" : hit ? "Registered elsewhere" : "Not confirmed",
+            line: here ? `${name} is in your saved list of verified shops${hit?.issuer_name ? `, vouched by ${hit.issuer_name}` : ""}.`
+                 : hit ? `This QR belongs to ${name}, not this place.` : "This QR is not in your saved list.",
+            voice_line: here ? `${name}. Listed shop.` : "Not confirmed. Check with the shop before paying.", direction: "You are SENDING money" },
+    hold_until: null, sigOk: dir?.sigOk ?? null, offline: true,
+  };
+}
+
+function DemoPanel({ scene, play, outlet, setOutlet, sensors, setSensors, offline, setOffline, regular, setRegular, firstTime, setFirstTime, dir }: any) {
+  return (
+    <aside className="demo-panel stack">
+      <Card title="Demo scenarios" action={<span className="tiny faint">tap to run for real</span>}>
+        <div className="stack" style={{ gap: 2 }}>
+          {SCENARIOS.map((s) => (
+            <button key={s.n} className="scenario" aria-current={scene?.n === s.n} disabled={s.then === "merchant"} onClick={() => play(s)}>
+              <span className="n">{s.n}</span>
+              <span><span style={{ fontWeight: 600, display: "block" }}>{s.title}</span>
+                <span className="tiny faint">{s.then === "merchant" ? "Shop owner app is locked for now" : s.expect}</span></span>
+            </button>
+          ))}
+        </div>
+      </Card>
+      <Card title="Simulated phone signals" action={<span className="tiny faint">a browser can't see these</span>}>
+        <div className="stack">
+          <label className="field">Where am I standing?
+            <select value={outlet} onChange={(e) => setOutlet(e.target.value)}>
+              <option value="">Not at a registered shop</option>
+              {dir?.outlets.map((o: any) => <option key={o.outlet_id} value={o.outlet_id}>{o.names.en}</option>)}
+            </select>
+          </label>
+          {(Object.keys(sensors) as (keyof Sensors)[]).filter((k) => k !== "first_time_payee").map((k) => (
+            <label key={k} className="check"><input type="checkbox" checked={!!sensors[k]} onChange={(e) => setSensors({ ...sensors, [k]: e.target.checked })} />{k.replaceAll("_", " ")}</label>
+          ))}
+          <label className="check"><input type="checkbox" checked={!!firstTime} onChange={(e) => setFirstTime(e.target.checked)} />first time paying this payee</label>
+          <label className="check"><input type="checkbox" checked={regular} onChange={(e) => setRegular(e.target.checked)} />compare with my regular payees</label>
+          <label className="check"><input type="checkbox" checked={offline} onChange={(e) => setOffline(e.target.checked)} />no internet (use saved list)</label>
+        </div>
+      </Card>
+    </aside>
+  );
+}

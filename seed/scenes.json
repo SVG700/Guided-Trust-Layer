@@ -1,0 +1,419 @@
+{
+ "_note": "All names fictional and marked (demo). Coordinates approximate near AIMIT, Beeri, Mangaluru: recalibrate on Day 1.",
+ "demo_password": "trust-demo-2026",
+ "issuers": [
+  {
+   "key": "acq",
+   "name": "Demo Acquirer Bank (simulated)",
+   "kind": "acquirer",
+   "about": "Acquiring bank that onboards merchants for UPI payments (simulated).",
+   "contact": "merchant-desk@acquirer.demo"
+  },
+  {
+   "key": "psp",
+   "name": "Demo PSP (simulated)",
+   "kind": "psp",
+   "about": "Payment service provider (simulated).",
+   "contact": "support@psp.demo"
+  },
+  {
+   "key": "bmta",
+   "name": "Beeri Market Traders' Association (demo)",
+   "kind": "local_association",
+   "about": "Local traders' association that has visited and vouched for each member shop at its address.",
+   "contact": "office@bmta.demo"
+  },
+  {
+   "key": "gvra",
+   "name": "Greenview Residents' Association (demo)",
+   "kind": "local_association",
+   "about": "Residents' association that confirms the society's maintenance account.",
+   "contact": "secretary@greenview.demo"
+  },
+  {
+   "key": "temple",
+   "name": "Kudla Temple Trust (demo)",
+   "kind": "institution",
+   "about": "Temple trust that publishes its official donation accounts.",
+   "contact": "seva@temple.demo"
+  }
+ ],
+ "merchants": [
+  {
+   "key": "tiffin",
+   "name": "Anna's Tiffin Room (demo)",
+   "mcc": "5814",
+   "category": "food",
+   "issuer": "bmta",
+   "gstin": "29ABCDE1234F1Z5",
+   "outlets": [
+    {
+     "key": "out_tiffin",
+     "names": {
+      "en": "Anna's Tiffin Room",
+      "kn": "ಅನ್ನಾ ಟಿಫಿನ್ ರೂಮ್",
+      "hi": "अन्ना टिफ़िन रूम"
+     },
+     "address": "Market Road, Beeri",
+     "lat": 12.8072,
+     "lon": 74.879,
+     "radius_m": 40,
+     "msid": "TIFFIN01"
+    }
+   ],
+   "destinations": [
+    {
+     "vpa": "annastiffin@demo",
+     "outlet": "out_tiffin",
+     "level": 3
+    }
+   ],
+   "user": "tiffin"
+  },
+  {
+   "key": "veg",
+   "name": "Beeri Fresh Veg (demo)",
+   "mcc": "5411",
+   "category": "grocery",
+   "issuer": "bmta",
+   "outlets": [
+    {
+     "key": "out_veg",
+     "names": {
+      "en": "Beeri Fresh Veg",
+      "kn": "ಬೀರಿ ಫ್ರೆಶ್ ವೆಜ್",
+      "hi": "बीरी फ़्रेश वेज"
+     },
+     "address": "Market Road, Beeri",
+     "lat": 12.8066,
+     "lon": 74.8801,
+     "radius_m": 40
+    }
+   ],
+   "destinations": [
+    {
+     "vpa": "freshveg.beeri@demo",
+     "outlet": "out_veg",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "key": "med",
+   "name": "Demo Medicals (chain, demo)",
+   "mcc": "5912",
+   "category": "pharmacy",
+   "issuer": "acq",
+   "outlets": [
+    {
+     "key": "out_med",
+     "names": {
+      "en": "Demo Medicals, Beeri",
+      "kn": "ಡೆಮೊ ಮೆಡಿಕಲ್ಸ್, ಬೀರಿ",
+      "hi": "डेमो मेडिकल्स, बीरी"
+     },
+     "address": "NH 66, Beeri",
+     "lat": 12.8058,
+     "lon": 74.8812,
+     "radius_m": 40,
+     "msid": "MEDBEERI"
+    },
+    {
+     "key": "out_med2",
+     "names": {
+      "en": "Demo Medicals, Kotekar",
+      "kn": "ಡೆಮೊ ಮೆಡಿಕಲ್ಸ್, ಕೋಟೆಕಾರ್",
+      "hi": "डेमो मेडिकल्स, कोटेकार"
+     },
+     "address": "Kotekar Junction",
+     "lat": 12.799,
+     "lon": 74.864,
+     "radius_m": 40,
+     "msid": "MEDKOTE"
+    }
+   ],
+   "destinations": [
+    {
+     "vpa": "demomedicals@demo",
+     "outlet": null,
+     "level": 2
+    }
+   ]
+  },
+  {
+   "key": "carpark",
+   "name": "Campus Car Park (demo)",
+   "mcc": "7523",
+   "category": "parking",
+   "issuer": "acq",
+   "outlets": [
+    {
+     "key": "out_carpark",
+     "names": {
+      "en": "Campus Car Park",
+      "kn": "ಕ್ಯಾಂಪಸ್ ಕಾರ್ ಪಾರ್ಕ್",
+      "hi": "कैंपस कार पार्क"
+     },
+     "address": "Campus gate 1",
+     "lat": 12.8079,
+     "lon": 74.8783,
+     "radius_m": 60,
+     "msid": "CARPARK01"
+    }
+   ],
+   "destinations": [
+    {
+     "vpa": "carpark.campus@demo",
+     "outlet": "out_carpark",
+     "level": 3
+    }
+   ],
+   "user": "carpark"
+  },
+  {
+   "key": "kirana",
+   "name": "Demo Kirana Stores",
+   "mcc": "5411",
+   "category": "grocery",
+   "issuer": "psp",
+   "udyam": "UDYAM-KA-07-0001234",
+   "outlets": [
+    {
+     "key": "out_kirana",
+     "names": {
+      "en": "Demo Kirana Stores",
+      "kn": "ಡೆಮೊ ಕಿರಾಣಿ ಸ್ಟೋರ್ಸ್",
+      "hi": "डेमो किराना स्टोर्स"
+     },
+     "address": "Temple Street, Beeri",
+     "lat": 12.805,
+     "lon": 74.8825,
+     "radius_m": 40,
+     "msid": "KIRANA01"
+    }
+   ],
+   "destinations": [
+    {
+     "vpa": "demokirana@demo",
+     "outlet": "out_kirana",
+     "level": 3
+    }
+   ],
+   "user": "kirana"
+  },
+  {
+   "key": "gadget",
+   "name": "Gadget Point (demo)",
+   "mcc": "5732",
+   "category": "electronics",
+   "issuer": "acq",
+   "outlets": [
+    {
+     "key": "out_gadget",
+     "names": {
+      "en": "Gadget Point",
+      "kn": "ಗ್ಯಾಜೆಟ್ ಪಾಯಿಂಟ್",
+      "hi": "गैजेट पॉइंट"
+     },
+     "address": "City Centre, Mangaluru",
+     "lat": 12.87,
+     "lon": 74.843,
+     "radius_m": 40
+    }
+   ],
+   "destinations": [
+    {
+     "vpa": "gadgetpoint@demo",
+     "outlet": "out_gadget",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "key": "oldmob",
+   "name": "Old Mobiles (demo)",
+   "mcc": "5732",
+   "category": "electronics",
+   "issuer": "acq",
+   "outlets": [],
+   "destinations": [
+    {
+     "vpa": "oldmobiles@demo",
+     "outlet": null,
+     "level": 2,
+     "revoke": "Issuer KYC withdrawn after complaints"
+    }
+   ]
+  },
+  {
+   "key": "temple",
+   "name": "Kudla Temple Seva Counter (demo)",
+   "family": "institution",
+   "category": "donation",
+   "issuer": "temple",
+   "outlets": [
+    {
+     "key": "out_temple",
+     "names": {
+      "en": "Temple Seva Counter",
+      "kn": "ದೇವಸ್ಥಾನ ಸೇವಾ ಕೌಂಟರ್",
+      "hi": "मंदिर सेवा काउंटर"
+     },
+     "address": "Temple Square",
+     "lat": 12.8041,
+     "lon": 74.8797,
+     "radius_m": 50
+    }
+   ],
+   "destinations": [
+    {
+     "vpa": "kudlatemple.seva@demo",
+     "outlet": "out_temple",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "key": "society",
+   "name": "Greenview Apartments Maintenance (demo)",
+   "family": "institution",
+   "category": "society",
+   "issuer": "gvra",
+   "outlets": [],
+   "destinations": [
+    {
+     "vpa": "greenview.society@demo",
+     "outlet": null,
+     "level": 2
+    }
+   ],
+   "approved_change": {
+    "new_vpa": "greenview.newbank@demo",
+    "reason": "Society moved its account to a new bank"
+   }
+  },
+  {
+   "key": "juice",
+   "name": "Kudla Juice Corner (demo)",
+   "mcc": "5814",
+   "category": "food",
+   "issuer": "bmta",
+   "note": "registered today: no scan history",
+   "outlets": [
+    {
+     "key": "out_juice",
+     "names": {
+      "en": "Kudla Juice Corner",
+      "kn": "ಕುಡ್ಲ ಜ್ಯೂಸ್ ಕಾರ್ನರ್",
+      "hi": "कुडला जूस कॉर्नर"
+     },
+     "address": "Bus stand, Beeri",
+     "lat": 12.8085,
+     "lon": 74.8808,
+     "radius_m": 40
+    }
+   ],
+   "destinations": [
+    {
+     "vpa": "kudlajuice@demo",
+     "outlet": "out_juice",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "key": "refund",
+   "name": "Refund Helpdesk",
+   "family": "person",
+   "category": null,
+   "issuer": null,
+   "partner_flag": true,
+   "outlets": [],
+   "destinations": [
+    {
+     "vpa": "refund.helpdesk@demo",
+     "outlet": null,
+     "level": 1
+    }
+   ]
+  }
+ ],
+ "users": [
+  {
+   "username": "asha",
+   "display_name": "Asha (student)",
+   "role": "customer",
+   "lang": "en",
+   "trusted_contact": "Ravi (brother)"
+  },
+  {
+   "username": "lakshmi",
+   "display_name": "Lakshmi (senior)",
+   "role": "customer",
+   "lang": "kn",
+   "trusted_contact": "Meera (daughter)"
+  },
+  {
+   "username": "kirana",
+   "display_name": "Demo Kirana Stores",
+   "role": "merchant",
+   "merchant": "kirana"
+  },
+  {
+   "username": "carpark",
+   "display_name": "Campus Car Park",
+   "role": "merchant",
+   "merchant": "carpark"
+  },
+  {
+   "username": "tiffin",
+   "display_name": "Anna's Tiffin Room",
+   "role": "merchant",
+   "merchant": "tiffin"
+  },
+  {
+   "username": "bmta",
+   "display_name": "Beeri Market Traders' Association",
+   "role": "issuer",
+   "issuer": "bmta"
+  },
+  {
+   "username": "acquirer",
+   "display_name": "Demo Acquirer Bank",
+   "role": "issuer",
+   "issuer": "acq"
+  },
+  {
+   "username": "greenview",
+   "display_name": "Greenview Residents' Association",
+   "role": "issuer",
+   "issuer": "gvra"
+  },
+  {
+   "username": "bankadmin",
+   "display_name": "Fraud & Disputes Desk (demo bank)",
+   "role": "bank"
+  }
+ ],
+ "qrs": {
+  "genuine_tiffin": "upi://pay?pa=annastiffin@demo&pn=Anna%27s%20Tiffin%20Room%20(demo)&mc=5814&msid=TIFFIN01&cu=INR",
+  "tiffin_5000": "upi://pay?pa=annastiffin@demo&pn=Anna%27s%20Tiffin%20Room%20(demo)&mc=5814&msid=TIFFIN01&am=5000.00&cu=INR",
+  "genuine_carpark": "upi://pay?pa=carpark.campus@demo&pn=Campus%20Car%20Park%20(demo)&mc=7523&mid=DEMOACQ01&msid=CARPARK01&mtid=GATE1&am=50.00&cu=INR&tn=Parking&mode=02&orgid=000000&sign=REVNTy1OT1QtQS1SRUFMLVNJR05BVFVSRQ==",
+  "swapped_carpark": "upi://pay?pa=quickpark.help@demo&pn=Campus%20Parking&mc=7523&am=50.00&cu=INR&tn=Parking",
+  "street_chai": "upi://pay?pa=raju.chai@demo&pn=Raju%20Tea%20Stall&cu=INR",
+  "revoked_mobiles": "upi://pay?pa=oldmobiles@demo&pn=Old%20Mobiles&mc=5732&am=12000.00&cu=INR",
+  "freshveg": "upi://pay?pa=freshveg.beeri@demo&pn=Beeri%20Fresh%20Veg%20(demo)&mc=5411&cu=INR",
+  "gadget": "upi://pay?pa=gadgetpoint@demo&pn=Gadget%20Point%20(demo)&mc=5732&am=5000.00&cu=INR",
+  "new_person": "upi://pay?pa=sofa.seller22@demo&pn=Sofa%20Seller&am=8000.00&cu=INR",
+  "senior_call": "upi://pay?pa=kyc.update.desk@demo&pn=Bank%20KYC%20Desk&am=25000.00&cu=INR&tn=KYC%20update%20fee",
+  "scan_to_receive": "upi://pay?pa=buyer.ravi@demo&pn=Ravi%20K&am=2000.00&cu=INR&tn=Scan%20to%20receive%20payment%20for%20sofa",
+  "genuine_kirana": "upi://pay?pa=demokirana@demo&pn=Demo%20Kirana%20Stores&mc=5411&msid=KIRANA01&cu=INR",
+  "society_changed": "upi://pay?pa=greenview.maint@demo&pn=Greenview%20Apartments&am=3500.00&cu=INR&tn=Maintenance%20December",
+  "society_new_confirmed": "upi://pay?pa=greenview.newbank@demo&pn=Greenview%20Apartments%20Maintenance&am=3500.00&cu=INR&tn=Maintenance%20December",
+  "medicals_shared": "upi://pay?pa=demomedicals@demo&pn=Demo%20Medicals&mc=5912&cu=INR",
+  "medicals_cloned_msid": "upi://pay?pa=quickmeds.help@demo&pn=Demo%20Medicals&mc=5912&msid=MEDBEERI&cu=INR",
+  "temple_donation": "upi://pay?pa=kudlatemple.seva@demo&pn=Temple%20Seva%20Counter&cu=INR",
+  "juice_new_merchant": "upi://pay?pa=kudlajuice@demo&pn=Kudla%20Juice%20Corner%20(demo)&mc=5814&cu=INR",
+  "refund_helpdesk": "upi://pay?pa=refund.helpdesk@demo&pn=Refund%20Helpdesk&am=1.00&cu=INR&tn=Refund%20verification"
+ }
+}

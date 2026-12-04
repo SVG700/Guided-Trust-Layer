@@ -1,0 +1,44 @@
+.dash { display: grid; grid-template-columns: 248px 1fr; min-height: calc(100vh - 27px); gap: 20px; padding: 20px; }
+.side { position: sticky; top: 47px; align-self: start; height: calc(100vh - 67px); display: flex; flex-direction: column; gap: 6px; padding: 18px 14px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
+.brand b { font-family: var(--font-display); font-size: 1.4rem; font-weight: 400; letter-spacing: -0.01em; }
+.nav-item {
+  display: flex; align-items: center; gap: 12px; padding: 0 14px; min-height: 44px; border-radius: var(--r-pill); border: 0;
+  background: transparent; text-align: left; font-weight: 500; color: var(--ink-2); cursor: pointer; text-decoration: none; font-size: 0.92rem;
+}
+.nav-item:hover { background: var(--glass); color: var(--ink); }
+.nav-item[aria-current="page"] { background: var(--tile); color: var(--on-tile); }
+.nav-item .count { margin-left: auto; font-size: 0.72rem; background: var(--caution); color: var(--on-caution); padding: 1px 8px; border-radius: var(--r-pill); font-weight: 700; }
+.side-foot { margin-top: auto; display: grid; gap: 10px; }
+.who { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: var(--r-md); background: var(--glass); }
+.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--tile); color: var(--on-tile); display: grid; place-items: center; font-weight: 600; font-size: 0.85rem; flex: none; }
+.main { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 8px 4px 4px; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .dash { grid-template-columns: 1fr; padding: 12px; }
+  .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .brand { padding: 0 8px 0 0; }
+  .side-foot { margin: 0 0 0 auto; display: flex; }
+  .who { display: none; }
+}
+
+/* Customer phone frame: full-bleed on phones, centred device on desktop. */
+/* minmax(0,1fr): without it the scan tray's long row of QR pills widens the column and pushes the phone off-screen */
+.phone-stage { min-height: calc(100vh - 27px); display: grid; grid-template-columns: minmax(0, 1fr); place-items: start center; padding: 24px 16px; gap: 20px; }
+@media (min-width: 1000px) { .phone-stage { grid-template-columns: minmax(0, 420px) minmax(0, 420px); justify-content: center; align-items: start; } }
+.phone {
+  width: min(420px, 100%); min-height: 780px; border-radius: 44px; padding: 14px; background: var(--bezel);
+  box-shadow: 0 40px 80px -40px rgba(17, 18, 20, 0.55), 0 0 0 1px var(--hairline-strong);
+}
+.phone-screen { border-radius: 32px; min-height: 752px; background: var(--surface-solid); overflow: hidden; display: flex; flex-direction: column; position: relative; }
+@media (max-width: 520px) {
+  .phone-stage { padding: 0; }
+  .phone { border-radius: 0; padding: 0; min-height: calc(100vh - 27px); box-shadow: none; }
+  .phone-screen { border-radius: 0; min-height: calc(100vh - 27px); }
+}
+.app-bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px; gap: 8px; }
+.screen { flex: 1; display: grid; gap: 16px; align-content: start; padding: 12px 20px 24px; }
+.tabbar { display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 10px 12px; border-top: 1px solid var(--hairline); background: var(--glass); }
+.tabbar button { border: 0; background: transparent; min-height: 52px; border-radius: var(--r-md); font-size: 0.72rem; font-weight: 600; color: var(--ink-3); display: grid; place-items: center; gap: 2px; cursor: pointer; }
+.tabbar button svg { width: 22px; height: 22px; }
+.tabbar button[aria-current="page"] { color: var(--ink); }

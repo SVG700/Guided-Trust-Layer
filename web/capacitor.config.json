@@ -1,0 +1,7 @@
+{
+  "appId": "in.guidedtrust.demo",
+  "appName": "Guided Trust",
+  "webDir": "dist",
+  "server": { "androidScheme": "http", "cleartext": true },
+  "android": { "allowMixedContent": true }
+}

@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+cryptography
+pydantic
+httpx
+qrcode[pil]
+pytest
+sqlalchemy
+psycopg[binary]

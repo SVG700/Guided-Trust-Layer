@@ -1,0 +1,35 @@
+"""Environment-based settings. Defaults run with zero setup (SQLite); set DATABASE_URL for PostgreSQL."""
+import os
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# shortcut: tiny .env reader (KEY=VALUE lines) instead of python-dotenv; real env vars win.
+_env = ROOT / "backend" / ".env"
+if _env.exists() and not os.getenv("GTL_IGNORE_DOTENV"):
+    for line in _env.read_text().splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip())
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'backend' / 'gtl.db'}")
+for _p in ("postgres://", "postgresql://"):  # Supabase/Render hand out plain URLs; SQLAlchemy needs the psycopg driver named
+    if DATABASE_URL.startswith(_p):
+        DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len(_p):]
+SESSION_HOURS = int(os.getenv("GTL_SESSION_HOURS", "12"))
+ENVELOPE_TTL_S = 300
+HOLD_S = 30
+RATE_LIMIT_PER_MIN = int(os.getenv("GTL_RATE_LIMIT_PER_MIN", "120"))
+LOGIN_LIMIT_PER_MIN = int(os.getenv("GTL_LOGIN_LIMIT_PER_MIN", "10"))
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")  # optional: LLM intent parsing; regex fallback otherwise
+# Fraud report e-mail (demo stand-in for the bank fraud desk + 1930). Gmail needs an App Password, not the account password.
+SMTP_HOST = os.getenv("GTL_SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.getenv("GTL_SMTP_PORT", "465"))
+SMTP_USER = os.getenv("GTL_SMTP_USER")
+SMTP_PASS = (os.getenv("GTL_SMTP_PASS") or "").replace(" ", "") or None  # Gmail shows app passwords with spaces
+REPORT_TO = os.getenv("GTL_REPORT_TO") or SMTP_USER
+# No App Password? A Google Apps Script web app (seed/gmail_sender.gs) sends from the owner's Gmail instead.
+MAIL_WEBHOOK = os.getenv("GTL_MAIL_WEBHOOK") or None
+MAIL_SECRET = os.getenv("GTL_MAIL_SECRET") or None
+# Or Resend (resend.com, free): with no own domain it may only mail the address the Resend account was made with.
+RESEND_API_KEY = os.getenv("GTL_RESEND_API_KEY") or None
+SIMULATED = True  # every response is stamped; no real money moves

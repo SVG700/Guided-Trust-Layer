@@ -1,0 +1,53 @@
+import type { Lang } from "../../lib/api";
+
+// Customer-app chrome only; the trust wording itself comes from the server (backend/app/texts.py).
+// Kannada and Hindi need a native-speaker review before any real use.
+const T = {
+  en: {
+    home: "Home", history: "History", shops: "Shops", profile: "Profile", scanPay: "Scan & Pay", tapPay: "Tap to Pay", balance: "Bank balance", credit: "Credit score", recent: "Recent payments", report: "Report a problem", pointCamera: "Point at the QR", holdNear: "Hold near the shop's tag", verifying: "Checking this payee", opening: "Opening your UPI app", done: "Done",
+    pay: "Pay", nearby: "Nearby", activity: "Activity", settings: "Settings",
+    hello: "Check before you pay", scan: "Scan QR", demoQr: "Demo QR", pick: "Pick a QR",
+    forWhat: "What is this payment for?", howMuch: "How much do you mean to pay?", say: "Say it",
+    listening: "Listening…", check: "Check payee", checking: "Checking…",
+    dontPay: "Don't pay", payAnyway: "Pay anyway", continue: "Continue to pay", cancel: "Cancel",
+    takeMoment: "Take a moment", askSomeone: "Ask someone", whoVouches: "Who vouches?",
+    neverShare: "Never share your UPI PIN or OTP with anyone.", replay: "Replay",
+    nearbyTitle: "Verified shops nearby", useLocation: "Use my location", offline: "Offline",
+  },
+  kn: {
+    home: "ಮುಖಪುಟ", history: "ಇತಿಹಾಸ", shops: "ಅಂಗಡಿಗಳು", profile: "ಪ್ರೊಫೈಲ್", scanPay: "ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಪಾವತಿಸಿ", tapPay: "ಟ್ಯಾಪ್ ಮಾಡಿ ಪಾವತಿಸಿ", balance: "ಬ್ಯಾಂಕ್ ಬ್ಯಾಲೆನ್ಸ್", credit: "ಕ್ರೆಡಿಟ್ ಸ್ಕೋರ್", recent: "ಇತ್ತೀಚಿನ ಪಾವತಿಗಳು", report: "ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ", pointCamera: "QR ಕಡೆ ಕ್ಯಾಮೆರಾ ಹಿಡಿಯಿರಿ", holdNear: "ಅಂಗಡಿಯ ಟ್ಯಾಗ್ ಹತ್ತಿರ ಹಿಡಿಯಿರಿ", verifying: "ಪಾವತಿದಾರರನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದೆ", opening: "ನಿಮ್ಮ UPI ಆ್ಯಪ್ ತೆರೆಯುತ್ತಿದೆ", done: "ಮುಗಿದಿದೆ",
+    pay: "ಪಾವತಿ", nearby: "ಹತ್ತಿರ", activity: "ಚಟುವಟಿಕೆ", settings: "ಸೆಟ್ಟಿಂಗ್",
+    hello: "ಪಾವತಿಸುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ", scan: "QR ಸ್ಕ್ಯಾನ್", demoQr: "ಡೆಮೊ QR", pick: "QR ಆಯ್ಕೆಮಾಡಿ",
+    forWhat: "ಈ ಪಾವತಿ ಯಾವುದಕ್ಕೆ?", howMuch: "ಎಷ್ಟು ಪಾವತಿಸಬೇಕು?", say: "ಹೇಳಿ",
+    listening: "ಕೇಳುತ್ತಿದೆ…", check: "ಪರಿಶೀಲಿಸಿ", checking: "ಪರಿಶೀಲಿಸುತ್ತಿದೆ…",
+    dontPay: "ಪಾವತಿಸಬೇಡಿ", payAnyway: "ಆದರೂ ಪಾವತಿಸಿ", continue: "ಪಾವತಿ ಮುಂದುವರಿಸಿ", cancel: "ರದ್ದು",
+    takeMoment: "ಸ್ವಲ್ಪ ನಿಲ್ಲಿ", askSomeone: "ಯಾರನ್ನಾದರೂ ಕೇಳಿ", whoVouches: "ಯಾರು ಖಚಿತಪಡಿಸುತ್ತಾರೆ?",
+    neverShare: "ನಿಮ್ಮ UPI PIN ಅಥವಾ OTP ಯಾರಿಗೂ ಹೇಳಬೇಡಿ.", replay: "ಮತ್ತೆ ಕೇಳಿ",
+    nearbyTitle: "ಹತ್ತಿರದ ಪರಿಶೀಲಿತ ಅಂಗಡಿಗಳು", useLocation: "ನನ್ನ ಸ್ಥಳ ಬಳಸಿ", offline: "ಆಫ್‌ಲೈನ್",
+  },
+  hi: {
+    home: "होम", history: "इतिहास", shops: "दुकानें", profile: "प्रोफ़ाइल", scanPay: "स्कैन करें, भुगतान करें", tapPay: "टैप करके भुगतान", balance: "बैंक बैलेंस", credit: "क्रेडिट स्कोर", recent: "हाल के भुगतान", report: "समस्या की रिपोर्ट करें", pointCamera: "QR की ओर कैमरा रखें", holdNear: "दुकान के टैग के पास रखें", verifying: "प्राप्तकर्ता की जाँच हो रही है", opening: "आपका UPI ऐप खुल रहा है", done: "हो गया",
+    pay: "भुगतान", nearby: "आसपास", activity: "गतिविधि", settings: "सेटिंग",
+    hello: "भुगतान से पहले जाँचें", scan: "QR स्कैन", demoQr: "डेमो QR", pick: "QR चुनें",
+    forWhat: "यह भुगतान किसके लिए है?", howMuch: "कितना भुगतान करना है?", say: "बोलिए",
+    listening: "सुन रहा है…", check: "जाँचें", checking: "जाँच हो रही है…",
+    dontPay: "भुगतान न करें", payAnyway: "फिर भी भुगतान करें", continue: "भुगतान जारी रखें", cancel: "रद्द करें",
+    takeMoment: "एक पल रुकिए", askSomeone: "किसी से पूछें", whoVouches: "कौन पुष्टि करता है?",
+    neverShare: "अपना UPI PIN या OTP किसी को न बताएं।", replay: "फिर सुनें",
+    nearbyTitle: "आसपास की सत्यापित दुकानें", useLocation: "मेरी लोकेशन", offline: "ऑफ़लाइन",
+  },
+} satisfies Record<Lang, Record<string, string>>;
+
+export type Key = keyof typeof T.en;
+export const t = (lang: Lang, k: Key) => T[lang][k] ?? T.en[k];
+
+export const CATEGORIES: [string, Record<Lang, string>][] = [
+  ["food", { en: "Food", kn: "ಊಟ", hi: "खाना" }],
+  ["grocery", { en: "Groceries", kn: "ದಿನಸಿ", hi: "किराना" }],
+  ["parking", { en: "Parking", kn: "ಪಾರ್ಕಿಂಗ್", hi: "पार्किंग" }],
+  ["pharmacy", { en: "Medicine", kn: "ಔಷಧ", hi: "दवा" }],
+  ["society", { en: "Society", kn: "ಸೊಸೈಟಿ", hi: "सोसाइटी" }],
+  ["donation", { en: "Donation", kn: "ದೇಣಿಗೆ", hi: "दान" }],
+  ["electronics", { en: "Electronics", kn: "ಎಲೆಕ್ಟ್ರಾನಿಕ್ಸ್", hi: "इलेक्ट्रॉनिक्स" }],
+  ["person", { en: "A person", kn: "ವ್ಯಕ್ತಿ", hi: "व्यक्ति" }],
+];

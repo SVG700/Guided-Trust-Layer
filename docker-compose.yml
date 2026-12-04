@@ -1,0 +1,23 @@
+# Postgres-backed run of the API plus the web app. Not yet run end to end (no Docker on the dev Mac); SQLite is the tested path.
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: gtl, POSTGRES_USER: gtl, POSTGRES_PASSWORD: gtl-local-only }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "gtl"], interval: 3s, retries: 20 }
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    environment: { DATABASE_URL: "postgresql+psycopg://gtl:gtl-local-only@db:5432/gtl" }
+    # Same signing keys and pinned public key as a local run, so the browser's signature check still passes.
+    volumes: [./backend/keys:/app/backend/keys, ./web/src/lib:/app/web/src/lib]
+    ports: ["8000:8000"]
+    depends_on: { db: { condition: service_healthy } }
+  web:
+    image: node:22-alpine
+    working_dir: /app/web
+    command: sh -c "npm ci && GTL_HTTP=1 npx vite --host 0.0.0.0 --port 5173"
+    environment: { GTL_API: "http://api:8000" }
+    volumes: [./web:/app/web, ./seed:/app/seed, webmods:/app/web/node_modules]
+    ports: ["5173:5173"]
+    depends_on: [api]
+volumes: { pgdata: {}, webmods: {} }

@@ -1,0 +1,17 @@
+backend/keys/
+backend/.venv/
+web/node_modules/
+web/dist/
+__pycache__/
+.pytest_cache/
+.DS_Store
+backend/gtl.db
+backend/.env
+apk/
+backend/gmail_sender.local.gs
+backend/.env.cloud
+web/android/app/build/
+web/android/.gradle/
+web/android/build/
+*.apk
+.claude/

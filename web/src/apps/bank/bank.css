@@ -1,0 +1,32 @@
+/* Bank console: only what the shared kit doesn't already cover. */
+.bk-kpi { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .bk-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bk-hero { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .bk-hero { grid-template-columns: 1fr; } }
+.bk-chain { display: grid; gap: 14px; align-content: space-between; min-height: 100%; }
+.bk-chain .big { font-family: var(--font-display); font-size: 3rem; line-height: 1; }
+.bk-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.bk-legend { display: grid; gap: 8px; font-size: 0.85rem; }
+.bk-legend > div { display: flex; align-items: center; gap: 10px; }
+.bk-legend b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.bk-split { display: grid; gap: 20px; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1000px) { .bk-split { grid-template-columns: 1fr; } }
+.bk-pick { display: grid; gap: 4px; max-height: 70vh; overflow: auto; margin: 0 -8px; }
+.bk-pick button { display: grid; gap: 4px; text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: var(--r-md); cursor: pointer; }
+.bk-pick button:hover { background: rgba(255, 255, 255, 0.7); }
+.bk-pick button[aria-current="true"] { background: var(--tile); color: var(--on-tile); }
+.bk-pick button[aria-current="true"] .faint { color: var(--on-tile-2); }
+.bk-pick button[aria-current="true"] .tag { background: rgba(255, 255, 255, 0.12); color: var(--on-tile); }
+.bk-tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.bk-tl li { display: grid; grid-template-columns: 14px 1fr; gap: 12px; padding-bottom: 14px; position: relative; }
+.bk-tl li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); margin-top: 5px; }
+.bk-tl li:not(:last-child)::after { content: ""; position: absolute; left: 4.5px; top: 18px; bottom: 0; width: 1px; background: var(--hairline-strong); }
+.card.dark .bk-tl li::before { background: var(--on-tile); }
+.card.dark .bk-tl li::after { background: rgba(255, 255, 255, 0.18); }
+.bk-seal { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r-md); font-size: 0.88rem; font-weight: 600; }
+.bk-seal.ok { background: var(--verified-tint); color: var(--verified); }
+.bk-seal.bad { background: var(--stop-tint); color: var(--stop); }
+.bk-seal.plain { background: rgba(17, 18, 20, 0.05); color: var(--ink-2); }
+.bk-hash { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.78rem; color: var(--ink-3); }
+.bk-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-tile-title { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.05; }

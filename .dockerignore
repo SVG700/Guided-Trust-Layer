@@ -1,0 +1,18 @@
+# Never bake secrets or local data into the image: keys live in Postgres, settings in Render env vars.
+backend/keys
+backend/.env
+backend/.env.cloud
+backend/gtl.db
+backend/.venv
+backend/gmail_sender.local.gs
+web/node_modules
+web/dist
+web/android
+apk
+design
+tests
+.git
+.claude
+**/__pycache__
+**/.pytest_cache
+**/.DS_Store

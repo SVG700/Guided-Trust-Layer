@@ -1,0 +1,94 @@
+"""Decision engine: a pure function from evidence to one of four trust states.
+
+No I/O, no imports from the rest of the app. The LLM never reaches this file.
+Rule table: design/03-build-spec.md §5 (first match wins).
+"""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Intent:
+    category: str | None
+    max_amount_paise: int | None
+    direction: str  # "pay" | "receive"
+
+
+@dataclass(frozen=True)
+class DecisionInput:
+    identity_level: int
+    presence_level: int
+    revoked: bool
+    partner_flag: bool
+    at_enrolled_outlet: bool
+    qr_registered_here: bool
+    payee_category: str | None
+    amount_paise: int | None
+    intent: Intent | None
+    call_active: bool
+    screen_share: bool
+    qr_from_image: bool
+    first_time_payee: bool
+    collect_request: bool = False
+    receive_lure: bool = False
+    typical_amount_paise: int = 50_000
+    known_payee_changed: bool = False
+    change_confirmed_by_issuer: bool = False
+    msid_mismatch: bool = False  # QR names a store id that this VPA is not registered to
+
+
+@dataclass(frozen=True)
+class Decision:
+    state: str
+    action: str
+    rule_id: str
+    reasons: tuple[str, ...]
+
+
+SMALL = 2_000_00
+HIGH_FLOOR = 5_000_00
+
+
+def decide(i: DecisionInput) -> Decision:
+    amt = i.amount_paise or 0
+    coaching = i.call_active or i.screen_share
+    high = amt > max(3 * i.typical_amount_paise, HIGH_FLOOR)
+    cat_mismatch = amt_mismatch = False
+    if i.intent and i.intent.direction == "pay":
+        cat_mismatch = bool(i.intent.category and i.payee_category and i.intent.category != i.payee_category)
+        amt_mismatch = bool(i.intent.max_amount_paise and amt > i.intent.max_amount_paise)
+    mismatch = cat_mismatch or amt_mismatch
+    risky = coaching or high or i.qr_from_image
+
+    # Evidence reasons, shown in the evidence pack; the UI picks one headline.
+    ev = []
+    if i.call_active: ev.append("COACHING_CALL")
+    if i.screen_share: ev.append("COACHING_SCREEN_SHARE")
+    if i.first_time_payee: ev.append("FIRST_TIME_PAYEE")
+    if high: ev.append("HIGH_AMOUNT")
+    if i.qr_from_image: ev.append("QR_FROM_IMAGE")
+    if i.change_confirmed_by_issuer: ev.append("CHANGE_CONFIRMED_BY_ISSUER")
+    if i.payee_category is None: ev.append("CATEGORY_UNKNOWN")
+
+    def out(state, action, rule, *lead):
+        return Decision(state, action, rule, tuple(dict.fromkeys([*lead, *ev])))
+
+    if i.revoked or i.partner_flag:
+        return out("STOP_ADVISED", "ADVISE_STOP", "R1", "REVOKED" if i.revoked else "PARTNER_FLAG")
+    if i.known_payee_changed and not i.change_confirmed_by_issuer:
+        return out("CAUTION", "HOLD_CONFIRM_CHANGE", "R1b", "PAYEE_ACCOUNT_CHANGED")
+    if coaching and (i.first_time_payee or high):
+        return out("CAUTION", "HOLD_ASK_SOMEONE", "R2")
+    if (i.at_enrolled_outlet and not i.qr_registered_here) or i.msid_mismatch:
+        return out("CAUTION", "CONFIRM_PLACE", "R3", "MSID_MISMATCH" if i.msid_mismatch else "QR_NOT_REGISTERED_HERE")
+    if mismatch:
+        return out("CAUTION", "EXPLAIN_CONFIRM", "R4",
+                   *(["CATEGORY_MISMATCH"] if cat_mismatch else []), *(["AMOUNT_ABOVE_INTENT"] if amt_mismatch else []))
+    if i.collect_request or i.receive_lure or (i.intent and i.intent.direction == "receive"):
+        return out("CAUTION", "DIRECTION_WARN", "R5", "COLLECT_REQUEST" if i.collect_request else "DIRECTION_SENDING")
+    if i.identity_level >= 2 and i.presence_level >= 2 and not risky:
+        return out("VERIFIED", "FAST_LANE", "R6", "ISSUER_CONFIRMED_HERE")
+    if i.identity_level >= 2:
+        return out("VERIFIED", "PASS_WITH_BADGE", "R7", "ISSUER_CONFIRMED")
+    if amt <= SMALL and not risky:
+        return out("UNVERIFIED", "NUDGE", "R8", "NO_RECORD")
+    return out("UNVERIFIED", "CONFIRM", "R9", "NO_RECORD")
