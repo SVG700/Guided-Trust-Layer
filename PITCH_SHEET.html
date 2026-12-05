@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guided Trust Pitch Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an investor one-sheet for hackathon judges, dense and exact
+   IDEA a planning office's printed brief: ruled tables, one red verdict mark per section
+   PICTURE the market drawn to true scale: TAM, SAM and SOM as one ruled bar each, SOM a sliver
+   COLOUR stone ground, black ink, brick red for what matters, white panels; night is warm black
+   TYPE Schibsted Grotesk 800 for titles and figures, Schibsted Grotesk for text
+   LAYOUT laptop: title and ask left, market bars right, figures row beneath; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#221f1c);--ink:light-dark(#111111,#f1eee9);--soft:light-dark(#55524d,#b3ada5);--rule:light-dark(#c9c5be,#3a3530);--brick:light-dark(#c8371e,#ff6a4d);--quiet:light-dark(#b9b4ac,#57514a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,52px)}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:18px}
+h3{font-size:18px;margin-bottom:8px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:inherit}
+.soft{color:var(--soft)}
+.small{font-size:14px}
+.red{color:var(--brick)}
+.nav{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px)}
+.nav a{flex:none;padding:12px 10px;font-size:14px;font-weight:500;text-decoration:none;color:inherit;opacity:.85}
+.nav a:hover,.nav a:focus-visible{opacity:1;text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.lede{font-size:19px;margin-top:16px}
+.ask{margin-top:22px;background:var(--ink);color:var(--bg);padding:18px 20px;display:grid;gap:4px}
+.ask b{font-size:26px;font-weight:800}
+.panel{background:var(--panel);border:1px solid var(--rule);padding:20px}
+.mkt .row{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}
+.mkt .row:first-of-type{border-top:0}
+.mkt .k{font-weight:800;font-size:20px}
+.mkt .track{height:34px;background:color-mix(in srgb,var(--quiet) 25%,transparent);position:relative}
+.mkt .fill{position:absolute;inset:0 auto 0 0;background:var(--ink);min-width:3px}
+.mkt .row.som .fill{background:var(--brick)}
+.mkt .v{font-weight:800;font-size:20px;white-space:nowrap;text-align:right}
+.mkt .d{grid-column:2/4;font-size:14px;color:var(--soft);margin-top:-4px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:0;margin-top:clamp(24px,3vw,40px);border-top:2px solid var(--ink)}
+.figs div{padding:14px 16px 4px 0}
+.figs b{display:block;font-size:clamp(24px,2.6vw,32px);font-weight:800;white-space:nowrap}
+.figs span{font-size:14px;color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.alt{background:var(--panel)}
+.script{border-left:4px solid var(--brick);padding-left:20px;font-size:18px}
+.script p{max-width:62ch}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ok{font-weight:700}
+.swot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--ink);border:2px solid var(--ink)}
+.swot div{background:var(--panel);padding:18px}
+.swot ul,.list{margin:0;padding-left:18px}
+.swot li,.list li{margin:4px 0}
+.bars .r{display:grid;grid-template-columns:5.5em minmax(0,1fr) 6em;gap:10px;align-items:center;margin:6px 0}
+.bars .b{height:14px;background:var(--ink)}
+.bars .b.c{background:var(--quiet)}
+.bars .lab{font-size:14px;color:var(--soft)}
+.bars .val{text-align:right;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--soft);margin-bottom:8px}
+.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.road{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:2px solid var(--ink)}
+.road div{padding:14px 12px 0 0;border-right:1px solid var(--rule);margin-right:12px}
+.road div:last-child{border-right:0}
+.road b{display:block;font-size:20px;font-weight:800}
+.road .done b{color:var(--brick)}
+.road p{font-size:14px;margin:6px 0 0}
+.road .pf{color:var(--soft)}
+.note{font-size:14px;color:var(--soft);margin-top:12px}
+.sources{font-size:14px;columns:2 22em;column-gap:32px}
+.sources li{margin:3px 0;break-inside:avoid}
+.dont{background:var(--brick);color:#fff;padding:16px 20px;margin-top:20px}
+@media(max-width:900px){.hero,.two{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}.road{grid-template-columns:repeat(3,minmax(0,1fr))}.road div{margin-bottom:14px}}
+@media(max-width:600px){.swot{grid-template-columns:minmax(0,1fr)}.road{grid-template-columns:minmax(0,1fr)}.road div{border-right:0;border-bottom:1px solid var(--rule);padding-bottom:12px}.mkt .row{grid-template-columns:3.6em minmax(0,1fr) auto}.bars .r{grid-template-columns:4.5em minmax(0,1fr) 5em}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;text-align:right}.stack td::before{content:attr(data-l);font-weight:700;text-align:left;flex:none;max-width:45%}}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Sections">
+  <a href="#pitch">Pitch</a><a href="#problem">Problem</a><a href="#feasibility">Feasibility</a><a href="#market">Market</a><a href="#competition">Competition</a><a href="#swot">SWOT</a><a href="#mix">4 Ps</a><a href="#strategy">Strategy</a><a href="#financials">Financials</a><a href="#roadmap">Roadmap</a><a href="#worst">Worst cases</a><a href="#sources">Sources</a>
+</nav>
+
+<header class="band"><div class="wrap">
+  <div class="hero">
+    <div>
+      <p class="soft small">Guided Trust Layer · St Aloysius × RBIH FinTech Hackathon, Track 2</p>
+      <h1>UPI shows you a name. We show who vouches for that payee, before the PIN.</h1>
+      <p class="lede">A neutral, cross-app check that tells the payer whether this QR belongs at this counter, for what they meant to pay, in their language. Banks pay paise per check instead of hundreds of rupees per dispute.</p>
+      <div class="ask"><span>The ask</span><b>₹15 lakh for 12 months</b><span>500-outlet pilot in Mangaluru with 3 issuers and one bank, a security and DPDP audit, and the RBI sandbox application.</span></div>
+    </div>
+    <div class="panel mkt" aria-label="Market size drawn to scale">
+      <h3>A ₹300 cr market we can reach, drawn to scale</h3>
+      <div class="row"><span class="k">TAM</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="v">₹1,260 cr</span><span class="d">Every shop payment checked at ₹0.05, plus every shop onboarded</span></div>
+      <div class="row"><span class="k">SAM</span><div class="track"><div class="fill" style="width:23.8%"></div></div><span class="v">₹300 cr</span><span class="d">Checks on new or changed payees, place-bound small shops, evidence packs</span></div>
+      <div class="row som"><span class="k">SOM</span><div class="track"><div class="fill" style="width:1%"></div></div><span class="v red">₹10–15 cr</span><span class="d">Year 5 target, 3–5% of SAM. Year 3: ₹2.9 cr, about 1%</span></div>
+      <p class="note">Per year, bottom-up from NPCI volumes. Cross-check: India's fraud-prevention market is about US$1.0 bn (₹8,900 cr), growing 22% a year; our TAM is about 14% of it.</p>
+    </div>
+  </div>
+  <div class="figs">
+    <div><b>824 M</b><span>UPI payments a day, Nov 2026</span></div>
+    <div><b>55.5 crore</b><span>UPI users onboarded, June 2026</span></div>
+    <div><b>1.33 lakh</b><span>UPI fraud cases a month, FY26 so far</span></div>
+    <div><b>22 crore</b><span>UPI users with primary education or less (our estimate)</span></div>
+    <div><b>90%</b><span>Gross margin per check (A)</span></div>
+  </div>
+</div></header>
+
+<section class="band alt" id="pitch"><div class="wrap two">
+  <div>
+    <h2>The 60-second pitch</h2>
+    <div class="script">
+      <p>India makes about 824 million UPI payments a day. Before you type your PIN, UPI shows you one thing: a name. But a swapped QR sticker at a car park shows a perfectly real name: the mule's.</p>
+      <p><b>Guided Trust Layer tells you, before the PIN, who vouches for this payee, at this counter, for what you meant to pay, in your language.</b> A local body that already knows the shop signs a digital credential. If the QR is not the one registered here, you see CAUTION and the owner is alerted the same minute. If the issuer withdraws a shop, every payer sees it on the next scan.</p>
+      <p>About 22 crore UPI users have primary education or less. For them we speak the verdict in Kannada or Hindi, and hold a coached payment for 30 seconds.</p>
+      <p>Banks pay ₹0.05 per check, against ₹200–500 to handle one dispute. It works today: 21 live scenarios, real signatures, real UPI hand-off. We are asking for ₹15 lakh to pilot 500 shops in Mangaluru with one bank.</p>
+    </div>
+  </div>
+  <div>
+    <h2>In 15 seconds</h2>
+    <p class="script">UPI shows you a name. We show you who vouches for that payee, at this counter, before you type the PIN, in your language. Banks pay paise per check instead of hundreds of rupees per dispute. Working prototype, Mangaluru pilot next.</p>
+    <h3 style="margin-top:28px">Unique selling point</h3>
+    <p>A neutral, cross-app record of which payee belongs at which place, signed by an accountable local body and withdrawable in seconds. Payment apps show names and banks score risk; nobody answers "does this QR belong here, and is this what I meant to pay?"</p>
+    <h3 style="margin-top:20px">Three parts</h3>
+    <ul class="list"><li><b>Pay:</b> the payer's check, with voice and four colour states.</li><li><b>Vouch:</b> issuer portal and shop owner app, including one list of payments from every UPI app.</li><li><b>Protect:</b> bank trust desk with shop files, evidence packs, risk feed in and signals out.</li></ul>
+  </div>
+</div></section>
+
+<section class="band" id="problem"><div class="wrap two">
+  <div>
+    <h2>The name check did not stop the rise</h2>
+    <p>The bank-verified payee name went live around July 2025. UPI fraud still ran at about 1.33 lakh cases a month in Apr–Nov FY26, against about 1.05 lakh a month in FY25. A name says who owns the account, not whether it belongs at this counter.</p>
+    <p>RBI is building shared intelligence (DPIP, MuleHunter.AI), but it faces the bank. Nothing reaches the payer at the one moment that matters: before the PIN.</p>
+  </div>
+  <div>
+    <h3>Who is most exposed (our estimate)</h3>
+    <div class="bars">
+      <div class="r"><span class="lab">Secondary or more</span><div class="b" style="width:100%"></div><span class="val">330 M</span></div>
+      <div class="r"><span class="lab">Primary or less</span><div class="b" style="width:68%;background:var(--brick)"></div><span class="val">225 M</span></div>
+    </div>
+    <p class="note">Modelled from World Bank Findex 2025 (56% of Indian adults have primary education or less; 48% pay digitally) applied to 55.5 crore onboarded users. No official split exists. Literacy is 81.1%, and 70% for rural women.</p>
+  </div>
+</div></section>
+
+<section class="band alt" id="feasibility"><div class="wrap">
+  <h2>Feasibility: built and tested; the pilot proves operations</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Test</th><th>Status</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Test">Technical</td><td data-l="Status" class="ok">Proven</td><td data-l="Evidence">Payer app (Android APK), shop owner app, issuer portal, bank trust desk. Signed verdicts and credentials, hash-chained audit log, real UPI hand-off. 99 automated tests.</td></tr>
+      <tr><td data-l="Test">Economic</td><td data-l="Status" class="ok">Proven on paper</td><td data-l="Evidence">About ₹0.005 cost per check (A) against a ₹0.05 price. One avoided dispute pays for 4,000–10,000 checks.</td></tr>
+      <tr><td data-l="Test">Operational</td><td data-l="Status">To prove in pilot</td><td data-l="Evidence">Issuers enrol shops in bulk: one market association is 200+ stalls (A). Revocation takes seconds.</td></tr>
+      <tr><td data-l="Test">Regulatory</td><td data-l="Status">Clear path</td><td data-l="Evidence">Technology service provider to regulated entities: no PIN, no money held. RBI On-Tap Sandbox via PRAVAAH with a partner bank. DPDP: aggregates by place, no payer profiles, location stays on the phone.</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="market"><div class="wrap">
+  <h2>Market size: bottom-up, because our revenue is per check</h2>
+  <p>NPCI publishes UPI volume every month, so a bottom-up count can be checked. Top-down reports on India's fraud-prevention market disagree (US$1.0–1.7 bn) and do not separate payments, so we use them only as a cross-check.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th></th><th>How we build it</th><th class="n">Per year</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Layer"><b>TAM</b></td><td data-l="Build">187 bn shop payments × ₹0.05 = ₹935 cr; plus 65 M shops × ₹150 one-time, over 3 years = ₹325 cr</td><td data-l="Per year" class="n"><b>₹1,260 cr</b> (US$140 M)</td></tr>
+      <tr><td data-l="Layer"><b>SAM</b></td><td data-l="Build">New or changed payees, 20% of shop payments (A): 37 bn × ₹0.04 = ₹150 cr. Place-bound small shops, 30 M (A) × ₹150 over 3 years = ₹150 cr. Evidence packs: 13 lakh cases × ₹30 = ₹4 cr</td><td data-l="Per year" class="n"><b>₹300 cr</b> (US$34 M)</td></tr>
+      <tr><td data-l="Layer"><b>SOM</b></td><td data-l="Build">Year 3: 50 M checks a month, issuers and outlets = ₹2.9 cr (1% of SAM). Year 5: 3–5% of SAM</td><td data-l="Per year" class="n"><b class="red">₹10–15 cr</b> by Year 5</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Growth: UPI volume rises 25–30% a year. Even with the price falling to ₹0.03, the checks part of the TAM reaches about ₹1,700 cr by 2031 (A). ₹89 = US$1.</p>
+</div></section>
+
+<section class="band alt" id="competition"><div class="wrap">
+  <h2>Competition: they show names or score risk; nobody vouches for the place</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Who</th><th>What they do</th><th>What they don't do</th><th>Our position</th></tr></thead>
+    <tbody id="comp"></tbody>
+  </table></div>
+  <p class="note"><b>Moat:</b> the features can be copied in a sprint. The issuer network and outlet registry cannot. It is field work and local relationships, compounding district by district, like a credit bureau that exists because banks won't share with each other directly.</p>
+</div></section>
+
+<section class="band" id="swot"><div class="wrap">
+  <h2>SWOT: strong product, unproven distribution</h2>
+  <div class="swot">
+    <div><h3>Strengths</h3><ul><li>Works today across apps; signed, auditable verdicts</li><li>Verdict from fixed rules, not AI: explainable to RBI</li><li>Built for low-literacy users: voice, 3 languages, 4 colours</li><li>90% gross margin (A); no money or PIN handled</li></ul></div>
+    <div><h3>Weaknesses</h3><ul><li>No bank or issuer signed up yet</li><li>Cold start: shops enrol only if payers see the badge</li><li>Revenue depends on banks paying under zero MDR</li><li>Student team; no compliance staff yet</li></ul></div>
+    <div><h3>Opportunities</h3><ul><li>RBI pushing pre-payment friction and shared intelligence (DPIP)</li><li>225 M less-educated users underserved by name-only checks (A)</li><li>ONDC: the verified registry doubles as shop discovery</li><li>Shop owners want one list of payments from every app (built)</li></ul></div>
+    <div><h3 class="red">Threats</h3><ul><li>NPCI builds place-binding into signed QR natively</li><li>Google Pay or PhonePe ship their own merchant badges</li><li>A wrongly VERIFIED shop makes the news</li><li>Data-protection or outsourcing rules slow bank deals</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="mix"><div class="wrap two">
+  <div>
+    <h2>4 Ps: free for people, paid by banks</h2>
+    <div class="scroll"><table class="stack">
+      <tbody>
+        <tr><td data-l="P"><b>Product</b></td><td data-l="Ours">Pay, Vouch, Protect, and one open verifyPayee spec any app can call.</td></tr>
+        <tr><td data-l="P"><b>Price</b></td><td data-l="Ours">Payers and shops free. ₹0.05 per check, falling to ₹0.03. Evidence pack ₹30. Acquirers ₹150 per outlet once. Issuers ₹12k a year.</td></tr>
+        <tr><td data-l="P"><b>Place</b></td><td data-l="Ours">An SDK inside the payer's existing bank or payment app; our own app only for the pilot. Shops reached through issuers.</td></tr>
+        <tr><td data-l="P"><b>Promotion</b></td><td data-l="Ours">A visible "verified here" plate at every enrolled counter, bank co-branding, RBIH credibility, local press around temples, markets and campuses.</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <div id="strategy">
+    <h2>Market strategy: one district, dense, then copy</h2>
+    <ol class="list">
+      <li><b>Beachhead: 500 outlets around Hampankatta, Mangaluru</b> (none contacted yet). Issuers: St Aloysius campus, Central Market association, an RWA federation, Kudroli temple and Milagres church, Smart City parking. Bank: Karnataka Bank, SCDCC Bank or an urban co-operative bank.</li>
+      <li><b>Density before breadth,</b> so payers see the badge everywhere they shop.</li>
+      <li><b>Sell on cost, not fear:</b> one avoided dispute pays for thousands of checks.</li>
+      <li><b>Be adopted, not fight:</b> publish the spec and offer it to NPCI and RBIH; keep the part they won't run, accrediting thousands of local issuers.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="band" id="financials"><div class="wrap two">
+  <div>
+    <h2>Financials: break-even in Year 3</h2>
+    <div class="key"><span><i style="background:var(--ink)"></i>Revenue</span><span><i style="background:var(--quiet)"></i>Costs</span></div>
+    <div class="bars" id="fin"></div>
+    <div class="scroll" style="margin-top:16px"><table>
+      <thead><tr><th></th><th class="n">Year 1</th><th class="n">Year 2</th><th class="n">Year 3</th></tr></thead>
+      <tbody>
+        <tr><td>Checks a month</td><td class="n">0.1 M</td><td class="n">2 M</td><td class="n">50 M</td></tr>
+        <tr><td>Revenue</td><td class="n">₹12–16 L</td><td class="n">₹33 L</td><td class="n">₹2.9 cr</td></tr>
+        <tr><td>Costs</td><td class="n">₹15 L</td><td class="n">₹60 L</td><td class="n">₹1.8 cr</td></tr>
+        <tr><td>Result</td><td class="n">about even</td><td class="n red">–₹27 L</td><td class="n"><b>+₹1.1 cr</b></td></tr>
+        <tr><td>Team</td><td class="n">4</td><td class="n">6</td><td class="n">10</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">All assumptions (A). Year 1 is mostly grants. Year 1 costs: stipends ₹6 L, audit and DPDP review ₹4 L, field work ₹3 L, cloud ₹1 L, sandbox and legal ₹1 L. Year 3: team ₹1.2 cr, infrastructure ₹30 L (600 M checks × ₹0.005), field and compliance ₹30 L. Funding: ₹15 L now, about ₹2 cr seed in Year 2 after a bank pilot.</p>
+  </div>
+  <div>
+    <h2>Future valuation (scenarios)</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Stage</th><th class="n">Revenue a year</th><th class="n">Valuation</th></tr></thead>
+      <tbody>
+        <tr><td>Today, pre-seed (₹15 L for 5–10%)</td><td class="n">0</td><td class="n">₹1.5–3 cr</td></tr>
+        <tr><td>Year 3</td><td class="n">₹2.9 cr</td><td class="n">₹25–45 cr</td></tr>
+        <tr><td>Year 5</td><td class="n">₹10–15 cr</td><td class="n"><b class="red">₹80–225 cr</b></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">At 8–15× yearly revenue, a typical range for early fintech software (A). Scenarios, not forecasts.</p>
+  </div>
+</div></section>
+
+<section class="band alt" id="roadmap"><div class="wrap">
+  <h2>Roadmap: prototype done, pilot next</h2>
+  <div class="road" id="road"></div>
+</div></section>
+
+<section class="band" id="worst"><div class="wrap">
+  <h2>Worst cases, and what we do</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>If this happens</th><th>Impact</th><th>What we do</th></tr></thead>
+    <tbody id="risks"></tbody>
+  </table></div>
+  <div class="dont"><b>Never claim:</b> "eliminates fraud", "safe", "first in India", any count of QR-sticker swaps, or any signed-QR mandate.</div>
+</div></section>
+
+<footer class="band alt" id="sources"><div class="wrap">
+  <h2>Sources</h2>
+  <p class="small soft">(A) marks our assumptions. Everything else is from these sources.</p>
+  <ul class="sources">
+    <li><a href="https://inc42.com/?p=582846">UPI volume, Nov 2026 (Inc42)</a></li>
+    <li><a href="https://www.businesstoday.in/latest/trends/photo/upi-in-november-about-9500-payments-every-second-and-a-record-824-million-a-day-570538-2026-12-01">824 M payments a day (Business Today)</a></li>
+    <li><a href="https://ianslive.in/upi-payments-surge-33-pc-to-2285-billion-transactions-in-2025-bharat-billpay-up-40-pc--20260406141107">Person-to-merchant share (IANS/Worldline)</a></li>
+    <li><a href="https://www.ibef.org/news/upi-onboarded-55-49-crore-users-by-june-2026-transactions-reach-us-3-56-trillion-in-fy26">55.49 crore users onboarded (IBEF)</a></li>
+    <li><a href="https://ianslive.in/upi-frauds-worth-rs-805-crore-witnessed-this-fiscal-so-far-minister--20251215175703">UPI fraud cases FY26 (IANS)</a></li>
+    <li><a href="https://yourstory.com/2025/12/upi-frauds-peak-in-fy24-show-signs-of-decline-parliament-data">UPI fraud FY24–FY25 (YourStory)</a></li>
+    <li><a href="https://microdata.worldbank.org/index.php/catalog/7916">World Bank Global Findex 2025, India</a></li>
+    <li><a href="https://pib.gov.in/PressReleasePage.aspx?PRID=2316357">Literacy, PLFS 2025 (PIB)</a></li>
+    <li><a href="https://www.marketsandmarkets.com/Market-Reports/geography/fraud-detection-prevention-market/India">India fraud-prevention market (MarketsandMarkets)</a></li>
+    <li><a href="https://www.imarcgroup.com/india-fraud-detection-prevention-market">India fraud-prevention market (IMARC)</a></li>
+    <li><a href="https://inc42.com/buzz/npci-unveils-new-mdr-funded-scheme-to-promote-upi-among-small-merchants/">NPCI ₹300 per QR to acquirers (Inc42)</a></li>
+  </ul>
+</div></footer>
+
+<script>
+{
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const comp = [
+    ["Bank-verified payee name (NPCI)", "Shows the account holder's real name", "Nothing about place or purpose; a mule's real name passes", "We add place and purpose on top"],
+    ["Google Pay, PhonePe, Paytm warnings", "In-app risk alerts; PhonePe blocks very-high-risk numbers", "Each covers its own app; no rival reads another's merchant list", "Neutral: one signal every app can read"],
+    ["DoT Financial Fraud Risk Indicator", "Scores risky mobile numbers", "Negative list only; cannot vouch for an honest shop", "We vouch for good payees, not only flag bad ones"],
+    ["Soundboxes (Paytm, PhonePe, BharatPe)", "Announce received payments", "Nothing for the payer before the PIN", "We serve vendors without a soundbox and alert owners to swapped plates"],
+    ["RBI's MuleHunter.AI and DPIP", "Bank-side mule detection and shared intelligence", "Invisible to the payer; no record of who belongs where", "They are customers of our signal: risk feed in, signals out"],
+    ["Bank fraud engines", "Score transactions inside one bank", "Act after the PIN, inside one bank", "We act before the PIN, across banks"],
+    ["Truecaller-style caller ID", "Names unknown callers", "Not tied to UPI payees or places", "Different moment, different data"],
+  ];
+  document.getElementById("comp").innerHTML = comp.map((r) =>
+    `<tr><td data-l="Who"><b>${esc(r[0])}</b></td><td data-l="Does">${esc(r[1])}</td><td data-l="Doesn't">${esc(r[2])}</td><td data-l="Us">${esc(r[3])}</td></tr>`).join("");
+
+  // Revenue and costs in ₹ lakh; Year 1 revenue uses the midpoint of ₹12–16 L.
+  const fin = [["Year 1", 14, 15], ["Year 2", 33, 60], ["Year 3", 290, 180]];
+  const max = Math.max(...fin.flatMap((f) => [f[1], f[2]]));
+  const fmt = (l) => (l >= 100 ? `₹${(l / 100).toFixed(1)} cr` : `₹${l} L`);
+  document.getElementById("fin").innerHTML = fin.map(([y, r, c]) =>
+    `<div class="r"><span class="lab">${y}</span><div class="b" style="width:${(r / max) * 100}%"></div><span class="val">${fmt(r)}</span></div>` +
+    `<div class="r"><span class="lab"></span><div class="b c" style="width:${(c / max) * 100}%"></div><span class="val soft">${fmt(c)}</span></div>`).join("");
+
+  const road = [
+    ["Dec 2026", "Hackathon prototype", "21 scenarios live, APK, 99 tests", true],
+    ["Q1 2027", "Mangaluru pilot: 500 outlets, 3 issuers, 1 bank", "Payers understand the verdict; warnings heeded"],
+    ["Q2 2027", "RBI sandbox application; security audit", "Sandbox admission"],
+    ["Q3–Q4 2027", "SDK inside one bank or payment app", "First per-check revenue"],
+    ["2028", "District to state; one large payment app", "50 M checks a month"],
+    ["2029+", "Registry operator for NPCI, IDPIC or RBIH; ONDC feed", "National standard"],
+  ];
+  document.getElementById("road").innerHTML = road.map(([w, m, p, d]) =>
+    `<div class="${d ? "done" : ""}"><b>${w}</b><p>${m}${d ? " (done)" : ""}</p><p class="pf">${p}</p></div>`).join("");
+
+  const risks = [
+    ["NPCI builds place-binding into signed QR", "Our check becomes a standard feature", "Most likely long-term outcome, so we plan for it: our spec extends NPCI's, we stay the operator for local issuers, or exit by tech contract or acqui-hire."],
+    ["Banks and payment apps won't pay (zero MDR)", "No per-check revenue", "Sell evidence packs and the trust desk to dispute teams, the shop owner tier to acquirers, and push DPIP to consume our signal."],
+    ["Issuers don't sign up", "No registry, no VERIFIED", "Start with acquiring banks as issuers (they already check merchants) and pay issuers ₹10–20 per verified outlet (A)."],
+    ["A wrongly VERIFIED shop makes the news", "Trust in the signal drops", "Wording is always \"issuer X confirms\", never \"safe\". The issuer is named and revokes in seconds; coaching signals override VERIFIED."],
+    ["Regulation slows bank partnerships", "Pilot delayed 6–12 months", "Run inside the RBI sandbox. Hold no money, see no PIN, keep no payer profiles."],
+    ["Financial downside", "Year 3 revenue about ₹40 L instead of ₹2.9 cr", "Keep the team at 5, stay on grants and pilot fees, and raise seed only once a bank renews."],
+  ];
+  document.getElementById("risks").innerHTML = risks.map((r) =>
+    `<tr><td data-l="If"><b>${esc(r[0])}</b></td><td data-l="Impact">${esc(r[1])}</td><td data-l="We do">${esc(r[2])}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>
