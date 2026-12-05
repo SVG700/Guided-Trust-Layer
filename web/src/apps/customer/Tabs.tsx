@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { call, isApp, logout, server, setServer, type Lang, type Me } from "../../lib/api";
+import { isApp, logout, server, setServer, type Lang, type Me } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { metres, regularPayees, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
@@ -21,7 +21,6 @@ export function Nearby({ dir, lang, offline }: { dir: Directory | null; lang: La
       <button className="btn" onClick={() => navigator.geolocation.getCurrentPosition(
         (p) => setHere({ lat: p.coords.latitude, lon: p.coords.longitude }), (e) => setErr(e.message))}>{Icons.pin}{t(lang, "useLocation")}</button>
       {err && <p className="notice bad">{err}</p>}
-      <Ondc />
       <div className="stack" style={{ gap: 8 }}>
         {list.map(({ o, d }) => (
           <div key={o.outlet_id} className="shop">
@@ -32,25 +31,6 @@ export function Nearby({ dir, lang, offline }: { dir: Directory | null; lang: La
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** The same verified-shop list as an ONDC-style on_search catalogue, so any ONDC buyer app could show "verified by". */
-function Ondc() {
-  const [json, setJson] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  async function toggle() {
-    if (!open && !json) setJson(JSON.stringify((await call("/ondc/search").catch(() => ({ result: "offline" }))).result, null, 2));
-    setOpen(!open);
-  }
-  return (
-    <div className="card tight stack">
-      <div className="row between"><span className="small"><b>ONDC format</b> · simulated</span>
-        <button className="btn ghost sm" onClick={toggle}>{open ? "Hide" : "Show catalogue"}</button></div>
-      <p className="tiny faint">This list is also published as an ONDC <span className="mono">on_search</span> catalogue with a
-        <span className="mono"> gtl:verified_by</span> tag, so ONDC buyer apps can show who vouches for each shop.</p>
-      {open && <pre className="mono tiny ondc-json">{json ?? "Loading…"}</pre>}
     </div>
   );
 }

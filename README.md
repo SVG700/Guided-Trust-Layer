@@ -15,7 +15,7 @@ One payment, layer by layer:
 5. **Envelope**: every payment keeps a sealed, signed envelope with the gateway details (UTR, reference, status, reconciliation).
 6. **Report**: one tap sends the envelope, the warning shown and the evidence hash to the bank fraud desk and a pre-filled 1930 complaint (simulated), with Call 1930 and cybercrime.gov.in links.
 
-Light and dark themes follow the phone. The bank balance on the home screen is a clearly-labelled demo value (a real one needs the UPI app or Account Aggregator).
+Light and dark themes follow the phone.
 
 | App | URL | Demo user |
 |---|---|---|
@@ -64,7 +64,7 @@ Printable demo QRs: `backend/.venv/bin/python seed/make_qrs.py`, then print `see
 
 PostgreSQL: `docker compose up` (API on :8000, web on :5173). Not yet run end to end; SQLite is the tested path.
 
-Tests: `backend/.venv/bin/pytest -q tests` (94 tests). Type check: `cd web && npx tsc`.
+Tests: `backend/.venv/bin/pytest -q tests` (96 tests). Type check: `cd web && npx tsc`.
 
 ## Android app (APK) for the judges
 
@@ -114,7 +114,7 @@ On the payer app, the panel to the right of the phone runs each one for real thr
 | 20 | No internet at the shop | Offline check against the saved, signed shop list |
 | 21 | Bank flags a mule account | Not confirmed; after the bank pushes its risk feed (Intelligence), Stop advised |
 
-Every check and payment is recorded with its evidence pack and audit trail (bank trust desk → Checks, Audit).
+Every check and payment is recorded with its evidence pack and audit trail (bank trust desk → Cases, and Network → Audit log).
 
 ## Deploy online
 Render (app + API) and Supabase (database): see [DEPLOY.md](DEPLOY.md).

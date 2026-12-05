@@ -176,7 +176,7 @@ def qr_key_ok(check_id: str, k: str) -> bool:
 
 
 def reset_demo_moments(db: DB, actor: str) -> dict:
-    """Undo the live demo moments: clear bank risk flags and re-issue credentials revoked during the demo.
+    """Undo the live demo moments: clear bank risk flags, close open shop alerts, re-issue credentials revoked in the demo.
     Credentials the seed revokes on purpose (scenario 4) stay revoked. History and the audit log are kept."""
     scenes = json.loads((ROOT / "seed/scenes.json").read_text())
     keep = {d["vpa"] for m in scenes["merchants"] for d in m["destinations"] if d.get("revoke")}
@@ -184,6 +184,11 @@ def reset_demo_moments(db: DB, actor: str) -> dict:
     for f in flags:
         f.active = False
         audit.record(db, actor, "risk.cleared", f.id, {"vpa": f.vpa})
+    reports = db.query(PlaceReport).filter_by(status="open").all()
+    for r in reports:
+        r.status = "reviewed"
+    if reports:
+        audit.record(db, actor, "reports.closed", "demo-reset", {"count": len(reports)})
     reissued = []
     for dest in db.query(Destination).all():
         c = latest_credential(db, dest)
@@ -192,7 +197,7 @@ def reset_demo_moments(db: DB, actor: str) -> dict:
                            note="reissued")
             reissued.append(dest.vpa)
     db.commit()
-    return {"cleared_flags": len(flags), "reissued": reissued}
+    return {"cleared_flags": len(flags), "closed_alerts": len(reports), "reissued": reissued}
 
 
 @router.post("/bank/demo-reset")

@@ -45,7 +45,7 @@ html.device ::-webkit-scrollbar { display: none; }
 /* Consoles and the sign-in page scroll like normal pages, on any screen. */
 html.device.page, html.device.page body { height: auto; overflow: auto; overscroll-behavior: auto; }
 html.device.page { -webkit-user-select: text; user-select: text; }
-.card.want { outline: 2px solid var(--focus); }
+.want { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: 8px; }
 @media (min-width: 700px) { .device .phone-screen { border-inline: 1px solid var(--hairline); } }
 
 .brand-mark { gap: 10px; }
@@ -58,7 +58,7 @@ html.device.page { -webkit-user-select: text; user-select: text; }
 .tabbar button[aria-current="page"] { color: var(--ink); }
 
 /* Stage view (#/stage): four live apps on one projector screen. */
-.stage-view { height: 100dvh; display: grid; grid-template-rows: auto 1fr; gap: 12px; padding: 12px 16px 16px; background: var(--canvas); }
+.stage-view { height: 100dvh; display: grid; grid-template-rows: auto auto 1fr; gap: 12px; padding: 12px 16px 16px; background: var(--canvas); }
 .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .stage-bar b { font-family: var(--font-display); font-size: 1.3rem; font-weight: 400; }
 .stage-bar .input.sm { height: 34px; padding: 0 10px; max-width: 280px; }
@@ -68,3 +68,5 @@ html.device.page { -webkit-user-select: text; user-select: text; }
 .stage-phone iframe { border-radius: 36px; border: 10px solid var(--bezel); }
 .stage-label { font-size: 0.75rem; font-weight: 600; color: var(--ink-3); padding-left: 6px; }
 .stage-side .row { gap: 6px; flex-wrap: wrap; }
+.stage-cue { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 8px 14px; border-radius: 14px; background: var(--surface-solid); box-shadow: var(--shadow); font-size: 0.95rem; }
+.stage-cue b { font-family: var(--font-display); font-weight: 400; color: var(--ink-3); }

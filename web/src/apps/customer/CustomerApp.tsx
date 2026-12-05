@@ -8,7 +8,7 @@ import { type Approved, EnvelopeView, History } from "./Envelope";
 import { HandoffStage, IntentStage, qrParam, ScanStage, TapStage, VerifyStage } from "./Flow";
 import HomeTab from "./HomeTab";
 import { t } from "./i18n";
-import { QRS, SCENARIOS, type Scenario, type Sensors } from "./scenarios";
+import { CHAPTERS, QRS, SCENARIOS, type Scenario, type Sensors } from "./scenarios";
 import Signal, { type CheckCtx, type Checked } from "./Signal";
 import { attachPayment, logActivity, Nearby, Settings } from "./Tabs";
 import "./customer.css";
@@ -217,18 +217,24 @@ function DemoPanel({ scene, play, outlet, setOutlet, sensors, setSensors, offlin
   return (
     <aside className="demo-panel stack">
       <Card title="Demo scenarios" action={<span className="tiny faint">tap to run for real</span>}>
-        <div className="stack" style={{ gap: 2 }}>
-          {SCENARIOS.map((s) => (
-            <button key={s.n} className="scenario" aria-current={scene?.n === s.n} onClick={() => play(s)}>
-              <span className="n">{s.n}</span>
-              <span><span style={{ fontWeight: 600, display: "block" }}>{s.title}</span>
-                <span className="tiny faint">{s.expect}</span></span>
-            </button>
+        <div className="stack">
+          {CHAPTERS.map(([name, ns]) => (
+            <section key={name} className="stack" style={{ gap: 2 }}>
+              <p className="eyebrow">{name}</p>
+              {ns.map((n) => SCENARIOS.find((s) => s.n === n)!).map((s) => (
+                <button key={s.n} className="scenario" aria-current={scene?.n === s.n} onClick={() => play(s)}>
+                  <span className="n">{s.n}</span>
+                  <span><span style={{ fontWeight: 600, display: "block" }}>{s.title}</span>
+                    <span className="tiny faint">{s.expect}</span></span>
+                </button>
+              ))}
+            </section>
           ))}
         </div>
       </Card>
-      <Card title="Simulated phone signals" action={<span className="tiny faint">a browser can't see these</span>}>
-        <div className="stack">
+      <details className="card tight">
+        <summary className="small"><b>Simulated phone signals</b> <span className="tiny faint">· a browser can't see these</span></summary>
+        <div className="stack" style={{ marginTop: 12 }}>
           <label className="field">Where am I standing?
             <select value={outlet} onChange={(e) => setOutlet(e.target.value)}>
               <option value="">Not at a registered shop</option>
@@ -242,7 +248,7 @@ function DemoPanel({ scene, play, outlet, setOutlet, sensors, setSensors, offlin
           <label className="check"><input type="checkbox" checked={regular} onChange={(e) => setRegular(e.target.checked)} />compare with my regular payees</label>
           <label className="check"><input type="checkbox" checked={offline} onChange={(e) => setOffline(e.target.checked)} />no internet (use saved list)</label>
         </div>
-      </Card>
+      </details>
     </aside>
   );
 }

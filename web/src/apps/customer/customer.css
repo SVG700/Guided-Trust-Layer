@@ -207,10 +207,6 @@
 .field-err { color: var(--stop); padding-left: 16px; }
 .section-head { display: grid; gap: 2px; margin-bottom: 16px; }
 .section-head h3, .section-title { font-size: 1rem; font-weight: 600; letter-spacing: -0.005em; }
-.balance-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 18px; border-radius: var(--r-lg);
-  border: 1px solid var(--hairline); background: var(--surface-strong); text-align: left; cursor: pointer; transition: transform var(--t-fast) var(--ease); }
-.balance-row > span:first-child { display: grid; gap: 2px; }
-.balance-row:active { transform: scale(0.985); }
 .masked { font-family: var(--font-display); font-size: 1.6rem; letter-spacing: 0.04em; line-height: 1.1; }
 .mini-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 92px; align-items: end; }
 .mb { display: grid; grid-template-rows: 1fr auto; gap: 6px; height: 100%; justify-items: center; }
@@ -260,4 +256,3 @@
 .qr-pill.live { border-color: var(--caution); }
 .qr-pill.live .tiny { color: var(--caution); font-weight: 700; letter-spacing: 0.04em; }
 .branch-qr { display: grid; justify-items: center; gap: 8px; text-align: center; } .branch-qr img { border-radius: 12px; background: #fff; padding: 6px; }
-.ondc-json { max-height: 260px; overflow: auto; margin: 0; padding: 10px; border-radius: var(--r-sm); background: var(--shade); white-space: pre; -webkit-user-select: text; user-select: text; }

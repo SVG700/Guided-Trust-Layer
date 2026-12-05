@@ -18,7 +18,7 @@ interface MeData { merchant: { id: string; display_name: string; category: strin
 interface Credit { payment_id: string; amount_paise: number; vpa: string; tr: string; psp_status: string; recon_status: string;
   utr: string | null; at: string }
 
-type Page = "plates" | "alerts" | "credits" | "screenshot" | "change";
+type Page = "counter" | "money" | "account";
 type Pending = { kind: "tamper"; report: Report; outlet: string } | { kind: "revalidate"; outlet: string; name: string };
 
 const REASON: Record<string, string> = {
@@ -27,7 +27,7 @@ const REASON: Record<string, string> = {
 const CRED_LABEL: Record<string, string> = { active: "Verified", stale: "Needs renewal", revoked: "Revoked", none: "Not verified" };
 
 export default function MerchantApp({ me }: { me: Me }) {
-  const [page, setPage] = useState<Page>("plates");
+  const [page, setPage] = useState<Page>("counter");
   const mine = useLoad(() => signed<MeData>("/merchant/me"), [], 4000);
   const credits = useLoad(() => signed<{ credits: Credit[] }>("/merchant/credits"), [], 8000);
   const d = mine.data;
@@ -42,18 +42,14 @@ export default function MerchantApp({ me }: { me: Me }) {
   }, [d, alerts.length]);
 
   const nav = [
-    { key: "plates", label: "QR plates", icon: Icons.plate },
-    { key: "alerts", label: "Alerts", icon: Icons.bell, count: alerts.length },
-    { key: "credits", label: "Payments received", icon: Icons.coin },
-    { key: "screenshot", label: "Screenshot check", icon: Icons.scan },
-    { key: "change", label: "Account change", icon: Icons.swap },
+    { key: "counter", label: "Counter", icon: Icons.plate, count: alerts.length },
+    { key: "money", label: "Money in", icon: Icons.coin },
+    { key: "account", label: "Account", icon: Icons.swap },
   ];
   const head: Record<Page, [string, string]> = {
-    plates: ["Your QR plates", "Check that customers are paying the right account at every counter."],
-    alerts: ["Alerts", "Customers who were warned at your counter. Reports are anonymous."],
-    credits: ["Payments received", "Only payments your bank has confirmed appear here."],
-    screenshot: ["Check a screenshot", "A screenshot is not proof. Check that the money really arrived."],
-    change: ["Change payment account", "Your issuer must approve any change before customers see it."],
+    counter: ["Your counter", "Is every scan of your QR plate reaching your account?"],
+    money: ["Money in", "Only payments your bank has confirmed. A screenshot is not proof."],
+    account: ["Payment account", "Your issuer must approve any change before customers see it."],
   };
 
   return (
@@ -63,18 +59,16 @@ export default function MerchantApp({ me }: { me: Me }) {
         {d.sigOk ? "Signed data, verified" : d.sigOk === false ? "Signature check failed" : "Unsigned"}</span>}>
       <ErrorNote error={mine.error} />
       {!d ? !mine.error && <p className="empty">Loading your shop…</p>
-        : page === "plates" ? <Plates d={d} alerts={alerts.length} credits={credits.data?.credits} onNav={setPage} onDone={mine.reload} />
-        : page === "alerts" ? <Alerts d={d} onDone={mine.reload} />
-        : page === "credits" ? <Credits list={credits.data?.credits} error={credits.error} />
-        : page === "screenshot" ? <Screenshot />
+        : page === "counter" ? <Plates d={d} alerts={alerts.length} credits={credits.data?.credits} onDone={mine.reload} />
+        : page === "money" ? <div className="stack-lg"><Screenshot /><Credits list={credits.data?.credits} error={credits.error} /></div>
         : <AccountChange d={d} onDone={mine.reload} />}
     </DashShell>
   );
 }
 
 /* ---------- Plates ---------- */
-function Plates({ d, alerts, credits, onNav, onDone }:
-  { d: MeData; alerts: number; credits?: Credit[]; onNav: (p: Page) => void; onDone: () => void }) {
+function Plates({ d, alerts, credits, onDone }:
+  { d: MeData; alerts: number; credits?: Credit[]; onDone: () => void }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const today = credits?.filter((c) => c.psp_status === "success" && new Date(c.at).toDateString() === new Date().toDateString()) ?? [];
   const lastScan = d.plates.map((p) => p.last_verified_scan).filter(Boolean).sort().at(-1) ?? null;
@@ -86,11 +80,10 @@ function Plates({ d, alerts, credits, onNav, onDone }:
             <TrustBadge state={alerts ? "CAUTION" : "VERIFIED"} size={72} />
             <div className="stack" style={{ gap: 8 }}>
               <span className="eyebrow">{d.merchant.display_name}</span>
-              <h2 className="display d-lg">{alerts ? "Customers were warned at your counter" : "Your counter is safe"}</h2>
+              <h2 className="display d-lg">{alerts ? "Customers were warned at your counter" : "Your counter is clear"}</h2>
               <p className="muted">{alerts
                 ? "Someone may have stuck a different QR code over yours. Check the plate now."
                 : "Every scan of your plate goes to your registered account."}</p>
-              {!!alerts && <div><button className="btn ink" onClick={() => onNav("alerts")}>See {alerts} alert{alerts > 1 ? "s" : ""}</button></div>}
             </div>
           </div>
         </Card>
@@ -101,6 +94,8 @@ function Plates({ d, alerts, credits, onNav, onDone }:
         </Card>
       </div>
 
+      {/* Right under the status: the one thing the owner must act on. */}
+      {alerts > 0 && <Alerts d={d} onDone={onDone} />}
       {d.plates.map((p) => (
         <Card key={p.outlet.id} title={<span className="row"><span>{p.outlet.names.en}</span><Tag value={p.status}>{p.status === "OK" ? "All good" : "Check plate"}</Tag></span>}
           action={<div className="row wrap">
@@ -166,7 +161,7 @@ function Alerts({ d, onDone }: { d: MeData; onDone: () => void }) {
   );
   return (
     <div className="stack">
-      {list.map(({ r, p }) => (
+      {list.slice(0, 3).map(({ r, p }) => (
         <Card key={r.id} className="m-alert">
           <div className="row between wrap" style={{ alignItems: "flex-start" }}>
             <div className="stack" style={{ gap: 6 }}>
@@ -181,6 +176,7 @@ function Alerts({ d, onDone }: { d: MeData; onDone: () => void }) {
           </div>
         </Card>
       ))}
+      {list.length > 3 && <p className="small faint">{list.length - 3} earlier warning{list.length > 4 ? "s" : ""} at the same counter appear as you review these.</p>}
       <ActionSheet pending={pending} onClose={() => setPending(null)} onDone={onDone} />
     </div>
   );

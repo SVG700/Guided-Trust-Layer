@@ -34,3 +34,12 @@ export const SCENARIOS: Scenario[] = [
   { n: 20, title: "No internet at the shop", expect: "Offline check from saved list", qr: "genuine_tiffin", outlet: "out_tiffin", category: "food", rupees: 120, offline: true },
   { n: 21, title: "Bank flags a mule account", expect: "Stop advised, after the bank console pushes its feed", qr: "mule_cash", rupees: 4000, sensors: { first_time_payee: true } },
 ];
+
+// The same 21 scenarios told as five short stories, for the demo panel and the stage view.
+export const CHAPTERS: [string, number[]][] = [
+  ["Everyday shops", [1, 19, 18, 3, 20]],
+  ["Wrong place, wrong amount", [2, 6, 7, 8]],
+  ["People and pressure", [9, 10, 11, 12, 5]],
+  ["Issuer, bank and shop owner act", [4, 21, 13, 14]],
+  ["After you pay", [15, 16, 17]],
+];

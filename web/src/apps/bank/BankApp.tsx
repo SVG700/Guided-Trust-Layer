@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { call, type Me } from "../../lib/api";
-import { ago, rupees, title, when } from "../../lib/format";
-import { Bars, Card, ErrorNote, Segmented, Sheet, Stat, useLoad } from "../../ui/kit";
+import { ago, rupees } from "../../lib/format";
+import { Bars, Card, ErrorNote, Segmented, Stat, useLoad } from "../../ui/kit";
 import { DashShell, Icons } from "../../ui/Shell";
 import { AuditView, IssuersView, MerchantsView } from "./Admin";
-import { RECON, RULES, STATES, StateTag, Status, openPrintable, ruleLabel, type CheckRow } from "./common";
+import { RECON, STATES, StateTag, Status, type CheckRow } from "./common";
 import { EvidenceView, ReconView } from "./Evidence";
 import { BusinessCard, IntelView, type Business } from "./Intel";
 import "./bank.css";
@@ -15,25 +15,18 @@ interface Overview {
   audit_chain_intact: boolean; audit_broken_at: number | null;
 }
 
+// Four places, one job each: how it's going, one case at a time, what the bank pushes and shares, who may vouch.
 const NAV = [
   { key: "overview", label: "Overview", icon: Icons.chart },
+  { key: "cases", label: "Cases", icon: Icons.file },
   { key: "intel", label: "Intelligence", icon: Icons.bell },
-  { key: "checks", label: "Checks & payments", icon: Icons.list },
-  { key: "evidence", label: "Evidence packs", icon: Icons.file },
-  { key: "recon", label: "Reconciliation", icon: Icons.swap },
-  { key: "audit", label: "Audit log", icon: Icons.link },
-  { key: "issuers", label: "Issuers", icon: Icons.shield },
-  { key: "merchants", label: "Merchants", icon: Icons.store },
+  { key: "network", label: "Network", icon: Icons.shield },
 ];
 const HEAD: Record<string, [string, string]> = {
   overview: ["Trust desk", "Every payment is checked first. This is what the checks said, and what happened to the money."],
+  cases: ["Cases", "One check at a time: the signed evidence pack, and the payment it led to."],
   intel: ["Intelligence", "Risk feeds in before the PIN, privacy-safe signals out, and what it is worth."],
-  checks: ["Checks & payments", "Newest first. Open a row for the reasons and the payment it led to."],
-  evidence: ["Evidence packs", "The signed record of one check and its payment, for disputes and the 1930 helpline."],
-  recon: ["Reconciliation", "Approved payments against what the payment provider reports back."],
-  audit: ["Audit log", "Hash-chained: each entry seals the one before it."],
-  issuers: ["Issuers", "Who may vouch for merchants. Suspending one makes every credential it signed count as stale."],
-  merchants: ["Merchants", "A partner flag forces STOP ADVISED on every check of that merchant."],
+  network: ["Network", "Who may vouch for shops, flagged merchants, and the tamper-evident log of every action."],
 };
 
 export default function BankApp({ me }: { me: Me }) {
@@ -43,34 +36,41 @@ export default function BankApp({ me }: { me: Me }) {
   const biz = useLoad(() => call<{ business: Business }>("/bank/intel").then((r) => r.business), [], 8000);
   const ck = useLoad(() => call<{ checks: CheckRow[] }>("/bank/checks?limit=200").then((r) => r.checks), [], 8000);
   const reload = () => { ov.reload(); ck.reload(); biz.reload(); };
-  const go = (v: string, id?: string) => { if (id) setSel(id); setView(v); scrollTo({ top: 0 }); };
+  const [net, setNet] = useState<"issuers" | "merchants" | "audit">("issuers");
+  const [mode, setMode] = useState<"evidence" | "payment">("evidence");
+  const go = (v: string, id?: string, m?: "evidence" | "payment") => {
+    if (id) setSel(id); if (m) setMode(m);
+    if (v === "audit") { setNet("audit"); v = "network"; }
+    setView(v); scrollTo({ top: 0 });
+  };
   const unpaid = (ov.data?.payments_by_recon.PARTIAL ?? 0) + (ov.data?.payments_by_recon.MISMATCH ?? 0);
 
   const [h, sub] = HEAD[view];
   return (
     <DashShell me={me} product="Bank console" current={view} onNav={(k) => go(k)} title={h} subtitle={sub}
-      nav={NAV.map((n) => (n.key === "recon" ? { ...n, count: unpaid } : n))}
+      nav={NAV.map((n) => (n.key === "cases" ? { ...n, count: unpaid } : n))}
       actions={<button className="btn sm" onClick={reload}>Refresh</button>}>
       <ErrorNote error={ov.error || ck.error} />
       {view === "overview" && <OverviewView o={ov.data} checks={ck.data} go={go} biz={biz.data ?? undefined} />}
       {view === "intel" && <IntelView />}
-      {view === "checks" && <ChecksView checks={ck.data} go={go} />}
-      {view === "evidence" && <EvidenceView checks={ck.data} sel={sel} setSel={setSel} />}
-      {view === "recon" && <ReconView checks={ck.data} sel={sel} setSel={setSel} onChange={reload} />}
-      {view === "audit" && <AuditView />}
-      {view === "issuers" && <IssuersView onChange={reload} />}
-      {view === "merchants" && <MerchantsView />}
+      {view === "cases" && <div className="stack-lg">
+        <Segmented label="Case view" value={mode} onChange={setMode} options={[["evidence", "Evidence pack"], ["payment", "Payment & reconciliation"]]} />
+        {mode === "evidence" ? <EvidenceView checks={ck.data} sel={sel} setSel={setSel} />
+          : <ReconView checks={ck.data} sel={sel} setSel={setSel} onChange={reload} />}
+      </div>}
+      {view === "network" && <div className="stack-lg">
+        <Segmented label="Network view" value={net} onChange={setNet} options={[["issuers", "Issuers"], ["merchants", "Merchants"], ["audit", "Audit log"]]} />
+        {net === "issuers" ? <IssuersView onChange={reload} /> : net === "merchants" ? <MerchantsView /> : <AuditView />}
+      </div>}
     </DashShell>
   );
 }
 
-function OverviewView({ o, checks, go, biz }: { o: Overview | null; checks: CheckRow[] | null; go: (v: string, id?: string) => void; biz?: Business }) {
+function OverviewView({ o, checks, go, biz }: { o: Overview | null; checks: CheckRow[] | null; go: (v: string, id?: string, m?: "evidence" | "payment") => void; biz?: Business }) {
   if (!o) return <p className="empty">Loading…</p>;
   const total = Object.values(o.checks_by_state).reduce((a, b) => a + b, 0);
   const pays = Object.values(o.payments_by_recon).reduce((a, b) => a + b, 0);
   const warned = (o.checks_by_state.CAUTION ?? 0) + (o.checks_by_state.STOP_ADVISED ?? 0);
-  const rules = [...RULES.map(([k]) => k), ...Object.keys(o.checks_by_rule).filter((k) => !RULES.some(([r]) => r === k))];
-  const topRule = Object.entries(o.checks_by_rule).sort((a, b) => b[1] - a[1])[0]?.[0];
   return (
     <div className="stack-lg">
       <div className="bk-kpi">
@@ -104,20 +104,17 @@ function OverviewView({ o, checks, go, biz }: { o: Overview | null; checks: Chec
       </div>
 
       <div className="bk-hero">
-        <Card title="Checks by rule" action={topRule && <span className="faint small">most common: {topRule} · {ruleLabel(topRule)}</span>}>
-          <Bars data={rules.map((r) => [r, o.checks_by_rule[r] ?? 0])} highlight={topRule} />
-        </Card>
-        <Card title="Reconciliation" action={<button className="btn sm ghost" onClick={() => go("recon")}>Open</button>}>
+        <Card title="Reconciliation" action={<button className="btn sm ghost" onClick={() => go("cases", undefined, "payment")}>Open</button>}>
           <ReconMeter by={o.payments_by_recon} />
         </Card>
+        <BusinessCard b={biz} />
       </div>
-      <BusinessCard b={biz} />
 
-      <Card title="Latest checks" action={<button className="btn sm ghost" onClick={() => go("checks")}>See all</button>}>
+      <Card title="Latest checks" action={<button className="btn sm ghost" onClick={() => go("cases")}>See all</button>}>
         {checks?.length ? (
           <div className="table-wrap"><table className="table"><tbody>
             {checks.slice(0, 5).map((c) => (
-              <tr key={c.id} className="clickable" onClick={() => go("evidence", c.id)}>
+              <tr key={c.id} className="clickable" onClick={() => go("cases", c.id, "evidence")}>
                 <td className="faint small">{ago(c.at)}</td><td><b>{c.payee ?? "Unknown payee"}</b><div className="mono faint">{c.vpa}</div></td>
                 <td><StateTag s={c.state} /></td><td className="num">{rupees(c.amount_paise)}</td>
                 <td><Status v={c.payment?.recon_status} /></td>
@@ -148,66 +145,5 @@ function ReconMeter({ by }: { by: Record<string, number> }) {
         {rows.map(([k, l, c]) => <div key={k}><span className="bk-dot" style={{ background: c }} />{l}<b>{by[k]}</b></div>)}
       </div>
     </div>
-  );
-}
-
-function ChecksView({ checks, go }: { checks: CheckRow[] | null; go: (v: string, id?: string) => void }) {
-  const [f, setF] = useState<"all" | "warned" | "paid">("all");
-  const [open, setOpen] = useState<CheckRow | null>(null);
-  if (!checks) return <p className="empty">Loading…</p>;
-  const rows = checks.filter((c) => f === "all" || (f === "paid" ? c.payment : c.state === "CAUTION" || c.state === "STOP_ADVISED"));
-  return (
-    <Card title={`${rows.length} checks`} action={<Segmented label="Filter checks" value={f} onChange={setF}
-      options={[["all", "All"], ["warned", "Warnings"], ["paid", "With payment"]]} />}>
-      {rows.length ? (
-        <div className="table-wrap"><table className="table">
-          <thead><tr><th>Time</th><th>Payee</th><th>VPA</th><th>Signal</th><th>Rule</th><th>Amount</th><th>PSP</th><th>Recon</th></tr></thead>
-          <tbody>{rows.map((c) => (
-            <tr key={c.id} className={`clickable ${open?.id === c.id ? "selected" : ""}`} tabIndex={0}
-              onClick={() => setOpen(c)} onKeyDown={(e) => e.key === "Enter" && setOpen(c)}>
-              <td className="small num" title={c.at}>{when(c.at)}</td>
-              <td><b>{c.payee ?? <span className="faint">Unknown</span>}</b></td>
-              <td className="mono">{c.vpa}</td>
-              <td><StateTag s={c.state} /></td>
-              <td title={ruleLabel(c.rule)}><span className="tag plain">{c.rule}</span></td>
-              <td className="num">{rupees(c.amount_paise)}{c.payment?.override && <div className="tiny" style={{ color: "var(--stop)" }}>override</div>}</td>
-              <td><Status v={c.payment?.psp_status} /></td>
-              <td><Status v={c.payment?.recon_status} /></td>
-            </tr>))}</tbody>
-        </table></div>
-      ) : <p className="empty">Nothing here yet.</p>}
-
-      <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.payee ?? "Unknown payee"}>
-        {open && (
-          <div className="stack">
-            <div className="row wrap"><StateTag s={open.state} /><span className="tag plain">{open.rule} · {ruleLabel(open.rule)}</span></div>
-            <dl className="kv">
-              <dt>Checked</dt><dd>{when(open.at)} ({ago(open.at)})</dd>
-              <dt>Pays to</dt><dd className="mono">{open.vpa}</dd>
-              <dt>Amount</dt><dd className="num">{rupees(open.amount_paise)}</dd>
-              <dt>Check ID</dt><dd className="mono">{open.id}</dd>
-            </dl>
-            <p className="eyebrow">Why</p>
-            <div className="bk-reasons">{open.reasons.map((r) => <span key={r} className="tag plain">{title(r)}</span>)}</div>
-            <p className="eyebrow" style={{ marginTop: 8 }}>Payment</p>
-            {open.payment ? (
-              <div className="card tight dark">
-                <dl className="kv">
-                  <dt>Payment ID</dt><dd className="mono">{open.payment.id}</dd>
-                  <dt>PSP status</dt><dd>{open.payment.psp_status ?? "awaiting provider"}</dd>
-                  <dt>Reconciliation</dt><dd>{open.payment.recon_status ?? "—"}</dd>
-                  <dt>Override</dt><dd>{open.payment.override ? "Yes: paid despite the warning" : "No"}</dd>
-                </dl>
-              </div>
-            ) : <p className="notice">No payment was approved from this check.</p>}
-            <div className="row wrap" style={{ marginTop: 8 }}>
-              <button className="btn ink" onClick={() => go("evidence", open.id)}>Evidence pack</button>
-              {open.payment && <button className="btn" onClick={() => go("recon", open.id)}>Reconcile</button>}
-              <button className="btn ghost" onClick={() => openPrintable(open.id)}>Printable</button>
-            </div>
-          </div>
-        )}
-      </Sheet>
-    </Card>
   );
 }

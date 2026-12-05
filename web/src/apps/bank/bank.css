@@ -13,7 +13,7 @@
 @media (max-width: 1000px) { .bk-split { grid-template-columns: 1fr; } }
 .bk-pick { display: grid; gap: 4px; max-height: 70vh; overflow: auto; margin: 0 -8px; }
 .bk-pick button { display: grid; gap: 4px; text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: var(--r-md); cursor: pointer; }
-.bk-pick button:hover { background: rgba(255, 255, 255, 0.7); }
+.bk-pick button:hover { background: var(--shade); }
 .bk-pick button[aria-current="true"] { background: var(--tile); color: var(--on-tile); }
 .bk-pick button[aria-current="true"] .faint { color: var(--on-tile-2); }
 .bk-pick button[aria-current="true"] .tag { background: rgba(255, 255, 255, 0.12); color: var(--on-tile); }

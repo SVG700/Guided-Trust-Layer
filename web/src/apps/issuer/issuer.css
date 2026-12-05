@@ -1,8 +1,8 @@
 .iss-banner { line-height: 1.5; }
-.iss-row { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.55); border: 1px solid var(--hairline); }
+.iss-row { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border-radius: var(--r-md); background: var(--shade); border: 1px solid var(--hairline); }
 .iss-danger { color: var(--stop); }
 .iss-swap { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; }
-.iss-vpa { display: grid; gap: 8px; padding: 18px; border-radius: var(--r-lg); background: rgba(255, 255, 255, 0.6); border: 1px solid var(--hairline-strong); }
+.iss-vpa { display: grid; gap: 8px; padding: 18px; border-radius: var(--r-lg); background: var(--shade); border: 1px solid var(--hairline-strong); }
 .iss-vpa.new { background: var(--tile); color: var(--on-tile); border-color: var(--tile); }
 .iss-vpa.new .eyebrow, .iss-vpa.new .faint { color: var(--on-tile-2); }
 .iss-vpa-id { font-size: 1.05rem; font-weight: 600; }

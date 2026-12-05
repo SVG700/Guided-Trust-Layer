@@ -8,7 +8,9 @@ Everything below is a working prototype on one backend. Money is simulated (Sand
 
 ## 1. Five-minute demo (stage view)
 
-Set-up: laptop on the projector, `http://<laptop>:5174/#/stage` (or the deployed URL + `#/stage`). Each pane signs itself in. Press **Reset demo** once before you start.
+Set-up: laptop on the projector, `http://<laptop>:5174/#/stage` (or the deployed URL + `#/stage`). Each pane signs itself in. Press **Reset demo** once before you start: it clears bank risk flags and old shop alerts, and restores shops revoked in an earlier run. The line under the buttons tells you what to look at for each moment.
+
+The product is three parts, and the sign-in page is laid out the same way: **Pay** (payer app), **Vouch** (issuer portal and shop owner app), **Protect** (bank trust desk: Overview, Cases, Intelligence, Network).
 
 | Time | Click | What the judges see | Say |
 |---|---|---|---|
@@ -18,7 +20,7 @@ Set-up: laptop on the projector, `http://<laptop>:5174/#/stage` (or the deployed
 | 2:15 | **Mule account** (scenario 21) | Payer: NOT CONFIRMED. | "A brand new ID: we don't know it." |
 | 2:30 | Bank pane → **Intelligence** → Push to every payer app. Then **Mule account** again. | Payer: STOP ADVISED, "Banks have marked this UPI ID as high-risk", before the UPI app opens. | "Banks already find mule accounts (MuleHunter.AI). Today that finding stays in the bank. Here it reaches the payer at the one moment it matters." |
 | 3:15 | **Coached senior (ಕನ್ನಡ)** | Kannada screen and voice, a 30-second hold the server enforces, "Ask someone". | "A senior on a 'bank call' gets a pause they cannot be talked out of, in their own language." |
-| 3:50 | Bank pane → Checks → open one → **Write case note**; Intelligence → **Signals out** | A 4-line case note; the signed, hashed DPIP-style feed; the live business card. | "Bank staff get a ready evidence pack and case note. What we share out has no payer data and no raw UPI IDs." |
+| 3:50 | Bank pane → Cases → pick one → **Write case note**; Intelligence → **Signals out** | A 4-line case note; the signed, hashed DPIP-style feed; the live business card. | "Bank staff get a ready evidence pack and case note. What we share out has no payer data and no raw UPI IDs." |
 | 4:30 | Payer phone → pay → **Sandbox UPI** → receipt | Paid · matched, UTR, "Paid with Sandbox UPI". | "The PIN is always typed in a UPI app, never in ours. We never touch the money." |
 
 Backup if the projector or Wi-Fi fails: the APK on a phone runs the same 21 scenarios (Profile → server address), and Sandbox UPI is a second icon in the same APK.
@@ -33,10 +35,10 @@ Backup if the projector or Wi-Fi fails: the APK on a phone runs the same 21 scen
 | Vernacular and voice | English, ಕನ್ನಡ, हिन्दी: screens and spoken verdicts. | Built. Tulu needs a native speaker to record clips. |
 | First-time, senior and rural users | 4 colour states, one sentence each, voice, enforced hold on coached payments, "Ask someone", scan-to-receive trap warning, offline signed shop list. | Built. |
 | Role-based workbenches | Bank trust desk (checks, evidence, reconciliation, audit chain, intelligence), shop owner app (plate alerts, "no credit found" for fake screenshots), issuer portal (register, attest, renew, replace plate, revoke, approve account changes). | Built and unlocked. |
-| ONDC / verified-business discovery | "Shops near me" from the registry; the same registry served as an ONDC-format `on_search` catalogue with a `gtl:verified_by` tag. | Simulated: we are not an ONDC participant. |
+| ONDC / verified-business discovery | "Verified shops nearby" in the payer app; the same registry served as an ONDC-format `on_search` catalogue with a `gtl:verified_by` tag (Bank → Intelligence → ONDC catalogue). | Simulated: we are not an ONDC participant. |
 | Branch and omnichannel | Every payment keeps a signed envelope. A branch QR on the receipt opens the same signed record for branch staff (server-signed link, that one record only). | Built. |
 | Bank risk systems | Risk feed in (MuleHunter-style) → STOP before the PIN; privacy-safe signals out (DPIP-style). | Built, integrations simulated. |
-| Security and trust | Ed25519-signed verdicts and credentials, pinned server key, hash-chained audit log, no PIN/OTP ever, location stays on the phone. | Built. 94 automated tests. |
+| Security and trust | Ed25519-signed verdicts and credentials, pinned server key, hash-chained audit log, no PIN/OTP ever, location stays on the phone. | Built. 96 automated tests. |
 
 ---
 

@@ -535,3 +535,22 @@ def test_branch_qr_key_opens_only_its_own_evidence_pack():
     assert c.get(f"/api/evidence/{r['check_id']}.html").status_code == 403  # Asha's pack needs Asha, a bank, or the key
     assert c.get(f"/api/evidence/{r['check_id']}.html", params={"k": qr_key(r["check_id"])}).status_code == 200
     assert c.get(f"/api/evidence/{r['check_id']}.html", params={"k": qr_key(other)}).status_code == 403
+
+
+def test_demo_reset_clears_flags_and_shop_alerts_bank_only():
+    h = login("bankadmin")
+    c.post("/api/bank/risk-feed", headers=h, json={"vpas": ["reset.check@demo"]})
+    c.post("/api/place-report", json={"outlet_id": "out_carpark"})
+    assert c.post("/api/bank/demo-reset", headers=login("carpark")).status_code == 403
+    r = c.post("/api/bank/demo-reset", headers=h).json()
+    assert r["cleared_flags"] >= 1 and r["closed_alerts"] >= 1
+    plate = c.get("/api/merchant/me", headers=login("carpark")).json()["result"]["plates"][0]
+    assert plate["status"] == "OK" and not plate["open_reports"]
+    assert chk("revoked_mobiles")["signal"]["state"] == "STOP_ADVISED"  # seeded revocation stays
+
+
+def test_audit_chain_survives_parallel_writes():
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda u: login(u), ["bankadmin", "carpark", "bmta", "kirana"] * 4))
+    assert c.get("/api/bank/overview", headers=login("bankadmin")).json()["audit_chain_intact"]

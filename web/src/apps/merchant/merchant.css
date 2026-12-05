@@ -4,7 +4,7 @@
 .m-status h2 { max-width: 22ch; }
 .m-stats { display: grid; gap: 20px; align-content: center; }
 .m-stats .stat .value { font-size: 2rem; }
-.m-dest { display: grid; gap: 10px; padding: 16px; border-radius: var(--r-lg); background: rgba(255, 255, 255, 0.55); border: 1px solid var(--hairline); }
+.m-dest { display: grid; gap: 10px; padding: 16px; border-radius: var(--r-lg); background: var(--shade); border: 1px solid var(--hairline); }
 .m-vpa { font-size: 1.05rem; font-weight: 600; }
 .m-alert { border-left: 4px solid var(--caution); }
 .m-verdict { min-height: 260px; display: grid; align-content: center; }

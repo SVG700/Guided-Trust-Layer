@@ -1,13 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Lang, Me } from "../../lib/api";
 import { ago, rupees } from "../../lib/format";
 import { Icons } from "../../ui/Shell";
-import { Sheet, Tag } from "../../ui/kit";
+import { Tag } from "../../ui/kit";
 import { t } from "./i18n";
 import { activity } from "./Tabs";
-
-// Demo money data. In a real build the balance comes from the bank via the UPI app (needs UPI PIN) or the Account Aggregator.
-const DEMO = { balance_paise: 2458040, account: "Demo Bank ••4821" };
 
 const UPI_ID = /^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9]{2,64}$/;  // same rule as the server's parser
 
@@ -17,7 +14,6 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
   const [id, setId] = useState("");
   const [idErr, setIdErr] = useState("");
   const items = activity();
-  const [sheet, setSheet] = useState(false);
   const today = new Date();
   const days = [...Array(7)].map((_, i) => { const d = new Date(today); d.setDate(d.getDate() - 6 + i); return d.toDateString(); });
   const perDay = days.map((d) => items.filter((a) => new Date(a.at).toDateString() === d).length);
@@ -58,12 +54,7 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
         </button>
       </div>
 
-      <button className="balance-row rise" style={{ ["--d" as any]: 3 }} onClick={() => setSheet(true)}>
-        <span><span className="small muted">{t(lang, "balance")}</span><span className="masked num">₹ ••••••</span></span>
-        <span className="small faint">Tap to check</span>
-      </button>
-
-      <section className="card tight rise" style={{ ["--d" as any]: 4 }}>
+      <section className="card tight rise" style={{ ["--d" as any]: 3 }}>
         <div className="section-head"><h3>Protected this week</h3><p className="small faint">{items.length} checks · {warned} warnings</p></div>
         <div className="mini-bars" role="img" aria-label={`Checks per day: ${perDay.join(", ")}`}>
           {perDay.map((n, i) => (
@@ -75,7 +66,7 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
         </div>
       </section>
 
-      <section className="stack rise" style={{ ["--d" as any]: 5, gap: 8 }}>
+      <section className="stack rise" style={{ ["--d" as any]: 4, gap: 8 }}>
         <div className="row between"><h3 className="section-title">{t(lang, "recent")}</h3>{items.length > 0 && <button className="btn ghost sm" onClick={onAll}>View all</button>}</div>
         {!recent.length && <p className="tiny faint">Your payment envelopes will appear here.</p>}
         {recent.map((a) => (
@@ -87,36 +78,8 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
         ))}
       </section>
 
-      <p className="tip rise" style={{ ["--d" as any]: 6 }}>{Icons.shield}{t(lang, "neverShare")}</p>
+      <p className="tip rise" style={{ ["--d" as any]: 5 }}>{Icons.shield}{t(lang, "neverShare")}</p>
 
-      <Sheet open={sheet} onClose={() => setSheet(false)} title={t(lang, "balance")}><Balance /></Sheet>
-    </div>
-  );
-}
-
-function Balance() {
-  const [state, setState] = useState<"ask" | "wait" | "shown">("ask");
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (state !== "shown") return;
-    const start = performance.now(), dur = 700;
-    let raf = 0;
-    const step = (now: number) => { const k = Math.min(1, (now - start) / dur); setN(Math.round(DEMO.balance_paise * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [state]);
-  if (state === "shown") return (
-    <div className="stack" style={{ textAlign: "center" }}>
-      <p className="display d-xl num">₹{(n / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-      <p className="muted">{DEMO.account} · demo</p>
-      <p className="tiny faint">Shown once. We don't store your balance.</p>
-    </div>
-  );
-  return (
-    <div className="stack-lg">
-      <p className="muted">Your bank shows your balance after you enter your UPI PIN in your UPI app. We never see your PIN.</p>
-      <button className="btn ink lg block" disabled={state === "wait"} onClick={() => { setState("wait"); setTimeout(() => setState("shown"), 900); }}>
-        {state === "wait" ? "Waiting for your bank…" : "Check in UPI app (simulated)"}</button>
     </div>
   );
 }

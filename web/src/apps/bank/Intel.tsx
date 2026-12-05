@@ -1,6 +1,6 @@
 // Intelligence desk: bank risk feeds in (MuleHunter-style), privacy-safe signals out (DPIP-style), and the business case.
 import { useState } from "react";
-import { call } from "../../lib/api";
+import { apiUrl, call } from "../../lib/api";
 import { ago, rupees } from "../../lib/format";
 import { Card, ErrorNote, Stat, toast, useLoad } from "../../ui/kit";
 
@@ -65,7 +65,9 @@ export function IntelView() {
         ) : <p className="empty">No flags yet. Push the demo list above, then run scenario 21 (or pay easycash.agent77@demo) in the payer app.</p>}
       </Card>
 
-      <Card title="Signals out · for DPIP" action={<button className="btn sm ghost" onClick={() => setJson(!json)}>{json ? "Summary" : "Raw signed JSON"}</button>}>
+      <Card title="Signals out · for DPIP and ONDC" action={<div className="row wrap">
+        <a className="btn sm ghost" href={apiUrl("/ondc/search")} target="_blank" rel="noreferrer" title="The verified-shop registry as an ONDC on_search catalogue (simulated)">ONDC catalogue</a>
+        <button className="btn sm ghost" onClick={() => setJson(!json)}>{json ? "Summary" : "Raw signed JSON"}</button></div>}>
         {!sig ? <p className="empty">Loading…</p> : json ? <pre className="mono small bk-json">{JSON.stringify(sig, null, 2)}</pre> : (
           <div className="stack">
             <p className="small muted">What the shared platform gets from us every few minutes: a signed, 7-day summary with <b>no payer data,

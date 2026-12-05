@@ -4,13 +4,18 @@ import { login, logout, type Me } from "./lib/api";
 import { Icons } from "./ui/Shell";
 import { Card, ErrorNote, Mark } from "./ui/kit";
 
-const ROLES: { key: string; title: string; icon: ReactNode; user: string; who: string; about: string }[] = [
-  { key: "merchant", title: "Shop owner", icon: Icons.store, user: "kirana", who: "Lakshmi Kirana",
-    about: "Your QR plate is still yours: see verified credits, swap alerts from customers, and move your UPI ID safely." },
-  { key: "issuer", title: "Issuer portal", icon: Icons.shield, user: "bmta", who: "Beeri Market Traders' Assn.",
-    about: "Associations and banks vouch for the shops they know: enrol, sign credentials, approve UPI ID changes." },
-  { key: "bank", title: "Bank trust desk", icon: Icons.chart, user: "bankadmin", who: "Bank fraud & risk team",
-    about: "Every warning, override and payment with its evidence pack, reconciliation and the audit chain." },
+// The product in three parts: the payer checks (Pay), local bodies vouch for shops (Vouch), banks act on what they see (Protect).
+type Seat = { role: string; title: string; user: string; who: string; about: string };
+const PARTS: { key: string; name: string; line: string; icon: ReactNode; seats: Seat[] }[] = [
+  { key: "pay", name: "Pay", icon: Icons.scan, line: "The payer scans, hears a clear answer in their language, and pays in their own UPI app.",
+    seats: [{ role: "customer", title: "Payer app", user: "asha", who: "Asha", about: "Scan or tap, check, pay. Every payment keeps a signed receipt." }] },
+  { key: "vouch", name: "Vouch", icon: Icons.shield, line: "Local bodies that already know the shops say which UPI ID belongs at which counter.",
+    seats: [
+      { role: "issuer", title: "Issuer portal", user: "bmta", who: "Beeri Market Traders' Assn.", about: "Register shops, sign credentials, approve account changes, revoke in seconds." },
+      { role: "merchant", title: "Shop owner", user: "kirana", who: "Lakshmi Kirana", about: "See warnings at your counter, check a payment screenshot, change your UPI ID with issuer approval." },
+    ] },
+  { key: "protect", name: "Protect", icon: Icons.chart, line: "Banks see every check with its evidence, and push their risk findings to the payer before the PIN.",
+    seats: [{ role: "bank", title: "Bank trust desk", user: "bankadmin", who: "Bank risk team", about: "Cases with signed evidence, reconciliation, the intelligence feed and the audit log." }] },
 ];
 
 export default function Home({ user, want, onLogin }: { user: Me | null; want?: string; onLogin: (u: Me) => void }) {
@@ -22,6 +27,7 @@ export default function Home({ user, want, onLogin }: { user: Me | null; want?: 
     setErr(null); setBusy(true);
     try { onLogin(await login(username, password)); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
+  const wanted = PARTS.flatMap((p) => p.seats).find((s) => s.role === want);
 
   return (
     <main style={{ maxWidth: 1180, margin: "0 auto", padding: "32px 20px 60px" }} className="stack-lg">
@@ -31,45 +37,51 @@ export default function Home({ user, want, onLogin }: { user: Me | null; want?: 
           <button className="btn sm" onClick={async () => { await logout(); location.reload(); }}>Sign out</button></div>}
       </header>
 
-      <section className="grid-2" style={{ alignItems: "stretch" }}>
-        <Card dark className="stack-lg">
-          <p className="eyebrow">Universal payee trust layer for UPI</p>
-          <h1 className="display" style={{ fontSize: "clamp(3rem, 6vw, 5.2rem)" }}>Know who you're paying, before you pay.</h1>
-          <p className="muted" style={{ maxWidth: "46ch" }}>Local associations, banks and institutions vouch for the shops they know. Every UPI app can check that
-            a QR belongs to that shop, at that counter, for what you meant to pay. Location never leaves the phone.</p>
-          <div className="row wrap"><span className="tag dark plain">Works with any UPI app</span><span className="tag dark plain">English · ಕನ್ನಡ · हिंदी</span><span className="tag dark plain">Signed results</span></div>
-        </Card>
-        <Card title="Sign in" className="stack">
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); go(form.username, form.password); }}>
-            <label className="field">Username<input autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></label>
-            <label className="field">Password<input type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
-            <ErrorNote error={err} />
-            <button className="btn ink lg" disabled={busy || !form.username}>Sign in</button>
-          </form>
-          {want && <p className="notice warn small">The {ROLES.find((r) => r.key === want)?.title.toLowerCase()} needs a {want} account. Pick it below.</p>}
-          <p className="tiny faint">Demo accounts use the seeded test password. Pick a role below to sign in as its demo user.</p>
-          <a className="btn sm block" href="#/stage">Stage view for a projector: payer, bank, shop and issuer side by side →</a>
-        </Card>
-      </section>
+      <Card dark className="stack-lg">
+        <p className="eyebrow">Payee trust layer for UPI</p>
+        <h1 className="display" style={{ fontSize: "clamp(2.8rem, 6vw, 5rem)", maxWidth: "16ch" }}>Know who you're paying, before you pay.</h1>
+        <p className="muted" style={{ maxWidth: "56ch" }}>UPI shows you a name. We show you who vouches for that payee, at this counter, for what you meant
+          to pay, in your language, before you type the PIN.</p>
+        <div className="row wrap">
+          <a className="btn lg" href="#/stage">Open the live demo</a>
+          <span className="small muted">All four apps side by side, one backend, simulated money.</span>
+        </div>
+      </Card>
 
-      <section className="grid-4">
-        <Card className="stack" title={<span className="row" style={{ gap: 8 }}>{Icons.scan}Payer</span>}>
-          <p className="small muted">Scan or tap, get a clear verdict, pay in your own UPI app, keep a signed envelope of every payment.</p>
-          <div className="row wrap">
-            <button className="btn ink sm" disabled={busy} onClick={() => go("asha", scenes.demo_password)}>Open as Asha</button>
-            <a className="btn sm" href="#/">Without signing in</a>
-          </div>
-        </Card>
-        {ROLES.map((a) => (
-          <Card key={a.key} className={`stack ${want === a.key ? "want" : ""}`} title={<span className="row" style={{ gap: 8 }}>{a.icon}{a.title}</span>}>
-            <p className="small muted">{a.about}</p>
-            <div className="row wrap">
-              {user?.role === a.key ? <a className="btn ink sm" href={`#/${a.key}`}>Open</a>
-                : <button className="btn ink sm" disabled={busy} onClick={() => go(a.user, scenes.demo_password)}>Open as {a.who}</button>}
+      {wanted && <p className="notice warn small">The {wanted.title.toLowerCase()} needs its own account. Open it below.</p>}
+      <ErrorNote error={err} />
+
+      <section className="grid-3" style={{ alignItems: "stretch" }}>
+        {PARTS.map((p, i) => (
+          <Card key={p.key} className="stack-lg">
+            <div className="stack" style={{ gap: 6 }}>
+              <span className="row small faint" style={{ gap: 8 }}>{p.icon}{i + 1} of 3</span>
+              <h2 className="display d-lg">{p.name}</h2>
+              <p className="small muted">{p.line}</p>
             </div>
+            {p.seats.map((s) => (
+              <div key={s.role} className={`stack ${want === s.role ? "want" : ""}`} style={{ gap: 8, paddingTop: 14, borderTop: "1px solid var(--hairline)" }}>
+                <b>{s.title}</b>
+                <p className="small muted">{s.about}</p>
+                <div className="row wrap">
+                  {user?.role === s.role ? <a className="btn ink sm" href={s.role === "customer" ? "#/" : `#/${s.role}`}>Open</a>
+                    : <button className="btn ink sm" disabled={busy} onClick={() => go(s.user, scenes.demo_password)}>Open as {s.who}</button>}
+                  {s.role === "customer" && !user && <a className="btn sm" href="#/">Without signing in</a>}
+                </div>
+              </div>
+            ))}
           </Card>
         ))}
       </section>
+
+      <details className="card tight">
+        <summary className="small"><b>Sign in with a username</b> <span className="faint">· demo accounts use the seeded test password</span></summary>
+        <form className="stack" style={{ marginTop: 14, maxWidth: 420 }} onSubmit={(e) => { e.preventDefault(); go(form.username, form.password); }}>
+          <label className="field">Username<input autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></label>
+          <label className="field">Password<input type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+          <button className="btn ink" disabled={busy || !form.username}>Sign in</button>
+        </form>
+      </details>
     </main>
   );
 }
