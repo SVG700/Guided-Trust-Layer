@@ -69,8 +69,9 @@ def payee_history(db: DB, user: User | None, vpa: str, call_active: bool, client
 def open_lock(db: DB, check: Check, user: User | None, contact: User | None, on_call: bool) -> CallLock:
     if user:  # a new check replaces this payer's older open locks: one request at a time for the trusted person
         for old in db.query(CallLock).filter(CallLock.user_id == user.id,
-                                             CallLock.status.in_(("on_call", "waiting_contact", "cooling"))):
-            old.status = "expired"
+                                             CallLock.status.in_(("on_call", "waiting_contact", "cooling", "approved"))):
+            if released_at(old) is None:  # approved but its code never typed: its code must not linger on their screen
+                old.status = "expired"
     lk = CallLock(check_id=check.id, user_id=user and user.id, contact_user_id=contact and contact.id)
     db.add(lk)
     _call_state(lk, on_call)

@@ -374,7 +374,7 @@ export function TrustedPersonCard({ me, lang }: { me: Me | null; lang: Lang }) {
       </>}
     </div>
     {me && !!s?.trusted_for.length && (
-      <div className="card tight stack" id="fingerprint-approval">
+      <div className="card tight stack approval" id="fingerprint-approval">
         <h3 className="section-title">{t(lang, "fpTitle")}</h3>
         <p className="small">{t(lang, "fpFor").replace("{names}", s.trusted_for.map((p) => p.display_name).join(", "))}</p>
         <p className={`notice ${mine ? "ok" : "warn"}`}>{t(lang, mine ? "fpReady" : "fpNotHere")}

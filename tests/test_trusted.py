@@ -59,3 +59,17 @@ def test_t02_new_person_waits_a_day_old_one_keeps_deciding(monkeypatch):
     monkeypatch.setattr(config, "CONTACT_CHANGE_S", 0)
     assert state(asha)["active"]["username"] == "ravi"
     assert code(c.post("/api/trusted-person", headers=asha, json={"username": "ravi"})) == "ALREADY_TRUSTED"
+
+
+def test_t03_a_newer_check_retires_an_approved_lock_whose_code_was_never_typed(monkeypatch):
+    from app import config
+    from test_api import Phone
+    monkeypatch.setattr(config, "APPROVER_KEY_COOLING_S", 0)
+    me, meera = login("lakshmi"), login("meera")
+    on_call = {"call_active": True, "call_kind": "voip", "authority_claim": True, "first_time_payee": True}
+    lid = chk("cbi_safe_account", me, context=on_call)["lock"]["lock_id"]
+    c.post(f"/api/locks/{lid}/call-state", headers=me, json={"call_active": False})
+    assert Phone(meera).approve(lid).json()["callback_code"]
+    chk("cbi_safe_account", me, context=on_call)
+    assert c.get(f"/api/locks/{lid}", headers=me).json()["status"] == "expired"
+    assert lid not in [a["lock_id"] for a in c.get("/api/approvals", headers=meera).json()["approvals"]]  # its code is gone
