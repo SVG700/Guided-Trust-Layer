@@ -340,7 +340,9 @@ def decide_approval(lock_id: str, req: DecideIn, db: DB = Depends(get_db), user:
         raise HTTPException(409, "CHALLENGE_EXPIRED: try again")
     # the decision is inside the signed statement, so a fingerprint for "stop" cannot be used to say yes
     stmt = proof.statement(lk.id, lk.check.amount_paise, lk.check.parsed["pa"], a.nonce, req.decision)
-    a.nonce = None  # one use, pass or fail
+    # one use, pass or fail, spent in one UPDATE: the same proof sent twice at once cannot pass twice
+    if not db.query(LockApproval).filter_by(lock_id=lk.id, nonce=a.nonce).update({"nonce": None}):
+        raise HTTPException(409, "CHALLENGE_EXPIRED: try again")
     try:
         k.sign_count = proof.verify(k.kind, k.public_key, k.sign_count, req.proof.model_dump(), proof.challenge(stmt))
     except proof.ProofError as e:
@@ -371,16 +373,21 @@ def callback_code(lock_id: str, req: CodeIn, db: DB = Depends(get_db), user: Use
     a = lk.approval
     if lk.status != "approved" or not a or a.callback_ok:
         raise HTTPException(409, f"NO_CODE_EXPECTED: {lk.status}")
-    if hmac.compare_digest(req.code, a.callback_code or ""):
-        a.callback_ok, a.callback_at = True, now()
-        audit.record(db, user.id if user else "anonymous", "lock.callback_ok", lk.id, {})
+    # Count the try in one UPDATE before comparing, so parallel guesses cannot all read the same count and get
+    # far more than CALLBACK_TRIES shots at a 4-digit code.
+    counted = db.query(LockApproval).filter(LockApproval.lock_id == lk.id, LockApproval.attempts < config.CALLBACK_TRIES) \
+        .update({LockApproval.attempts: LockApproval.attempts + 1}, synchronize_session=False)
+    db.refresh(a)
+    if counted and hmac.compare_digest(req.code, a.callback_code or ""):
+        if not a.callback_ok:
+            a.callback_ok, a.callback_at = True, now()
+            audit.record(db, user.id if user else "anonymous", "lock.callback_ok", lk.id, {})
     else:
-        a.attempts += 1
-        if a.attempts >= config.CALLBACK_TRIES:  # someone is guessing: shut it
-            lk.status, lk.note = "declined", "too many wrong call-back codes"
+        if a.attempts >= config.CALLBACK_TRIES and not a.callback_ok:  # someone is guessing: shut it
+            lk.status, lk.note, lk.decided_at = "declined", "too many wrong call-back codes", now()
         audit.record(db, user.id if user else "anonymous", "lock.callback_wrong", lk.id, {"attempts": a.attempts})
         db.commit()
-        raise HTTPException(409, f"WRONG_CODE: {config.CALLBACK_TRIES - a.attempts} tries left")
+        raise HTTPException(409, f"WRONG_CODE: {max(0, config.CALLBACK_TRIES - a.attempts)} tries left")
     db.commit()
     return lock_dict(db, lk)
 

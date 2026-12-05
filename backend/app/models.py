@@ -146,7 +146,7 @@ class Check(Base):
 class Payment(Base):
     __tablename__ = "payments"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("pay"))
-    check_id: Mapped[str] = mapped_column(ForeignKey("checks.id"))
+    check_id: Mapped[str] = mapped_column(ForeignKey("checks.id"), index=True, unique=True)  # one payment per check
     user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     vpa: Mapped[str] = mapped_column(String(320))
     amount_paise: Mapped[int] = mapped_column(Integer)
@@ -157,7 +157,9 @@ class Payment(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     user_override: Mapped[bool] = mapped_column(Boolean, default=False)
     hold_outcome: Mapped[str | None] = mapped_column(String(32))  # waited | asked_ok | asked_stop | skipped
-    psp_status: Mapped[str] = mapped_column(String(16), default="approved")  # approved|pending|success|failed|reversed
+    # Written only by signed gateway events: approved|pending|success|failed|reversed|exception (paid, but not as approved)
+    psp_status: Mapped[str] = mapped_column(String(16), default="approved")
+    payer_status: Mapped[str | None] = mapped_column(String(16))  # what the phone said happened: never proof of payment
     recon_status: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     check: Mapped[Check] = relationship()

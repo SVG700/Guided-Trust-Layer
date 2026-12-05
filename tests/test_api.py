@@ -424,7 +424,9 @@ def test_suspending_issuer_makes_credentials_stale():
     c.post("/api/bank/issuers/iss_temple/accreditation", headers=hb, json={"accredited": True})
 
 
-def test_issuer_self_registration_starts_unaccredited():
+def test_issuer_self_registration_starts_unaccredited(monkeypatch, tmp_path):
+    from app import signing
+    monkeypatch.setattr(signing, "KEYS", tmp_path)  # the new issuer's key file stays out of backend/keys
     r = c.post("/api/auth/register-issuer", json={"organisation": "Test College (demo)", "kind": "institution",
                                                    "contact": "x@college.demo", "username": "testcollege", "password": "long-enough-pw"})
     assert r.json()["accredited"] is False
@@ -452,7 +454,7 @@ def test_bad_qr_is_400():
 
 def test_security_headers():
     h = c.get("/api/health").headers
-    assert h["x-frame-options"] == "DENY" and h["cache-control"] == "no-store"
+    assert h["x-frame-options"] == "SAMEORIGIN" and h["cache-control"] == "no-store"  # Stage frames its own apps
 
 
 def test_audit_tamper_detected():
@@ -618,20 +620,21 @@ def test_upi_link_personal_payee_is_plain_merchant_keeps_ref():
     assert "&am=120.00&cu=INR&tr=GTL" in link and link.endswith("&tn=Checked%20by%20Guided%20Trust")
 
 
-def test_upi_app_success_reply_marks_paid_with_its_reference():
+def test_upi_app_success_reply_is_the_payers_word_with_its_reference():
     pid, _ = pay(chk("street_chai", amount_paise=2000))
     raw = "txnId=AX9&responseCode=00&Status=SUCCESS&txnRef=GTL1&ApprovalRefNo=433812345678"
-    assert c.post(f"/api/payments/{pid}/upi-result", json={"status": "success", "source": "upi_app", "response": raw}).json()["psp_status"] == "success"
+    b = c.post(f"/api/payments/{pid}/upi-result", json={"status": "success", "source": "upi_app", "response": raw}).json()
+    assert b["payer_status"] == "success" and b["psp_status"] == "approved"  # only the gateway says paid
     d = c.get(f"/api/payments/{pid}").json()
-    assert d["psp_status"] == "success" and d["utr"] == "433812345678"
+    assert d["payer_status"] == "success" and d["psp_status"] == "approved" and d["utr"] == "433812345678"
 
 
 def test_upi_app_reply_is_logged_cancel_and_failure_included():
     pid, _ = pay(chk("street_chai", amount_paise=2000))
     raw = "txnId=AX123&responseCode=U30&Status=FAILURE&txnRef="
     b = c.post(f"/api/payments/{pid}/upi-result", json={"status": "failure", "source": "upi_app", "response": raw}).json()
-    assert b["psp_status"] == "failed" and b["logged"]["response_code"] == "U30" and b["logged"]["txn_id"] == "AX123"
-    assert c.post(f"/api/payments/{pid}/upi-result", json={"status": "cancelled", "source": "payer"}).json()["psp_status"] == "cancelled"
+    assert b["payer_status"] == "failed" and b["logged"]["response_code"] == "U30" and b["logged"]["txn_id"] == "AX123"
+    assert c.post(f"/api/payments/{pid}/upi-result", json={"status": "cancelled", "source": "payer"}).json()["payer_status"] == "cancelled"
     logs = c.get(f"/api/payments/{pid}").json()["upi_results"]
     assert [l["status"] for l in logs] == ["failure", "cancelled"] and logs[0]["raw"] == raw
     pid2, ev = pay(chk("street_chai", amount_paise=2000), "success")  # a gateway-confirmed result is never overwritten
@@ -644,7 +647,7 @@ def test_payer_typed_utr_is_logged_and_shown():
     assert c.post(f"/api/payments/{pid}/upi-result", json={"status": "success", "source": "payer", "utr": "12345"}).status_code == 422
     c.post(f"/api/payments/{pid}/upi-result", json={"status": "success", "source": "payer", "utr": "433800000001"})
     d = c.get(f"/api/payments/{pid}").json()
-    assert d["psp_status"] == "success" and d["utr"] == "433800000001" and d["upi_results"][0]["source"] == "payer"
+    assert d["payer_status"] == "success" and d["utr"] == "433800000001" and d["upi_results"][0]["source"] == "payer"
 
 
 def test_upi_id_case_does_not_matter_and_real_app_qr_formats_verify():
@@ -782,10 +785,12 @@ def test_shop_owner_sees_only_provider_reported_payments():
     r = chk("genuine_kirana", amount_paise=31_700)
     pid, _ = pay(r)  # approved in our app, no provider event yet
     h = login("kirana")
-    ids = lambda: {x["payment_id"] for x in c.get("/api/merchant/credits", headers=h).json()["result"]["credits"]}
-    assert pid not in ids()
+    credits = lambda: c.get("/api/merchant/credits", headers=h).json()["result"]["credits"]
+    tr = c.get(f"/api/payments/{pid}").json()["tr"]
+    assert tr not in {x["tr"] for x in credits()}
     c.post("/api/psp/simulate", json={"payment_id": pid, "kind": "pending"})
-    assert pid in ids()
+    assert tr in {x["tr"] for x in credits()}
+    assert pid not in {x["payment_id"] for x in credits()}  # the shop never gets the payer's payment id (BUG-10)
 
 
 def test_shop_files_assign_owner_status_note_bank_only_and_audited():

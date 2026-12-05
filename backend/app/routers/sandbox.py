@@ -6,7 +6,7 @@ and reports to Guided Trust through the same signed gateway event a real PSP web
 import re
 import secrets
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -20,6 +20,7 @@ from ..models import Payment, SandboxAccount, SandboxTxn, now
 from ..schemas import Strict
 from ..security import _th, check_password, hash_password
 from ..services import payments
+from ..upi import AMOUNT
 
 router = APIRouter(prefix="/api/sandbox", tags=["sandbox upi (simulated)"])
 START_BALANCE = 10_000_00  # ₹10,000 of pretend money
@@ -104,13 +105,9 @@ def _guided_payment(db: DB, req: PayIn, paise: int) -> Payment | None:
 
 @router.post("/pay")
 def pay(req: PayIn, a: SandboxAccount = Depends(me), db: DB = Depends(get_db)):
-    try:
-        d = Decimal(req.am)
-        if not d.is_finite() or d != d.quantize(Decimal("0.01")):
-            raise ValueError
-        paise = int(d * 100)
-    except (InvalidOperation, ValueError, OverflowError):
+    if not AMOUNT.match(req.am):  # plain ASCII rupees.paise, as in a UPI link: no "1e3", no other scripts' digits
         raise HTTPException(422, "INVALID_AMOUNT: amount must be like 20.00")
+    paise = int(Decimal(req.am) * 100)
     if not 0 < paise <= 1_00_000_00:
         raise HTTPException(422, "INVALID_AMOUNT: ₹0.01 to ₹1,00,000")
     if a.failed_pins >= MAX_PIN_TRIES:

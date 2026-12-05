@@ -21,7 +21,7 @@ MCC_CATEGORY = {"7523": "parking", "5411": "grocery", "5814": "food", "5812": "f
 MODE_LABEL = {"01": "QR", "02": "Secure QR", "04": "Intent", "05": "Secure Intent"}
 RECEIVE_WORDS = ("receive", "refund", "cashback", "prize", "मिलेगा", "ಬರುತ್ತೆ")
 VPA = re.compile(r"^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9]{2,64}$")
-AMOUNT = re.compile(r"^\d{1,7}(\.\d{1,2})?$")
+AMOUNT = re.compile(r"^[0-9]{1,7}(\.[0-9]{1,2})?$")  # ASCII digits only: "١٢" is not 12
 ID20 = re.compile(r"^[A-Za-z0-9]{1,20}$")
 CTRL = re.compile(r"[\x00-\x1f\x7f]")
 

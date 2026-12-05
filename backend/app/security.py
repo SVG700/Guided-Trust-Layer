@@ -74,7 +74,11 @@ _hits: dict[str, deque] = defaultdict(deque)
 
 def rate_limited(key: str, limit: int = RATE_LIMIT_PER_MIN, window: float = 60.0) -> bool:
     # shortcut: in-process sliding window; use Redis (docker-compose) when running more than one worker.
-    q, t = _hits[key], time.monotonic()
+    t = time.monotonic()
+    if len(_hits) > 20_000:  # forget idle keys, so made-up IPs and tokens cannot grow this without bound
+        for k in [k for k, q in _hits.items() if not q or t - q[-1] > window]:
+            del _hits[k]
+    q = _hits[key]
     while q and t - q[0] > window:
         q.popleft()
     if len(q) >= limit:
@@ -85,15 +89,30 @@ def rate_limited(key: str, limit: int = RATE_LIMIT_PER_MIN, window: float = 60.0
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
+    "X-Frame-Options": "SAMEORIGIN",  # the Stage view frames the apps from this same origin
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
     "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(self)",
 }
 
 
+MAX_BODY = 64_000  # bytes; no endpoint takes more
+
+
+def client_ip(request: Request) -> str:
+    """The proxy in front (Render) appends the address it saw as the last X-Forwarded-For entry. Earlier entries are
+    whatever the client sent, and uvicorn trusting every proxy picks the first, so a client could name a new IP per
+    request. shortcut: without a proxy in front, the header itself comes from the client; pin trusted proxies then."""
+    xff = request.headers.get("x-forwarded-for")
+    return xff.rsplit(",", 1)[-1].strip() if xff else (request.client.host if request.client else "?")
+
+
 async def security_middleware(request: Request, call_next):
-    ip = request.client.host if request.client else "?"
+    ip = client_ip(request)
+    size = request.headers.get("content-length", "")
+    if size and (not size.isdigit() or int(size) > MAX_BODY):
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"error": {"code": "TOO_LARGE", "detail": "request body too large"}}, status_code=413)
     login = request.url.path.endswith("/auth/login")
     # Signed-in calls are limited per session (several apps behind one Wi-Fi or proxy share an IP); logins per IP.
     auth = request.headers.get("authorization", "")

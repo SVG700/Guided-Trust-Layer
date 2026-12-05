@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session as DB
 
 from .. import audit
 from ..db import get_db
-from ..models import BankCredit, BankLink, ChangeRequest, Check, Destination, Merchant, Payment, PlaceReport, User, now
+from ..models import BankCredit, BankLink, ChangeRequest, Check, Destination, Merchant, Payment, PlaceReport, PspEvent, User, now
 from ..schemas import Strict, signed
 from ..security import require
-from ..services import aa
+from ..services import aa, payments
 from ..services.registry import credential_summary, issuer_summary, latest_credential, outlet_summary
 from ..upi import VPA
 
@@ -64,11 +64,13 @@ def credits(user: User = Depends(merchant_only), db: DB = Depends(get_db)):
     m = _merchant(db, user)
     vpas = [d.vpa for d in m.destinations]
     # A payer approving in our app is not money: list a payment only once the payment provider has reported on it.
-    pays = (db.query(Payment).filter(Payment.vpa.in_(vpas), Payment.events.any())
+    pays = (db.query(Payment).filter(Payment.vpa.in_(vpas), Payment.events.any(PspEvent.sig_valid.is_(True)))
             .order_by(Payment.created_at.desc()).limit(50).all())
-    return signed({"credits": [{"payment_id": p.id, "amount_paise": p.amount_paise, "vpa": p.vpa, "tr": p.tr,
+    # payment_id carries our reference (tr), not the payment's id: with that id a shop could open the payer's record
+    # (call context, intent) and file the payer's fraud report for them.
+    return signed({"credits": [{"payment_id": p.tr, "amount_paise": p.amount_paise, "vpa": p.vpa, "tr": p.tr,
                                 "psp_status": p.psp_status, "recon_status": p.recon_status,
-                                "utr": p.events[-1].utr if p.events else None,
+                                "utr": (e := payments.matched_event(p)) and e.utr,
                                 "at": p.created_at.isoformat() + "Z"} for p in pays]})
 
 
@@ -82,11 +84,13 @@ def screenshot_check(req: ScreenshotIn, user: User = Depends(merchant_only), db:
     """A customer shows a 'payment successful' screenshot: is there a matching provider-confirmed credit?"""
     m = _merchant(db, user)
     since = now() - timedelta(minutes=req.within_minutes)
-    hit = (db.query(Payment).filter(Payment.vpa.in_([d.vpa for d in m.destinations]),
-                                    Payment.amount_paise == req.amount_paise, Payment.psp_status == "success",
-                                    Payment.created_at >= since).first())
+    # Only a provider-signed success that matched (this shop, the full amount, in time) counts. The payer's own
+    # "paid" never sets psp_status, and the payment id is never handed to the shop.
+    hit = next(filter(None, map(payments.matched_event, db.query(Payment).filter(
+        Payment.vpa.in_([d.vpa for d in m.destinations]), Payment.amount_paise == req.amount_paise,
+        Payment.psp_status == "success", Payment.recon_status == "MATCHED", Payment.created_at >= since))), None)
     if hit:
-        return signed({"found": True, "payment_id": hit.id, "utr": hit.events[-1].utr, "source": "provider",
+        return signed({"found": True, "payment_id": None, "utr": hit.utr, "source": "provider",
                        "message": "Payment received and confirmed by the provider."})
     # With a linked bank account, a customer who paid from any UPI app without our check is found too.
     link = _link(db, m)
@@ -96,7 +100,7 @@ def screenshot_check(req: ScreenshotIn, user: User = Depends(merchant_only), db:
         credit = (db.query(BankCredit).filter(BankCredit.merchant_id == m.id, BankCredit.amount_paise == req.amount_paise,
                                               BankCredit.at >= since).order_by(BankCredit.at.desc()).first())
         if credit:
-            return signed({"found": True, "payment_id": credit.payment_id, "utr": credit.ref, "source": "bank",
+            return signed({"found": True, "payment_id": None, "utr": credit.ref, "source": "bank",
                            "message": f"Payment received in your bank account ({credit.app})."})
     return signed({"found": False, "payment_id": None, "utr": None, "source": "bank" if link else "provider",
                    "message": "No matching payment received" + (" in your bank account" if link else "")

@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session as DB
 
 from ..models import BankCredit, BankLink, Merchant, Payment, now
+from .payments import matched_event
 
 SLOT = timedelta(minutes=20)
 FIRST_FETCH = timedelta(hours=8)  # on linking, pull the day so far
@@ -46,11 +47,11 @@ def fetch(db: DB, m: Merchant, link: BankLink) -> int:
     # 1. Payments that went through our check: the bank statement carries the same UTR the provider reported.
     # shortcut: a later reversal is not mirrored as a debit line; a real statement import would read debits too.
     for p in db.query(Payment).filter(Payment.vpa.in_(vpas), Payment.psp_status == "success", Payment.created_at <= end):
-        utr = p.events[-1].utr if p.events else None
-        if utr and utr not in have:
-            new.append(BankCredit(merchant_id=m.id, ref=utr, amount_paise=p.amount_paise, app="Checked through us",
-                                  payer="—", vpa=p.vpa, payment_id=p.id, at=p.events[-1].received_at or p.created_at))
-            have.add(utr)
+        e = matched_event(p)  # the signed, matched success: a later unsigned or partial event is not the bank line
+        if e and e.utr not in have:
+            new.append(BankCredit(merchant_id=m.id, ref=e.utr, amount_paise=p.amount_paise, app="Checked through us",
+                                  payer="—", vpa=p.vpa, payment_id=p.id, at=e.received_at or p.created_at))
+            have.add(e.utr)
     # 2. Customers who paid the QR directly from their UPI app, without our check.
     if vpas:
         for k in range(_slot_index(start), _slot_index(end) + 1):

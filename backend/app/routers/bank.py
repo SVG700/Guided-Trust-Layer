@@ -3,12 +3,14 @@ from collections import Counter
 
 import re
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session as DB
 
-from .. import audit
+from .. import audit, config
 from ..audit import verify_chain
 from ..db import get_db
 from ..models import AuditEvent, CaseFile, Check, Issuer, Merchant, Payment, PlaceReport, User, now
@@ -39,7 +41,7 @@ def overview(user: User = Depends(bank_only), db: DB = Depends(get_db)):
 
 @router.get("/bank/checks")
 def list_checks(user: User = Depends(bank_only), db: DB = Depends(get_db), limit: int = 100):
-    rows = db.query(Check).order_by(Check.created_at.desc()).limit(min(limit, 500)).all()
+    rows = db.query(Check).order_by(Check.created_at.desc()).limit(max(1, min(limit, 500))).all()
     paid = {p.check_id: p for p in db.query(Payment).filter(Payment.check_id.in_([c.id for c in rows]))}
     return {"checks": [{"id": c.id, "at": c.created_at.isoformat() + "Z", "vpa": c.parsed["pa"],
                         "payee": c.payee.get("display_name"), "pn": c.parsed.get("pn"), "merchant_id": c.payee.get("merchant_id"), "state": c.signal["state"], "rule": c.signal["rule_id"],
@@ -135,7 +137,7 @@ def flag(merchant_id: str, req: FlagIn, user: User = Depends(bank_only), db: DB 
 @router.get("/bank/audit")
 def audit_log(user: User = Depends(bank_only), db: DB = Depends(get_db), limit: int = 200):
     ok, broken_at = verify_chain(db)
-    rows = db.query(AuditEvent).order_by(AuditEvent.seq.desc()).limit(min(limit, 1000)).all()
+    rows = db.query(AuditEvent).order_by(AuditEvent.seq.desc()).limit(max(1, min(limit, 1000))).all()
     return {"intact": ok, "broken_at": broken_at,
             "events": [{"seq": a.seq, "at": a.at.isoformat() + "Z", "actor": a.actor, "action": a.action,
                         "object_id": a.object_id, "detail": a.detail, "hash": a.hash} for a in rows]}
@@ -169,13 +171,15 @@ def get_evidence(check_id: str, db: DB = Depends(get_db), user: User | None = De
 class SimulateIn(Strict):
     payment_id: str = Field(max_length=40)
     kind: str = Field(pattern="^(pending|success|failure|reversal)$")
-    amount_paise: int | None = Field(None, gt=0)
+    amount_paise: int | None = Field(None, gt=0, le=10_000_000_00)
     vpa: str | None = Field(None, max_length=320)  # override to demo a MISMATCH
 
 
 @router.post("/psp/simulate")
-def simulate(req: SimulateIn, db: DB = Depends(get_db)):
+def simulate(req: SimulateIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
     """Stands in for the PSP: signs an event with the mock PSP key and delivers it to our own webhook."""
+    if not config.DEMO_PSP and not (user and user.role == "bank"):  # it mints provider-signed "paid" events
+        raise HTTPException(403, "DEMO_PSP_OFF: only bank staff can drive the simulated gateway on this server")
     p = db.get(Payment, req.payment_id) or _404()
     ev = payments.ingest(db, payments.simulate(p, req.kind, req.amount_paise, req.vpa))
     db.commit()
@@ -183,9 +187,31 @@ def simulate(req: SimulateIn, db: DB = Depends(get_db)):
             "psp_status": p.psp_status, "simulated": True}
 
 
+class PspEventIn(BaseModel):
+    # strict: the signature covers the values exactly as sent, so nothing is coerced; unknown fields are refused
+    model_config = ConfigDict(extra="forbid", strict=True)
+    event_id: str = Field(min_length=1, max_length=64)
+    type: Literal["pending", "success", "failure", "reversal"]
+    tr: str = Field(max_length=40)
+    vpa: str = Field(max_length=320)
+    amount_paise: int = Field(ge=0, le=10_000_000_00)
+    currency: str = Field(max_length=3)
+    utr: str = Field(max_length=24)
+    occurred_at: str | None = Field(None, max_length=40)
+    sandbox: bool | None = None
+    source: str | None = Field(None, max_length=40)
+
+
+class WebhookIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    event: PspEventIn
+    sig: str = Field("", max_length=200)  # unsigned events are kept as evidence, never trusted
+    key_id: str | None = Field(None, max_length=40)
+
+
 @router.post("/psp/webhook")
-def webhook(body: dict, db: DB = Depends(get_db)):
-    ev = payments.ingest(db, body)
+def webhook(body: WebhookIn, db: DB = Depends(get_db)):
+    ev = payments.ingest(db, body.model_dump(exclude_unset=True))  # exactly the fields sent: what the PSP signed
     db.commit()
     return {"event_id": ev.event_id, "recon_status": ev.recon_status, "sig_valid": ev.sig_valid}
 

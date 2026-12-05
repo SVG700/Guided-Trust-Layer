@@ -4,6 +4,7 @@ Run: backend/.venv/bin/python seed/seed.py   (deletes backend/gtl.db when using 
 Demo logins: every user in scenes.json, password = scenes.json "demo_password" (test values only).
 """
 import json
+import os
 from datetime import timedelta
 import pathlib
 import sys
@@ -63,9 +64,12 @@ with SessionLocal() as db:
             db.flush()
             issuance.approve_change(db, req, iss[m["issuer"]], "seed")
     pw = hash_password(S["demo_password"])  # one hash reused: demo only
+    # A public deploy (GTL_DEMO_LOGINS=0) refuses the demo password for staff: give them this one instead.
+    staff_pw = hash_password(os.environ["GTL_STAFF_PASSWORD"]) if os.getenv("GTL_STAFF_PASSWORD") else pw
     for u in S["users"]:
         db.add(User(username=u["username"], display_name=u["display_name"], role=u["role"], lang=u.get("lang", "en"),
-                    password_hash=pw, trusted_contact=u.get("trusted_contact"),
+                    password_hash=staff_pw if u["role"] in ("bank", "issuer", "merchant") else pw,
+                    trusted_contact=u.get("trusted_contact"),
                     merchant_id=mer[u["merchant"]].id if u.get("merchant") else None,
                     issuer_id=iss[u["issuer"]].id if u.get("issuer") else None))
     db.flush()

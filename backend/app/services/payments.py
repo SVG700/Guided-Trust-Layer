@@ -2,10 +2,12 @@
 import base64
 import hashlib
 import secrets
+import uuid
 from datetime import timedelta
 from urllib.parse import quote
 
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DB
 
 from .. import audit
@@ -71,7 +73,11 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
                 envelope=env, envelope_sig=sign(load_or_create("srv-1"), env), nonce=nonce,
                 expires_at=t + timedelta(seconds=ENVELOPE_TTL_S), user_override=override, hold_outcome=hold_outcome)
     db.add(p)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:  # a double tap or retry approved this check a moment ago (unique check_id)
+        db.rollback()
+        raise HTTPException(409, "ALREADY_APPROVED: one payment per check")
     audit.record(db, user_id or "anonymous", "payment.approved", p.id,
                  {"vpa": p.vpa, "amount_paise": amount_paise, "signal": check.signal["state"], "override": override})
     return p
@@ -87,8 +93,8 @@ def upi_deeplink(p: Payment) -> str:
     return f"{link}&tr={p.tr}&tn={quote('Checked by Guided Trust')}"
 
 
-# What the payer's UPI app said when it handed control back. Reported by the phone, so not proof of payment:
-# only a signed PSP event (ingest below) can mark a payment MATCHED.
+# What the payer's UPI app said when it handed control back. Reported by the phone, so not proof of payment: it is
+# kept in payer_status. Only a signed PSP event (ingest below) writes psp_status.
 UPI_STATUS = {"success": "success", "submitted": "pending", "pending": "pending", "failure": "failed",
               "cancelled": "cancelled", "unknown": "approved"}
 
@@ -133,23 +139,42 @@ def reconcile(p: Payment | None, e: dict, sig_ok: bool) -> str:
 STATUS = {"pending": "pending", "success": "success", "failure": "failed", "reversal": "reversed"}
 
 
+def _can_move(old: str, new: str) -> bool:
+    """Events can arrive late or out of order: a reversal is final, and a paid payment can only be reversed."""
+    if old == "reversed":
+        return False
+    return new == "reversed" if old in ("success", "exception") else True
+
+
+def matched_event(p: Payment) -> PspEvent | None:
+    """The signed success the money moved on: the right payee, the full amount, in time. Its UTR is the real one."""
+    return next((e for e in reversed(p.events) if e.type == "success" and e.sig_valid and e.recon_status == "MATCHED"), None)
+
+
 def ingest(db: DB, body: dict) -> PspEvent:
     """Webhook handler: verify the PSP signature, dedupe on event_id, reconcile against the envelope."""
     e, sig = body.get("event") or {}, body.get("sig", "")
     required = {"event_id", "type", "tr", "vpa", "amount_paise", "currency", "utr"}
     if not required <= e.keys() or e["type"] not in STATUS:
         raise HTTPException(422, "malformed event")
-    if existing := db.query(PspEvent).filter_by(event_id=e["event_id"]).first():
+    sig_ok = verify(public_b64(load_or_create(PSP_KEY_ID)), e, sig)  # before dedupe: a forged event cannot claim an id
+    if sig_ok and (existing := db.query(PspEvent).filter_by(event_id=e["event_id"], sig_valid=True).first()):
         return existing  # idempotent replay
-    sig_ok = verify(public_b64(load_or_create(PSP_KEY_ID)), e, sig)
     p = db.query(Payment).filter_by(tr=e["tr"]).first()
     status = reconcile(p, e, sig_ok)
-    ev = PspEvent(event_id=e["event_id"], payment_id=p.id if p else None, type=e["type"], vpa=e["vpa"],
-                  amount_paise=e["amount_paise"], currency=e["currency"], tr=e["tr"], utr=e["utr"], raw=e,
-                  sig_valid=sig_ok, recon_status=status)
+    ev = PspEvent(event_id=e["event_id"] if sig_ok else f"unsigned:{uuid.uuid4().hex}", payment_id=p.id if p else None,
+                  type=e["type"], vpa=e["vpa"], amount_paise=e["amount_paise"], currency=e["currency"], tr=e["tr"],
+                  utr=e["utr"], raw=e, sig_valid=sig_ok, recon_status=status)
     db.add(ev)
-    if p and sig_ok:
-        p.psp_status, p.recon_status = STATUS[e["type"]], status
-    db.flush()
+    new = STATUS[e["type"]] if e["type"] != "success" or status == "MATCHED" else "exception"  # wrong payee, part, late
+    if p and sig_ok and _can_move(p.psp_status, new):
+        p.psp_status, p.recon_status = new, status
+    try:
+        db.flush()
+    except IntegrityError:  # the same signed event delivered twice at once: the first one counts
+        db.rollback()
+        if dup := db.query(PspEvent).filter_by(event_id=e["event_id"]).first():
+            return dup
+        raise
     audit.record(db, PSP_KEY_ID, "psp.event", ev.id, {"type": e["type"], "recon": status, "sig_valid": sig_ok})
     return ev

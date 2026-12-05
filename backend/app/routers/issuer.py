@@ -183,6 +183,8 @@ def replace_plate(cred_id: str, user: User = Depends(issuer_only), db: DB = Depe
     """A new physical QR plate: new credential with the next plate number; the old one is superseded."""
     i = _issuer(db, user)
     c = _own_cred(db, i, cred_id)
+    if c.status == "revoked":  # a new plate must not bring a revoked payee back to VERIFIED
+        raise HTTPException(409, "revoked credentials cannot get a new plate; issue a new one")
     new = issuance.issue(db, i, c.destination, c.level, user.id, plate=c.payload.get("plate", 1) + 1, note="plate_replaced")
     db.commit()
     return credential_summary(new)

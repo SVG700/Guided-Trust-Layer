@@ -5,19 +5,22 @@ Run: cd backend && .venv/bin/uvicorn app.main:app --reload    Docs: http://local
 import os
 import pathlib
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from .db import Base, engine
+from sqlalchemy import text
+
+from .db import Base, add_new_columns_and_indexes, engine, get_db
 from .routers import auth, bank, customer, lock, intel, issuer, merchant, sandbox
 from .security import security_middleware
 from .upi import ParseError
 
 Base.metadata.create_all(engine)  # shortcut: create_all instead of migrations; add Alembic before real data
+add_new_columns_and_indexes()
 
 app = FastAPI(title="Guided Trust Layer API (simulated)", version="2.0")
 app.middleware("http")(security_middleware)
@@ -47,7 +50,11 @@ def _validation(_, e: RequestValidationError):
 
 
 @app.get("/api/health")
-def health():
+def health(db=Depends(get_db)):
+    try:
+        db.execute(text("select 1"))  # a host health check must see a dead database, not only a live process
+    except Exception:
+        return JSONResponse(status_code=503, content={"ok": False, "error": {"code": "DB_DOWN", "detail": "database unreachable"}})
     return {"ok": True, "simulated": True}
 
 

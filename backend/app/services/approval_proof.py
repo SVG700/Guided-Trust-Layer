@@ -62,6 +62,8 @@ def _client_data(p: dict, kind: str, expected: bytes) -> tuple[bytes, str]:
         cd = json.loads(raw)
     except ValueError:
         raise ProofError("MALFORMED_PROOF")
+    if not isinstance(cd, dict) or not isinstance(cd.get("origin", ""), str):  # e.g. a JSON list: a 422, not a 500
+        raise ProofError("MALFORMED_PROOF")
     if cd.get("type") != kind:
         raise ProofError("WRONG_CEREMONY")
     if unb64u(cd.get("challenge", "")) != expected:

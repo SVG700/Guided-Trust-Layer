@@ -7,6 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DB
 
 from .. import audit, texts
@@ -204,7 +205,8 @@ def payment_status(payment_id: str, db: DB = Depends(get_db), user: User | None 
     r = db.query(FraudReport).filter_by(payment_id=p.id).first()
     upi = [{"at": a.at.isoformat() + "Z", **a.detail} for a in db.query(AuditEvent)
            .filter_by(action="payment.upi_result", object_id=p.id).order_by(AuditEvent.seq)]
-    return {"payment_id": p.id, "psp_status": p.psp_status, "recon_status": p.recon_status, "amount_paise": p.amount_paise,
+    return {"payment_id": p.id, "psp_status": p.psp_status, "payer_status": p.payer_status,
+            "recon_status": p.recon_status, "amount_paise": p.amount_paise,
             "vpa": p.vpa, "tr": p.tr, "check_id": p.check_id, "created_at": p.created_at.isoformat() + "Z",
             "envelope": p.envelope, "envelope_sig": p.envelope_sig, "user_override": p.user_override, "events": _events(p),
             "utr": next((e.utr for e in reversed(p.events) if e.type == "success"), None)
@@ -230,10 +232,9 @@ def upi_result(payment_id: str, req: UpiResultIn, db: DB = Depends(get_db), user
               "response_code": f.get("responsecode"), "txn_id": f.get("txnid"), "txn_ref": f.get("txnref"),
               "approval_ref": req.utr or f.get("approvalrefno") or f.get("approvalref"), "raw": req.response}
     audit.record(db, user.id if user else "anonymous", "payment.upi_result", p.id, detail)
-    if p.psp_status in ("approved", "pending", "cancelled", "failed"):  # never overwrite a PSP-confirmed result
-        p.psp_status = payments.UPI_STATUS[req.status]
+    p.payer_status = payments.UPI_STATUS[req.status]  # the phone's word, kept apart: psp_status is the gateway's alone
     db.commit()
-    return {"payment_id": p.id, "psp_status": p.psp_status, "logged": detail}
+    return {"payment_id": p.id, "psp_status": p.psp_status, "payer_status": p.payer_status, "logged": detail}
 
 
 class ReportIn(Strict):
@@ -265,15 +266,23 @@ def report(payment_id: str, req: ReportIn, db: DB = Depends(get_db), user: User 
             {"to": "National Cybercrime Reporting Portal (1930)", "asks": "complaint pre-filled with UTR, payee and amount"},
         ],
     }
-    r = FraudReport(payment_id=p.id, user_id=user and user.id, reason=req.reason, packet={}, packet_sig="")
+    r = FraudReport(payment_id=p.id, user_id=user and user.id, reason=req.reason, packet={}, packet_sig="",
+                    status="saved")
     db.add(r)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:  # the same report sent twice at once: answer with the first
+        db.rollback()
+        r = db.query(FraudReport).filter_by(payment_id=p.id).first()
+        return {**signed(r.packet), "mail_draft": notify.draft_link(r.packet)}
     packet["ref"] = r.id
-    packet["delivery"] = notify.email_report(packet)  # demo: the team inbox stands in for the bank and 1930
-    r.status = {"emailed": "emailed", "failed": "email_failed"}.get(packet["delivery"]["status"], "saved")
     r.packet, r.packet_sig = packet, sign(load_or_create("srv-1"), packet)
     audit.record(db, user.id if user else "anonymous", "fraud.reported", p.id,
                  {"ref": r.id, "reason": req.reason, "amount_paise": p.amount_paise, "state": c.signal["state"]})
+    db.commit()  # saved first: the e-mail below can take 20 s and must not hold the database's write lock
+    packet = {**packet, "delivery": notify.email_report(packet)}  # demo: the team inbox stands in for the bank and 1930
+    r.status = {"emailed": "emailed", "failed": "email_failed"}.get(packet["delivery"]["status"], "saved")
+    r.packet, r.packet_sig = packet, sign(load_or_create("srv-1"), packet)
     db.commit()
     return {**signed(packet), "mail_draft": notify.draft_link(packet)}  # unsigned extra: phone's mail app fallback
 
@@ -287,9 +296,13 @@ class PlaceReportIn(Strict):
 def place_report(req: PlaceReportIn, db: DB = Depends(get_db)):
     if not db.get(Outlet, req.outlet_id):
         raise HTTPException(404, "unknown outlet")
-    db.add(PlaceReport(outlet_id=req.outlet_id, reason=req.reason, hour=now().strftime("%Y-%m-%dT%H:00Z")))
-    audit.record(db, "anonymous", "place.reported", req.outlet_id, {"reason": req.reason})
-    db.commit()
+    hour = now().strftime("%Y-%m-%dT%H:00Z")
+    # One open report per shop per hour: repeats add nothing, so one client cannot flood a shop's alert list.
+    # shortcut: reports are anonymous and unattested, so this bounds a flood but cannot tell a real report from a fake.
+    if not db.query(PlaceReport).filter_by(outlet_id=req.outlet_id, reason=req.reason, hour=hour, status="open").first():
+        db.add(PlaceReport(outlet_id=req.outlet_id, reason=req.reason, hour=hour))
+        audit.record(db, "anonymous", "place.reported", req.outlet_id, {"reason": req.reason})
+        db.commit()
     return {"ok": True}
 
 

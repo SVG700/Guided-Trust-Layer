@@ -10,8 +10,21 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 KEYS = pathlib.Path(__file__).parents[1] / "keys"
 
 
+def _js_numbers(o):
+    """Whole floats as ints: Python writes 13.0 where the browser's JSON.stringify writes 13, so a signature over an
+    outlet at lat 13 would fail in the web app. shortcut: floats under 1e-4 or from 1e16 up are still written
+    differently (1e-05 vs 0.00001); no signed value comes near those."""
+    if isinstance(o, float) and o.is_integer() and abs(o) < 2 ** 53:
+        return int(o)
+    if isinstance(o, dict):
+        return {k: _js_numbers(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_js_numbers(v) for v in o]
+    return o
+
+
 def canonical(obj) -> bytes:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    return json.dumps(_js_numbers(obj), sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
 _cache: dict[str, Ed25519PrivateKey] = {}
@@ -45,7 +58,7 @@ def _from_db(key_id: str) -> str:
     from sqlalchemy.exc import IntegrityError
     from .db import SessionLocal
     from .models import SigningKey
-    with SessionLocal() as db:
+    with SessionLocal(info={"no_audit_lock": True}) as db:  # may run inside a request that holds the audit lock
         if row := db.get(SigningKey, key_id):
             return row.pem
         path = KEYS / f"{key_id}.pem"

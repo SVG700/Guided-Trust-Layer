@@ -16,6 +16,8 @@ for _k, _v in list(os.environ.items()):
     if (_k == "DATABASE_URL" or _k.startswith("GTL_")) and _v != _v.strip():
         os.environ[_k] = _v.strip()
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'backend' / 'gtl.db'}")
+if os.getenv("RENDER") and DATABASE_URL.startswith("sqlite"):  # Render sets RENDER; its disk is wiped on every sleep
+    raise RuntimeError("DATABASE_URL is not set: refusing to run on a throwaway SQLite file")
 for _p in ("postgres://", "postgresql://"):  # Supabase/Render hand out plain URLs; SQLAlchemy needs the psycopg driver named
     if DATABASE_URL.startswith(_p):
         DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len(_p):]
@@ -49,4 +51,8 @@ MAIL_SECRET = os.getenv("GTL_MAIL_SECRET") or None
 # Or Resend (resend.com, free): with no own domain it may only mail the address the Resend account was made with.
 RESEND_API_KEY = os.getenv("GTL_RESEND_API_KEY") or None
 DIRECTORY_CACHE_S = int(os.getenv("GTL_DIRECTORY_CACHE_S", "300"))  # tests set 0
+# "0" on a public deploy: staff roles (bank, issuer, shop) cannot sign in with the shared demo password.
+DEMO_LOGINS = os.getenv("GTL_DEMO_LOGINS", "1") != "0"
+# "1": anyone may drive the simulated payment gateway (/api/psp/simulate), as the local demo and Stage do; "0": bank only.
+DEMO_PSP = os.getenv("GTL_DEMO_PSP", "1") != "0"
 SIMULATED = True  # every response is stamped; no real money moves
