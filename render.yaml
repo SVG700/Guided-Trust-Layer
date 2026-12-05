@@ -21,3 +21,5 @@ services:
         value: "0"
       - key: GTL_WEBAUTHN_RP_IDS  # host names passkeys are made for: add the Render host
         value: "localhost"
+      - key: GTL_DEMO_LOGINS  # "0": staff roles cannot sign in with the shared demo password (the web build hides one-tap logins too)
+        value: "0"

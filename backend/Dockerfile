@@ -6,6 +6,8 @@ RUN npm ci
 COPY web ./
 COPY seed /app/seed
 # Empty server address: the page calls /api on its own origin.
+# No one-tap demo logins in a deployed build (the server also refuses the shared demo password: GTL_DEMO_LOGINS=0).
+ARG VITE_GTL_DEMO_LOGIN=0
 RUN npm run build
 
 FROM python:3.12-slim

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release builds: HTTPS only (Render), so tokens and approvals cannot be read or changed on venue Wi-Fi.
+     Debug builds keep main/'s config (cleartext on, written by `cap sync` from capacitor.config.json) for a laptop server. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

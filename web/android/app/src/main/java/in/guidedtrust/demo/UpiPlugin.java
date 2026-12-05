@@ -60,9 +60,16 @@ public class UpiPlugin extends Plugin {
     public void finishWithResult(PluginCall call) {
         if (!(getActivity() instanceof SandboxUpiActivity)) { call.reject("only Sandbox UPI can finish with a result"); return; }
         Intent reply = new Intent();
-        reply.putExtra("response", call.getString("response", ""));
-        reply.putExtra("Status", call.getString("status", ""));
-        getActivity().setResult(android.app.Activity.RESULT_OK, reply);
+        // Demo money only: never tell another app (a real shop's checkout) that a payment succeeded.
+        if (getContext().getPackageName().equals(getActivity().getCallingPackage())) {
+            reply.putExtra("response", call.getString("response", ""));
+            reply.putExtra("Status", call.getString("status", ""));
+            getActivity().setResult(android.app.Activity.RESULT_OK, reply);
+        } else {
+            reply.putExtra("response", "Status=FAILURE");
+            reply.putExtra("Status", "FAILURE");
+            getActivity().setResult(android.app.Activity.RESULT_CANCELED, reply);
+        }
         call.resolve();
         getActivity().finish();
     }
@@ -72,10 +79,15 @@ public class UpiPlugin extends Plugin {
         JSObject out = new JSObject();
         out.put("resultCode", result.getResultCode());
         Intent data = result.getData();
-        String response = data == null ? null : data.getStringExtra("response");
+        String response = null;
         JSObject extras = new JSObject();
-        Bundle b = data == null ? null : data.getExtras();
-        if (b != null) for (String k : b.keySet()) { Object v = b.get(k); extras.put(k, v == null ? null : String.valueOf(v)); }
+        try { // the reply comes from another app: a bad Parcelable in it must not crash this one
+            response = data == null ? null : data.getStringExtra("response");
+            Bundle b = data == null ? null : data.getExtras();
+            if (b != null) for (String k : b.keySet()) { Object v = b.get(k); extras.put(k, v == null ? null : String.valueOf(v)); }
+        } catch (RuntimeException e) {
+            extras.put("error", "unreadable reply");
+        }
         out.put("response", response);
         out.put("extras", extras);
         call.resolve(out);

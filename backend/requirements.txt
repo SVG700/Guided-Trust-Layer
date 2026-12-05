@@ -1,10 +1,11 @@
-fastapi
-uvicorn[standard]
-cryptography
-pydantic
-httpx
-qrcode[pil]
-pytest
-sqlalchemy
-psycopg[binary]
-anthropic
+# Pinned to the versions tested in backend/.venv (pip freeze), so a Render rebuild cannot pull a breaking release.
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+cryptography==51.0.0
+pydantic==2.14.4
+httpx==0.29.0
+qrcode[pil]==8.2
+pytest==9.2.0
+sqlalchemy==2.1.9
+psycopg[binary]==3.3.9
+anthropic==2.17.0
