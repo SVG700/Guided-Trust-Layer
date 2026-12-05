@@ -1,21 +1,140 @@
-# Guided Trust Layer (boot camp prototype)
+<p align="center">
+  <img src="design/brand/png/lockup-silver-2400.png" alt="Guided Trust Layer" width="420">
+</p>
 
-DEMO. Every demo payee is fictional and no money moves, except payments to a LIVE shop you register yourself (see Android app).
+<h3 align="center">Know who you're paying, before you pay.</h3>
 
-A trust layer for UPI: local associations, banks and institutions vouch for the shops they know; any UPI app can then check that a QR belongs to that shop, at that counter, for what the payer meant to pay.
+<p align="center">
+UPI shows you a name. Guided Trust Layer shows you <b>who vouches for that payee, at this counter, for what you meant to pay, in your language</b>, before you type the PIN.
+</p>
 
-Five apps in one bundle, all live on one backend: the payer app, the shop owner app, the issuer portal, the bank trust desk and **Sandbox UPI** (a demo UPI app with a pretend bank account, so the whole loop runs without real money). For a projector, open **`#/stage`**: the payer phone beside the bank, shop and issuer consoles, so one action (a swapped sticker, a revoked shop, a bank risk flag) visibly reaches every screen. Pitch notes: `JUDGES_BRIEF.md`.
+<p align="center"><i>Boot camp prototype by Team Aegis · demo payees are fictional · money is simulated unless you register a live shop</i></p>
 
-One payment, layer by layer:
+![Stage view: payer phone, bank trust desk and shop owner console on one backend](docs/screenshots/stage-view.png)
 
-1. **Capture**: Scan & Pay (camera) or Tap to Pay (NFC tag carrying the same `upi://pay` link; Web NFC on Android Chrome, simulated taps elsewhere).
+---
+
+## Contents
+
+- [Team](#team)
+- [The problem](#the-problem)
+- [What it does: Pay, Vouch, Protect](#what-it-does-pay-vouch-protect)
+- [Screenshots](#screenshots)
+- [How one payment flows](#how-one-payment-flows)
+- [Apps and demo users](#apps-and-demo-users)
+- [Architecture](#architecture)
+- [Repository layout](#repository-layout)
+- [Research: digital-arrest scams](#research-digital-arrest-scams)
+- [Run](#run) · [Android app](#android-app-apk-for-the-judges) · [21 demo scenarios](#the-21-demo-scenarios) · [Deploy](#deploy-online)
+
+---
+
+## Team
+
+Team Aegis. Both members are credited equally on every commit (author plus `Co-authored-by`).
+
+| Member | GitHub |
+|---|---|
+| Parthiv | [@Parthiv307](https://github.com/Parthiv307) |
+| Samhith V Gupta | [@SVG700](https://github.com/SVG700) |
+
+---
+
+## The problem
+
+A UPI payment today shows the payer one thing before the PIN: the account holder's name. That name is real even when the payee is a fraud: a mule account behind a sticker pasted over a shop's QR, a "bank officer" coaching a senior on a call, a "scan to receive" QR that actually sends money. Banks find mule accounts after the fact, and local bodies that know which shops are genuine have no way to say so inside a UPI app.
+
+Guided Trust Layer adds one check between the scan and the PIN, and makes the answer signed, explainable, spoken and auditable.
+
+## What it does: Pay, Vouch, Protect
+
+| Part | Who | What |
+|---|---|---|
+| **Pay** | Payer | Scan, tap (NFC) or type a UPI ID. Say what it's for and how much (voice works). Get a clear signed verdict (Verified, Not confirmed, Caution, Stop advised) read aloud in English, Hindi or Kannada. Then pay in your own UPI app; the PIN is never typed here. Every payment keeps a sealed, signed receipt (Intent Envelope). |
+| **Vouch** | Issuers and shop owners | Local associations, acquirers and institutions register shops, sign credentials for each UPI ID at each counter, approve account changes and revoke in seconds. Shop owners see warnings raised at their counter and every UPI payment in one list (simulated Account Aggregator). |
+| **Protect** | Banks | A trust desk with every check, its evidence and the money's outcome: shop files, reconciliation, a hash-chained audit log, AI case notes, and an intelligence desk that pushes bank risk flags (mule accounts) to every payer app and shares privacy-safe signals out. |
+
+Key protections in the payer app:
+
+- **Wrong place**: a QR registered to a different counter, or a sticker over the real one, gives Caution, and the shop owner is alerted.
+- **Wrong amount or purpose**: the QR asks more than you said, or the payee isn't the kind of shop you came for.
+- **Coaching**: on a call or sharing your screen with a new payee or a large amount, the server enforces a hold and offers "Ask someone".
+- **Direction**: "scan to receive" lures are shown as SENDING.
+- **Changed account**: a regular payee's new account is shown side by side with the old one until the issuer confirms it.
+- **Revoked or flagged**: revoked shops and bank-flagged mule accounts give Stop advised before the UPI app opens.
+- **Offline**: no internet at the shop still checks against a saved, signed shop list.
+
+---
+
+## Screenshots
+
+All screenshots are taken from the running prototype (dark theme).
+
+### Payer app
+
+| Home | Verified | Swapped sticker | Coached on a call (Kannada) |
+|:---:|:---:|:---:|:---:|
+| ![Payer home](docs/screenshots/payer-home.png) | ![Verified](docs/screenshots/payer-verified.png) | ![Swapped sticker](docs/screenshots/payer-swapped-sticker.png) | ![Coached call](docs/screenshots/payer-coached-call.png) |
+| Scan, tap or type a UPI ID | Issuer named, signed result | QR not registered at this counter | Kannada voice, server-enforced hold |
+
+| Revoked shop | Scan to receive lure | Regular payee, new account | Amount above what you said | Offline check |
+|:---:|:---:|:---:|:---:|:---:|
+| ![Revoked](docs/screenshots/payer-revoked.png) | ![Scan to receive](docs/screenshots/payer-scan-to-receive.png) | ![New account](docs/screenshots/payer-new-account.png) | ![Amount](docs/screenshots/payer-amount.png) | ![Offline](docs/screenshots/payer-offline.png) |
+| Stop advised | You are SENDING | Before and after accounts | Caution: amount | Saved, signed shop list |
+
+The desktop view puts the 21 runnable demo scenarios next to the phone:
+
+![Payer app with the demo scenario panel](docs/screenshots/payer-demo-panel.png)
+
+### Consoles
+
+**Bank trust desk (Protect)**: checks by trust state, reconciliation, audit chain, live business case.
+
+![Bank trust desk](docs/screenshots/bank-trust-desk.png)
+
+**Shop owner (Vouch)**: warnings raised at your counter, payments received, plate checks.
+
+![Shop owner console](docs/screenshots/shop-owner.png)
+
+**Issuer portal (Vouch)**: merchants, credentials, account changes, place reports.
+
+![Issuer portal](docs/screenshots/issuer-portal.png)
+
+**Sign-in page**: the three parts, with one-click demo users.
+
+![Sign-in page](docs/screenshots/home-login.png)
+
+**Sandbox UPI**: a demo UPI app with a pretend bank account, so the whole loop runs without real money.
+
+<p align="center"><img src="docs/screenshots/sandbox-upi.png" alt="Sandbox UPI" width="300"></p>
+
+### Brand and investor deck
+
+| Verified | Not confirmed | Caution | Stop advised |
+|:---:|:---:|:---:|:---:|
+| <img src="design/brand/png/state-verified-512.png" width="96"> | <img src="design/brand/png/state-unverified-512.png" width="96"> | <img src="design/brand/png/state-caution-512.png" width="96"> | <img src="design/brand/png/state-stop-512.png" width="96"> |
+
+| | | | |
+|:---:|:---:|:---:|:---:|
+| ![Slide 1](deck/render/render.001.png) | ![Slide 2](deck/render/render.002.png) | ![Slide 3](deck/render/render.003.png) | ![Slide 4](deck/render/render.004.png) |
+| ![Slide 5](deck/render/render.005.png) | ![Slide 6](deck/render/render.006.png) | ![Slide 7](deck/render/render.007.png) | ![Slide 8](deck/render/render.008.png) |
+
+Full deck: [`deck/GuidedTrustLayer-Investor-Deck.pptx`](deck/GuidedTrustLayer-Investor-Deck.pptx). Brand files: [`design/brand`](design/brand), logo explorations: [`design/logo`](design/logo).
+
+---
+
+## How one payment flows
+
+1. **Capture**: Scan & Pay (camera) or Tap to Pay (NFC tag carrying the same `upi://pay` link; Web NFC on Android Chrome, simulated taps elsewhere), or type a UPI ID.
 2. **Intent**: what it's for and how much (optional, voice works).
-3. **Verify**: the server checks registry, place, situation and signs the verdict (Verified / Not confirmed / Caution / Stop).
+3. **Verify**: the server checks registry, place and situation and signs the verdict (Verified / Not confirmed / Caution / Stop).
 4. **Hand-off**: amount and payee are locked; the phone's own UPI app opens (`upi://pay` deep link) and the PIN is typed there.
 5. **Envelope**: every payment keeps a sealed, signed envelope with the gateway details (UTR, reference, status, reconciliation).
 6. **Report**: one tap sends the envelope, the warning shown and the evidence hash to the bank fraud desk and a pre-filled 1930 complaint (simulated), with Call 1930 and cybercrime.gov.in links.
 
-Light and dark themes follow the phone.
+Light and dark themes follow the phone. For a projector, open **`#/stage`**: the payer phone beside the bank, shop and issuer consoles, so one action (a swapped sticker, a revoked shop, a bank risk flag) visibly reaches every screen. The five-minute demo script is in [`JUDGES_BRIEF.md`](JUDGES_BRIEF.md).
+
+## Apps and demo users
 
 | App | URL | Demo user |
 |---|---|---|
@@ -28,7 +147,56 @@ Light and dark themes follow the phone.
 
 All demo users share the test password in `seed/scenes.json` (`demo_password`). The home page has one-click "Open as demo user" buttons.
 
-Read next: `ARCHITECTURE.md` (system, data, API, security, AI), `BOOTCAMP_PLAN.md`, `design/00-DESIGN.md`.
+---
+
+## Architecture
+
+```
+ Payer phone (React + Capacitor)       Shop owner / Issuer / Bank consoles (React)
+   │  QR text, intent, context            │  role-based sessions
+   ▼                                      ▼
+ FastAPI  ── decision engine (pure function, rules R1–R9 + R1b)
+   │      ── registry: issuers → merchants → outlets → destinations → credentials
+   │      ── issuance (Ed25519, one key per issuer)    ── intent parser (voice or text)
+   │      ── payments: intent envelope, holds           ── mock PSP + webhook + reconciliation
+   │      ── evidence packs, AI case notes              ── hash-chained audit log
+   │      ── voice verdicts (Sarvam, optional)          ── fraud reports (bank + 1930, simulated)
+   ▼
+ SQLite (default) or PostgreSQL via DATABASE_URL
+```
+
+- **Every trust answer is signed** (Ed25519 over canonical JSON) and checked in the browser with the pinned public key before "signed ✓" is shown.
+- **Credentials** are signed by each issuer's own key and count only while the issuer is accredited and the credential is unexpired and unrevoked.
+- **Location never leaves the phone**: the phone sends two booleans ("at a registered shop", "QR registered here").
+- **UPI QR signatures** cannot be verified by a third-party app, so we never claim they are.
+
+Details: [`ARCHITECTURE.md`](ARCHITECTURE.md) (system, data, API, security, AI). Plan: [`BOOTCAMP_PLAN.md`](BOOTCAMP_PLAN.md). Design: [`design/00-DESIGN.md`](design/00-DESIGN.md).
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `backend/app` | FastAPI app: `engine.py` (decision rules), `routers/` (customer, merchant, issuer, bank, intel), `services/` (payments, evidence, issuance, registry, intent, tts, casenote, aa, notify), `audit.py`, `signing.py` |
+| `web/src` | React app: `apps/customer`, `apps/merchant`, `apps/issuer`, `apps/bank`, `apps/sandbox`, `Stage.tsx`, shared `ui/` and `lib/` |
+| `web/android` | Capacitor Android app (payer app + Sandbox UPI, native UPI hand-off plugin) |
+| `seed` | Demo data, printable QRs, live-shop and reset scripts |
+| `tests` | Backend tests (engine rule table, API, payments, audit) |
+| `design` | Design docs, brand system, logo explorations |
+| `deck` | Investor deck source, art and rendered slides |
+| `docs/screenshots` | The screenshots in this README |
+| `reports`, `research_notes` | Research on digital-arrest scams and a call-aware authentication layer |
+| `ELEVATOR_PITCH.md`, `PITCH_SHEET.html`, `JUDGES_BRIEF.md` | Pitch material |
+
+---
+
+## Research: digital-arrest scams
+
+The next layer under study: making a live scam call part of payment authentication, aimed at "digital arrest" and authority-impersonation scams (callers posing as RBI, CBI, police, customs or TRAI who demand payment).
+
+- Report: [`reports/Digital arrest voice auth layer.md`](reports/Digital%20arrest%20voice%20auth%20layer.md): scam anatomy and scale, every Indian and global defense and its gap, the technical options on Android and iOS, Indian law (DPDP Act, interception, Play policy), a proposed Call-Context Authentication Factor, and the regulatory path to make it a mandate.
+- Notes and fact checks: [`research_notes/Digital arrest voice auth layer`](research_notes/Digital%20arrest%20voice%20auth%20layer): source notes, a source-by-source check of all 72 citations (`verification_batch_1–3.md`), a feature-by-feature comparison with existing products (`feature_vs_existing_tech.md`) and an Android/iOS API feasibility check (`android_api_feasibility.md`). Corrections from the fact checks are not yet folded into the report; read them together.
+
+---
 
 ## Run
 
@@ -64,7 +232,7 @@ Printable demo QRs: `backend/.venv/bin/python seed/make_qrs.py`, then print `see
 
 PostgreSQL: `docker compose up` (API on :8000, web on :5173). Not yet run end to end; SQLite is the tested path.
 
-Tests: `backend/.venv/bin/pytest -q tests` (99 tests). Type check: `cd web && npx tsc`.
+Tests: `backend/.venv/bin/pytest -q tests` (100 tests). Type check: `cd web && npx tsc`.
 
 ## Android app (APK) for the judges
 
