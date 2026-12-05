@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { call, isApp, pane, signed, type Lang, type Me } from "../../lib/api";
+import { call, isApp, pane, signed, type Lang, type LockInfo, type Me } from "../../lib/api";
+import { rupees } from "../../lib/format";
 import { cacheDirectory, cachedDirectory, continuity, outletHere, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
 import { Card, Mark, Tag } from "../../ui/kit";
@@ -10,7 +11,7 @@ import { HandoffStage, IntentStage, qrParam, ScanStage, TapStage, VerifyStage } 
 import HomeTab from "./HomeTab";
 import { t } from "./i18n";
 import { CHAPTERS, QRS, SCENARIOS, type Scenario, type Sensors } from "./scenarios";
-import { Approvals } from "./Lock";
+import { ApprovalPopup, Approvals, CallLockPanel, MyLocks, useApprovals } from "./Lock";
 import Signal, { type CheckCtx, type Checked } from "./Signal";
 import { attachPayment, logActivity, type Look, Nearby, Settings } from "./Tabs";
 import VoiceNav from "./VoiceNav";
@@ -37,6 +38,12 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   const [scale, setScale] = useState(localStorage.getItem("gtl.scale") ?? "1");
   const [look, setLook] = useState<Look>(localStorage.getItem("gtl.look") === "silver" ? "silver" : "obsidian");
   const [tab, setTab] = useState<Tab>("home");
+  const approvals = useApprovals(me);  // requests where I am someone's trusted person
+  const [myLock, setMyLock] = useState<LockInfo | null>(null);  // a locked payment reopened from Home
+  const review = (lockId: string) => {
+    setStage(null); setTab("home");
+    setTimeout(() => document.getElementById(`approval-${lockId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  };
   const [dir, setDir] = useState<Directory | null>(cachedDirectory());
   const [offline, setOffline] = useState(false);
 
@@ -106,6 +113,18 @@ export default function CustomerApp({ me }: { me: Me | null }) {
       const p = await signed<Approved>(`/checks/${r.check_id}/approve`, { amount_paise: r.amount_paise });
       approved(r, p);
     }
+  }
+  const [lockErr, setLockErr] = useState("");
+  async function payLocked() {  // Pay on a lock reopened from Home: the same server checks as on the verdict screen
+    if (!myLock) return;
+    setLockErr("");
+    try {
+      const live = await readCall();
+      const p = await signed<Approved>(`/checks/${myLock.check_id}/approve`, { amount_paise: myLock.amount_paise,
+        call_active: live?.call_active ?? false, screen_share: live?.screen_share ?? false });
+      approved({ check_id: myLock.check_id, parsed: { pa: myLock.payee.vpa } } as Checked, p);
+      setMyLock(null);
+    } catch (e: any) { setLockErr(e.message); }
   }
   function approved(r: Checked, p: Approved) {
     rememberPaid(r.parsed.pa); attachPayment(r.check_id, p.payment_id, p.envelope.amount_paise);
@@ -177,7 +196,18 @@ export default function CustomerApp({ me }: { me: Me | null }) {
         <div className={`phone-screen glass ${look === "silver" ? "silver" : ""}`}>
           <div className="room" aria-hidden="true" />
           <VoiceNav lang={lang} />
-          {flow ?? (envelope ? <EnvelopeView id={envelope.id} lang={lang} onClose={() => setEnvelope(null)} /> : (
+          {flow ?? (myLock ? (
+            <div className="stage stage-in">
+              <header className="flow-bar"><button className="btn ghost icon-btn" onClick={() => setMyLock(null)} aria-label="Back">←</button>
+                <span className="eyebrow">{t(lang, "lockTitle")}</span><span style={{ width: 44 }} /></header>
+              <div className="screen">
+                <p className="display d-lg num">{rupees(myLock.amount_paise)}</p>
+                <p className="small">→ <b>{myLock.payee.display_name ?? myLock.payee.vpa}</b> <span className="mono faint">{myLock.payee.vpa}</span></p>
+                {lockErr && <p className="notice bad" role="alert">{lockErr}</p>}
+                <CallLockPanel key={myLock.lock_id} lock={myLock} lang={lang} busy={false} onPay={payLocked} onBack={() => setMyLock(null)} />
+              </div>
+            </div>
+          ) : envelope ? <EnvelopeView id={envelope.id} lang={lang} onClose={() => setEnvelope(null)} /> : (
             <>
               <header className="app-bar">
                 <div className="row brand-mark"><Mark size={28} /><b>Guided Trust Layer</b></div>
@@ -187,7 +217,8 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                 </div>
               </header>
               <div className="tab-body" key={tab}>
-                {tab === "home" && <Approvals me={me} lang={lang} />}
+                {tab === "home" && <MyLocks me={me} lang={lang} onOpen={setMyLock} />}
+                {tab === "home" && <Approvals me={me} lang={lang} data={approvals} />}
                 {tab === "home" && <HomeTab me={me} lang={lang} onScan={() => start("scan")} onTap={() => start("tap")} onPayId={payId}
                                             onOpen={(id) => setEnvelope({ id, fresh: false })} onAll={() => setTab("history")} />}
                 {tab === "history" && <History lang={lang} onOpen={(id) => setEnvelope({ id, fresh: false })} />}
@@ -206,6 +237,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
         </div>
       </div>
 
+      <ApprovalPopup data={approvals} onReview={review} />
       {pane() !== "ravi" && <DemoPanel {...{ scene, play, outlet, setOutlet, sensors, setSensors, offline, setOffline, regular, setRegular, firstTime, setFirstTime, dir }} />}
     </div>
   );

@@ -274,6 +274,38 @@ def test_10f_established_account_never_locks():
     assert sig(stranger) == ("STOP_ADVISED", "R2a")
 
 
+def test_10g_a_stop_can_be_reopened(no_key_cooling):
+    from app.db import SessionLocal
+    from app.models import CallLock
+    from datetime import timedelta
+    me, ravi_h = login("asha"), login("ravi")
+    ravi, code = Phone(ravi_h), (lambda resp: resp.json()["error"]["code"])
+    r = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})
+    lid = r["lock"]["lock_id"]
+    c.post(f"/api/locks/{lid}/call-state", headers=me, json={"call_active": False})
+    assert code(c.post(f"/api/approvals/{lid}/reopen", headers=ravi_h)) == "NOT_STOPPED"
+    assert ravi.decide(lid, "decline").json()["status"] == "declined"
+    stopped = [a for a in c.get("/api/approvals", headers=ravi_h).json()["approvals"] if a["lock_id"] == lid]
+    assert stopped and stopped[0]["status"] == "declined"  # the stopped request stays on Ravi's list
+    assert code(c.post(f"/api/locks/{lid}/ask-again", headers=me)) == "TOO_SOON"
+    assert c.post(f"/api/locks/{lid}/ask-again", headers=ravi_h).status_code == 403  # only the payer asks again
+    with SessionLocal() as db:
+        db.get(CallLock, lid).decided_at -= timedelta(minutes=2)
+        db.commit()
+    again = c.post(f"/api/locks/{lid}/ask-again", headers=me).json()
+    assert again["status"] == "waiting_contact" and not again["approved_with"]  # the old answer is cleared
+    assert ravi.decide(lid, "decline").json()["status"] == "declined"
+    assert c.post(f"/api/approvals/{lid}/reopen", headers=me).status_code == 403  # only Ravi reopens his stop
+    assert c.post(f"/api/approvals/{lid}/reopen", headers=ravi_h).json()["status"] == "waiting_contact"
+    ok = ravi.approve(lid)  # changed his mind: fingerprint, then the call-back code
+    assert ok.status_code == 200, ok.text
+    assert c.post(f"/api/locks/{lid}/callback", headers=me, json={"code": ok.json()["callback_code"]}).json()["released"]
+    assert lid in [x["lock_id"] for x in c.get("/api/locks/mine", headers=me).json()["locks"]]  # Asha can get back to it
+    p = c.post(f"/api/checks/{r['check_id']}/approve", headers=me, json={"amount_paise": r["amount_paise"]})
+    assert p.status_code == 200, p.text
+    assert lid not in [x["lock_id"] for x in c.get("/api/locks/mine", headers=me).json()["locks"]]  # paid: off the list
+
+
 def test_10d_amount_required_before_approval():
     r = chk("street_chai")
     p = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 5000})

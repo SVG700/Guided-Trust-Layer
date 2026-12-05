@@ -98,6 +98,9 @@
   padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); box-shadow: var(--shadow-lift); animation: rise var(--t-med) var(--ease); overscroll-behavior: contain;
 }
 @media (min-width: 720px) { .sheet { border-radius: var(--r-xl); } }
+@media (max-width: 380px) { .sheet { padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); } }
+.sheet .btn { white-space: normal; height: auto; min-height: 44px; }
+.sheet .mono { overflow-wrap: anywhere; }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
 

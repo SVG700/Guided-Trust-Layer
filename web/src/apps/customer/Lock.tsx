@@ -4,9 +4,11 @@ import { canUseKeys, decideWithKey, enrolKey, type KeyStatus } from "../../lib/a
 import { canSenseCalls, watchCall } from "../../lib/callctx";
 import { rupees, when } from "../../lib/format";
 import { Icons } from "../../ui/Shell";
+import { Sheet } from "../../ui/kit";
 import { t } from "./i18n";
 
 const FINAL = (l: LockInfo) => l.released || l.status === "declined" || l.status === "expired";
+const SETTLED = (l: LockInfo) => l.released || l.status === "expired";  // a stop can be reopened: keep watching it
 
 /** Polls a lock (payer) or the approvals list (trusted person) until it settles. */
 function usePoll<T>(path: string | null, every: number, stop: (v: T) => boolean, init: T) {
@@ -23,7 +25,7 @@ function usePoll<T>(path: string | null, every: number, stop: (v: T) => boolean,
 export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
   lock: LockInfo; lang: Lang; busy: boolean; onPay: () => void; onBack: () => void;
 }) {
-  const [lock, setLock] = usePoll<LockInfo>(`/locks/${first.lock_id}`, 2000, FINAL, first);
+  const [lock, setLock] = usePoll<LockInfo>(`/locks/${first.lock_id}`, 2000, SETTLED, first);
   const report = (call_active: boolean, screen_share = false, source = "phone") =>
     call<LockInfo>(`/locks/${lock.lock_id}/call-state`, { call_active, screen_share, source }).then(setLock).catch(() => {});
   // Android: the phone's own call state moves the lock. In a browser the demo button stands in for it.
@@ -51,6 +53,13 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
         {steps.map(([label, st], i) => <li key={i} className={st}><span>{st === "done" ? "✓" : i + 1}</span>{label}</li>)}
       </ol>
       {lock.status === "declined" && <p className="notice bad" role="alert">{t(lang, "lockNo")}{lock.note ? `: "${lock.note}"` : ""}</p>}
+      {lock.status === "declined" && lock.contact && (
+        <div className="stack">
+          <p className="tiny muted">{t(lang, "askAgainHint")}</p>
+          <button className="btn block" disabled={busy} onClick={() => { setErr(""); call<LockInfo>(`/locks/${lock.lock_id}/ask-again`, {}).then(setLock).catch((e) => setErr(e.message)); }}>
+            {t(lang, "askAgain")}: {who}</button>
+        </div>
+      )}
       {lock.needs_code && (
         <div className="stack">
           <p className="notice warn">{who} {t(lang, "lockCodeAsk")}</p>
@@ -75,19 +84,61 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
   );
 }
 
+/** The payer's own locked payments, on Home: the way back to one after leaving its screen. */
+export function MyLocks({ me, lang, onOpen }: { me: Me | null; lang: Lang; onOpen: (l: LockInfo) => void }) {
+  const [v] = usePoll<{ locks: LockInfo[] }>(me ? "/locks/mine" : null, 4000, () => false, { locks: [] });
+  const [first, setFirst] = useState<LockInfo[] | null>(null);
+  useEffect(() => { if (me) call<{ locks: LockInfo[] }>("/locks/mine").then((x) => setFirst(x.locks)).catch(() => {}); }, [me]);
+  const locks = v.locks.length || !first ? v.locks : first;
+  if (!me || !locks.length) return null;
+  const status = (l: LockInfo) => {
+    const who = l.contact?.display_name ?? "";
+    return l.released ? t(lang, "lockOk") : l.status === "on_call" ? t(lang, "lockHangUp")
+      : l.status === "declined" ? t(lang, "lockNo") : l.needs_code ? t(lang, "stepCode")
+      : l.status === "cooling" ? `${t(lang, "lockCooling")}${l.release_at ? ` · ${when(l.release_at)}` : ""}` : `${t(lang, "lockWait")}: ${who}`;
+  };
+  return (
+    <div className="stack" style={{ marginBottom: 16 }}>
+      {locks.map((l) => (
+        <button key={l.lock_id} className={`card tight approval my-lock ${l.released ? "" : "open"}`} onClick={() => onOpen(l)}>
+          <span className="eyebrow">{Icons.shield} {t(lang, "lockTitle")}</span>
+          <span className="display d-md num">{rupees(l.amount_paise)}</span>
+          <span className="small">→ <b>{l.payee.display_name ?? l.payee.vpa}</b></span>
+          <span className="small">{status(l)}</span>
+          <span className="tiny muted">{when(l.created_at)} · Open ›</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export type ApprovalList = { approvals: (LockInfo & { callback_code?: string })[]; key?: KeyStatus };
+
+/** One poll of the trusted person's requests, shared by the Home cards and the pop-up on every tab. */
+export function useApprovals(me: Me | null) {
+  const [list, setList] = usePoll<ApprovalList>(me ? "/approvals" : null, 2500, () => false, { approvals: [] });
+  const refresh = () => call<ApprovalList>("/approvals").then(setList).catch(() => {});
+  useEffect(() => { if (me) refresh(); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [seen, setSeen] = useState<string[]>([]);  // requests the pop-up already showed (or that I opened myself)
+  const markSeen = (id: string) => setSeen((s) => [...s, id + "on_call", id + "waiting_contact"]);
+  return { list, refresh, seen, markSeen };
+}
+
+const isOpen = (a: LockInfo) => a.status === "on_call" || a.status === "waiting_contact";
+const keyName = (k: string | null) => (k === "webauthn" ? "passkey" : "phone's fingerprint key");
+
 /** The trusted person's side: requests from the people who named me, with Approve only once they are off the call. */
-export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
-  type List = { approvals: (LockInfo & { callback_code?: string })[]; key?: KeyStatus };
-  const [list, setList] = usePoll<List>(me ? "/approvals" : null, 2500, () => false, { approvals: [] });
+export function Approvals({ me, data }: { me: Me | null; lang: Lang; data: ReturnType<typeof useApprovals> }) {
+  const { list, refresh } = data;
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (me) call<List>("/approvals").then(setList).catch(() => {}); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [shown, setShown] = useState<string | null>(null);  // the request whose details are open
   if (!me || !list.approvals.length) return null;
   const key = list.key;
   async function act(f: () => Promise<unknown>) {
     setErr(""); setBusy(true);
-    try { await f(); setNote(""); setList(await call("/approvals")); }
+    try { await f(); setNote(""); await refresh(); }
     catch (e: any) {
       console.warn("approval key:", e?.name, e?.message);
       setErr(e?.name === "NotAllowedError"
@@ -105,17 +156,26 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
       : <p className="notice">This browser cannot hold a fingerprint key. Decide from your phone.</p>)
     : !key.usable ? <p className="notice">Your new fingerprint key works from {when(key.usable_at!)}. This 24-hour wait stops someone who stole your password from deciding.</p>
     : null;
+  const anyOpen = list.approvals.some(isOpen);
   return (
     <div className="stack" style={{ marginBottom: 16 }}>
+      <p className="eyebrow">{Icons.shield} Requests for your OK</p>
       {list.approvals.map((a) => {
         const name = a.payer?.display_name ?? "Someone";
-        const open = a.status === "on_call" || a.status === "waiting_contact";
+        const open = isOpen(a);
+        const stoppedByCodes = a.status === "declined" && a.note === "too many wrong call-back codes";
+        const title = open ? `${name} needs your OK`
+          : a.status === "approved" ? (a.released ? "Approved · unlocked" : "You said yes")
+          : stoppedByCodes ? "Stopped · wrong codes" : a.status === "declined" ? "You said stop" : "Replaced by a newer request";
         return (
-          <section key={a.lock_id} className={`card tight approval ${open ? "open" : ""}`} aria-live="polite">
-            <p className="eyebrow">{Icons.shield} {open ? `${name} needs your OK` : `You said ${a.status === "approved" ? "yes" : "stop"}`}</p>
-            <p className="display d-md num" style={{ margin: "6px 0" }}>{rupees(a.amount_paise)}</p>
-            <p className="small">to <b>{a.payee.display_name ?? a.payee.vpa}</b> <span className="mono faint">{a.payee.vpa}</span></p>
-            <p className="tiny muted" style={{ marginTop: 6 }}>{why(a)}</p>
+          <section key={a.lock_id} id={`approval-${a.lock_id}`} className={`card tight approval ${open ? "open" : ""}`} aria-live="polite">
+            <button className="approval-head" aria-expanded={shown === a.lock_id} onClick={() => setShown(shown === a.lock_id ? null : a.lock_id)}>
+              <span className="eyebrow">{Icons.shield} {title}</span>
+              <span className="display d-md num">{rupees(a.amount_paise)}</span>
+              <span className="small">to <b>{a.payee.display_name ?? a.payee.vpa}</b> <span className="mono faint">{a.payee.vpa}</span></span>
+              <span className="tiny muted">{shown === a.lock_id ? "Hide details" : "Details"} ›</span>
+            </button>
+            {shown === a.lock_id && <Details a={a} name={name} />}
             {a.status === "on_call" && <p className="notice bad" style={{ marginTop: 10 }}>{name} is still on the call. Call them yourself now.
               Police, CBI and RBI never ask for money on a call; "digital arrest" does not exist.</p>}
             {open && (
@@ -141,15 +201,63 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
                 <p className="tiny faint">Only you can see this code. Never send it by message.</p>
               </div>
             )}
-            {a.approved_with && !a.callback_code && <p className="tiny muted" style={{ marginTop: 6 }}>
-              {a.status === "declined" ? "Stopped" : "Approved"} with your {a.approved_with === "webauthn" ? "passkey" : "phone's fingerprint key"}.
-              {a.status === "declined" && ` If ${name} checks this payment again, a new request comes here.`}</p>}
-            <p className="tiny faint" style={{ marginTop: 8 }}>{when(a.created_at)}</p>
+            {a.status === "declined" && (
+              <div className="stack" style={{ marginTop: 10 }}>
+                <p className="tiny muted">{stoppedByCodes ? `${name} typed a wrong code 5 times, so the payment stopped.` : `Stopped${a.approved_with ? ` with your ${keyName(a.approved_with)}` : ""}. The money did not move.`}
+                  {" "}If you know this payment is genuine, open it again: you decide with your fingerprint, then read {name} a new code.</p>
+                {err && !anyOpen && <p className="notice bad" role="alert">{err}</p>}
+                <button className="btn block" disabled={busy} onClick={() => { data.markSeen(a.lock_id); act(() => call(`/approvals/${a.lock_id}/reopen`, {})); }}>Reopen and decide again</button>
+              </div>
+            )}
+            {a.status === "approved" && !a.callback_code && a.approved_with && <p className="tiny muted" style={{ marginTop: 6 }}>
+              Approved with your {keyName(a.approved_with)}{a.released ? ` · ${name} typed your code and the payment is unlocked` : ""}.</p>}
           </section>
         );
       })}
-      {err && !list.approvals.some((a) => a.status === "waiting_contact" || a.status === "on_call") && <p className="notice bad" role="alert">{err}</p>}
     </div>
+  );
+}
+
+/** Everything the trusted person may want before deciding: who, how much, to whom, why, and what happened when. */
+function Details({ a, name }: { a: LockInfo; name: string }) {
+  const rows: [string, string | null][] = [
+    ["From", name],
+    ["Amount", rupees(a.amount_paise)],
+    ["To", `${a.payee.display_name ?? "Unknown"} · ${a.payee.vpa}`],
+    ["Why it locked", why(a).replace(/^Locked because: /, "")],
+    ["Requested", when(a.created_at)],
+    ["Call ended", a.call_ended_at ? when(a.call_ended_at) : a.status === "on_call" ? "Still on the call" : null],
+    ["Decided", a.decided_at ? when(a.decided_at) : null],
+    ["Note", a.note],
+    ["Request id", a.lock_id],
+  ];
+  return (
+    <dl className="approval-details">
+      {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={k === "Request id" ? "mono" : ""}>{v}</dd></div>)}
+    </dl>
+  );
+}
+
+/** A pop-up on any tab when someone needs the trusted person's OK, so a request is never missed. */
+export function ApprovalPopup({ data, onReview }: { data: ReturnType<typeof useApprovals>; onReview: (lockId: string) => void }) {
+  const next = data.list.approvals.find((a) => isOpen(a) && !data.seen.includes(a.lock_id + a.status));
+  useEffect(() => { if (next && "vibrate" in navigator) navigator.vibrate?.([200, 100, 200]); }, [next?.lock_id, next?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!next) return null;
+  const name = next.payer?.display_name ?? "Someone";
+  const later = () => data.markSeen(next.lock_id);
+  return (
+    <Sheet open onClose={later} title={`${name} needs your OK`}>
+      <div className="stack">
+        <p className="display d-md num">{rupees(next.amount_paise)}</p>
+        <p className="small">to <b>{next.payee.display_name ?? next.payee.vpa}</b> <span className="mono faint">{next.payee.vpa}</span></p>
+        <p className="tiny muted">{why(next)}</p>
+        {next.status === "on_call"
+          ? <p className="notice bad">{name} is still on the call. Call them yourself now. You can stop the payment straight away.</p>
+          : <p className="notice warn">{name} has hung up. Call them yourself, then decide with your fingerprint.</p>}
+        <button className="btn ink lg block" onClick={() => { later(); onReview(next.lock_id); }}>{Icons.shield}Review and decide</button>
+        <button className="btn block" onClick={later}>Later</button>
+      </div>
+    </Sheet>
   );
 }
 

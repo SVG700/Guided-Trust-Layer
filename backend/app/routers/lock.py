@@ -126,6 +126,45 @@ def _own_lock(db: DB, lock_id: str, user: User | None) -> CallLock:
     return lk
 
 
+REOPEN_WINDOW = timedelta(hours=24)
+ASK_AGAIN_GAP_S = 60  # the payer can ask again a minute after a stop: enough to stop a scammer hammering the button
+
+
+def _reopen(db: DB, lk: CallLock, actor: str, by: str) -> CallLock:
+    """A stop is not the end: the same payment can go back to the trusted person, who decides again (fingerprint)."""
+    if lk.status != "declined":
+        raise HTTPException(409, f"NOT_STOPPED: {lk.status}")
+    if now() - lk.created_at > REOPEN_WINDOW:
+        raise HTTPException(409, "TOO_OLD: check the payment again")
+    lk.status = "waiting_contact" if lk.call_ended_at else "on_call"
+    lk.decided_at, lk.note = None, None
+    if lk.approval:  # the old answer (and its fingerprint proof) stays in the audit log only
+        a = lk.approval
+        a.nonce = a.challenge_expires = a.key_id = a.proof = a.callback_code = a.callback_at = None
+        a.callback_ok, a.attempts = False, 0
+    audit.record(db, actor, "lock.reopened", lk.id, {"by": by, "status": lk.status})
+    db.commit()
+    return lk
+
+
+@router.get("/locks/mine")
+def my_locks(db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """The payer's locked payments from the last day that are not paid yet, so they can always get back to one."""
+    if not user:
+        return {"locks": []}
+    rows = (db.query(CallLock).filter(CallLock.user_id == user.id, CallLock.created_at >= now() - REOPEN_WINDOW,
+                                      CallLock.status != "expired")
+            .order_by(CallLock.created_at.desc()).limit(10).all())
+    paid = {p.check_id for p in db.query(Payment).filter(Payment.check_id.in_([lk.check_id for lk in rows]))}
+    out, payees = [], set()
+    for lk in rows:  # newest first: only the latest lock per payee, the rest are replaced tries
+        vpa = lk.check.parsed.get("pa")
+        if vpa not in payees and lk.check_id not in paid:
+            out.append(lock_dict(db, lk))
+        payees.add(vpa)
+    return {"locks": out[:3]}
+
+
 @router.get("/locks/{lock_id}")
 def get_lock(lock_id: str, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
     return lock_dict(db, _own_lock(db, lock_id, user))
@@ -156,7 +195,7 @@ def my_approvals(db: DB = Depends(get_db), user: User | None = Depends(current_u
     """Locks where I am the trusted person: open ones, and those decided in the last hour."""
     if not user:
         raise HTTPException(401, "sign in")
-    since = now() - timedelta(hours=1)
+    since = now() - REOPEN_WINDOW
     rows = (db.query(CallLock).filter(CallLock.contact_user_id == user.id, CallLock.created_at >= now() - timedelta(days=1))
             .order_by(CallLock.created_at.desc()).limit(20).all())
     out = []
@@ -344,3 +383,25 @@ def callback_code(lock_id: str, req: CodeIn, db: DB = Depends(get_db), user: Use
         raise HTTPException(409, f"WRONG_CODE: {config.CALLBACK_TRIES - a.attempts} tries left")
     db.commit()
     return lock_dict(db, lk)
+
+
+@router.post("/locks/{lock_id}/ask-again")
+def ask_again(lock_id: str, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """The payer sends a stopped payment back to their trusted person for a fresh decision."""
+    lk = _own_lock(db, lock_id, user)
+    if not lk.contact_user_id:
+        raise HTTPException(409, "NO_TRUSTED_PERSON")
+    if lk.decided_at and (now() - lk.decided_at).total_seconds() < ASK_AGAIN_GAP_S:
+        raise HTTPException(409, "TOO_SOON: ask again in a minute")
+    return lock_dict(db, _reopen(db, lk, user.id if user else "anonymous", "payer"))
+
+
+@router.post("/approvals/{lock_id}/reopen")
+def reopen(lock_id: str, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """The trusted person changes their mind about a stop: the request opens again, and they decide with their fingerprint."""
+    lk = db.get(CallLock, lock_id)
+    if not lk:
+        raise HTTPException(404, "not found")
+    if not user or user.id != lk.contact_user_id:
+        raise HTTPException(403, "only the payer's trusted person can reopen this")
+    return lock_dict(db, _reopen(db, lk, user.id, "trusted_person"))
