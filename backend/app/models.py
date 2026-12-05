@@ -301,3 +301,30 @@ class BankCredit(Base):
     vpa: Mapped[str] = mapped_column(String(320))             # which of the shop's UPI IDs was paid
     payment_id: Mapped[str | None] = mapped_column(String(40))
     at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TrustedLink(Base):
+    """A payer's trusted person: another account who can release a call lock. Changing it takes a cooling-off,
+    so a scammer on the line cannot make the victim name the scammer as the trusted person."""
+    __tablename__ = "trusted_links"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    contact_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    relation: Mapped[str | None] = mapped_column(String(40))  # "daughter", "brother"
+    set_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class CallLock(Base):
+    """R2a digital-arrest lock on one check. No button on the payer's phone releases it."""
+    __tablename__ = "call_locks"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("lck"))
+    check_id: Mapped[str] = mapped_column(ForeignKey("checks.id"), unique=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    contact_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
+    # on_call -> waiting_contact -> approved | declined;  no contact: on_call -> cooling -> (release_at passes)
+    status: Mapped[str] = mapped_column(String(16), default="on_call")
+    call_ended_at: Mapped[datetime | None] = mapped_column(DateTime)
+    release_at: Mapped[datetime | None] = mapped_column(DateTime)  # cooling-off end, when there is no trusted person
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    check: Mapped[Check] = relationship()

@@ -19,6 +19,8 @@ const sandboxHash = () => location.hash.startsWith("#/sandbox")
 let signingIn = false, autoFailed = false;
 // Car park owner: scenario 2 (swapped sticker) raises its plate alert, the clearest shop-side moment.
 const DEMO_USER = { merchant: "carpark", issuer: "bmta", bank: "bankadmin" } as const;
+// Stage panes for the payer app: the payer is Asha; "ravi" is her trusted person, who releases her call locks.
+const PANE_PAYER: Record<string, string> = { payer: "asha", ravi: "ravi" };
 const ROLE_HOME: Record<string, string> = { customer: "#/", merchant: "#/merchant", issuer: "#/issuer", bank: "#/bank" };
 export default function App() {
   const [hash, setHash] = useState(location.hash || "#/");
@@ -40,10 +42,11 @@ export default function App() {
   const role = isApp() ? undefined : (["merchant", "issuer", "bank"] as const).find((r) => hash.startsWith(`#/${r}`));
   if (hash.startsWith("#/stage") && !isApp()) return <Stage />;
   // A stage pane signs itself in as that role's demo user, so the projector view needs no clicks.
-  if (role && pane() && user?.role !== role && !autoFailed) {
+  const paneUser = role ? DEMO_USER[role] : !isApp() ? PANE_PAYER[pane() ?? ""] : undefined;
+  if (paneUser && pane() && (role ? user?.role !== role : user?.username !== paneUser) && !autoFailed) {
     if (!signingIn) {
       signingIn = true;
-      signIn(DEMO_USER[role], scenes.demo_password).then(setUser)
+      signIn(paneUser, scenes.demo_password).then(setUser)
         .catch(() => { autoFailed = true; rerender((n) => n + 1); }).finally(() => { signingIn = false; });
     }
     return null;

@@ -25,7 +25,7 @@ UPI shows you a name. Guided Trust Layer shows you <b>who vouches for that payee
 - [Architecture](#architecture)
 - [Repository layout](#repository-layout)
 - [Research: digital-arrest scams](#research-digital-arrest-scams)
-- [Run](#run) · [Android app](#android-app-apk-for-the-judges) · [21 demo scenarios](#the-21-demo-scenarios) · [Deploy](#deploy-online)
+- [Run](#run) · [Android app](#android-app-apk-for-the-judges) · [Call lock](#digital-arrest-call-lock) · [23 demo scenarios](#the-23-demo-scenarios) · [Deploy](#deploy-online)
 
 ---
 
@@ -139,10 +139,11 @@ Light and dark themes follow the phone. For a projector, open **`#/stage`**: the
 | App | URL | Demo user |
 |---|---|---|
 | Payer (mobile) | `#/` | asha, lakshmi (or no sign-in); sign in at `#/login` |
+| Trusted person (same payer app: requests appear on Home) | `#/` | ravi (for asha), meera (for lakshmi) |
 | Shop owner (incl. Money in → link bank account: every UPI payment from any app in one list, simulated Account Aggregator) | `#/merchant` | kirana, carpark, tiffin |
 | Issuer portal | `#/issuer` | bmta, acquirer, greenview |
 | Bank trust desk (incl. Intelligence: risk feed in, DPIP-style signals out, business case, AI case notes) | `#/bank` | bankadmin |
-| Stage view (projector) | `#/stage` | signs each pane in by itself |
+| Stage view (projector) | `#/stage` | signs each pane in by itself (payer = asha, Trusted person tab = ravi) |
 | Sandbox UPI | `#/sandbox` in a browser; its own launcher icon in the APK | no sign-in; demo PIN of your choice |
 
 All demo users share the test password in `seed/scenes.json` (`demo_password`). The home page has one-click "Open as demo user" buttons.
@@ -256,7 +257,36 @@ Between demo runs: the stage view's **Reset demo** button (or `backend/.venv/bin
 
 **Natural voice.** Verdicts are read aloud with the phone's own voice. For a natural human voice in Indian English, Hindi and Kannada (and the only voice in the Android app, whose web view has no speech), add `GTL_SARVAM_API_KEY=<key from sarvam.ai>` to `backend/.env` and restart the API. Optional: `GTL_SARVAM_SPEAKER` picks the voice. Only the verdict line is sent, never the payer's identity or location.
 
-## The 21 demo scenarios
+## Digital-arrest call lock
+
+Banking apps warn during a call, but the warning can be tapped past while the "officer" is still talking. This lock has no button on the payer's phone.
+
+**When it fires (rule R2a, `backend/app/engine.py`).** The payer is on a call, sharing the screen, or hung up less than 10 minutes ago. On top of that, one of these holds:
+- they said an officer, bank, police, CBI, RBI or court asked for the payment;
+- it is a first payment to this account *and* well above what they usually pay;
+- the call is a WhatsApp-style internet (VoIP) call, or the screen is being shared, and the payment is new or large.
+
+Lighter cases (new payee *or* a large amount on a normal call) still get the 30-second hold (R2).
+
+**What happens.** STOP, read aloud in English, Hindi or Kannada: no police, CBI or RBI officer asks for money on a call, and "digital arrest" does not exist. The payment stays locked until both of these are true:
+1. **The call has ended.** The Android app reads the phone's audio mode. This is metadata only: no audio and no phone permission. The server refuses to approve while the phone reports a call.
+2. **The trusted person approves** from their own account (`ravi`, `meera`). They see who, how much and why, and are told to call the payer first. They cannot approve while the payer is still on the call. A newly set trusted person can't release locks for 24 hours, so a scammer can't make the victim name the scammer.
+
+With no trusted person, the lock lifts 30 minutes after the call ends (`GTL_LOCK_COOLING_S`). Every step goes into the tamper-evident audit log, and the release goes into the signed payment envelope (`call_lock`), so a bank or the 1930 helpline can see the lock held.
+
+| Piece | Where |
+|---|---|
+| Rule and tests | `backend/app/engine.py` (R2a), `tests/test_engine.py` T05–T06, T19–T26 |
+| Lock, call state, approvals API | `backend/app/routers/lock.py`: `GET /api/locks/{id}`, `POST /api/locks/{id}/call-state`, `GET /api/approvals`, `POST /api/approvals/{id}` |
+| Enforcement | `backend/app/services/payments.py` (`CALL_ACTIVE`, `LOCK_ACTIVE`, `LOCK_DECLINED`, `AMOUNT_REQUIRED`) |
+| Android call sensing | `web/android/.../CallContextPlugin.java` (audio mode, last call end, Android 15+ screen recording), `web/src/lib/callctx.ts` |
+| Payer and trusted-person screens | `web/src/apps/customer/Lock.tsx` |
+
+Limits of the prototype: the server trusts the phone's call reports, so Play Integrity attestation is the next step. Kannada and Hindi wording needs a native-speaker check.
+
+---
+
+## The 23 demo scenarios
 
 On the payer app, the panel to the right of the phone runs each one for real through the API.
 
@@ -271,7 +301,7 @@ On the payer app, the panel to the right of the phone runs each one for real thr
 | 7 | QR asks more than you meant | Caution: amount |
 | 8 | Payee is not what you came for | Caution: category |
 | 9 | First payment to a new person | Not confirmed, extra confirm |
-| 10 | On a call, someone coaching you (Kannada) | Caution, 30 s hold enforced by the server, Ask someone |
+| 10 | On a call, someone coaching you (Kannada) | ₹25,000 to a new payee on a call: locked until the call ends and the trusted person approves |
 | 11 | "Scan to receive" money | Caution: you are SENDING |
 | 12 | Regular payee, new account | Caution hold: previous vs new account side by side |
 | 13 | Shop owner plate alert | Shop owner app: alert |
@@ -283,6 +313,8 @@ On the payer app, the panel to the right of the phone runs each one for real thr
 | 19 | New merchant, no payment history | Verified on the issuer's word |
 | 20 | No internet at the shop | Offline check against the saved, signed shop list |
 | 21 | Bank flags a mule account | Not confirmed; after the bank pushes its risk feed (Intelligence), Stop advised |
+| 22 | "CBI officer" on a WhatsApp video call | Locked: hang up, then Ravi (trusted person pane) approves or stops it |
+| 23 | "Hang up and pay now", 2 minutes later | Still locked: a call that ended under 10 minutes ago counts |
 
 Every check and payment is recorded with its evidence pack and audit trail (bank trust desk → Shop files: one file per shop with its checks, payments, owner and status; Network → Audit log).
 

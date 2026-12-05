@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { call, isApp, signed, type Lang, type Me } from "../../lib/api";
+import { call, isApp, pane, signed, type Lang, type Me } from "../../lib/api";
 import { cacheDirectory, cachedDirectory, continuity, outletHere, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
 import { Card, Mark, Tag } from "../../ui/kit";
+import { readCall } from "../../lib/callctx";
 import { type UpiReply } from "../../lib/upi";
 import { type Approved, EnvelopeView, History } from "./Envelope";
 import { HandoffStage, IntentStage, qrParam, ScanStage, TapStage, VerifyStage } from "./Flow";
 import HomeTab from "./HomeTab";
 import { t } from "./i18n";
 import { CHAPTERS, QRS, SCENARIOS, type Scenario, type Sensors } from "./scenarios";
+import { Approvals } from "./Lock";
 import Signal, { type CheckCtx, type Checked } from "./Signal";
 import { attachPayment, logActivity, type Look, Nearby, Settings } from "./Tabs";
 import "./customer.css";
@@ -16,7 +18,17 @@ import "./customer.css";
 type Tab = "home" | "history" | "shops" | "profile";
 // One payment, layer by layer: capture (scan/tap) → intent → verify → signal → hand-off to the UPI app → envelope.
 type Stage = "scan" | "tap" | "intent" | "verify" | "signal" | "handoff" | "receipt";
-const NO_SENSORS: Sensors = { call_active: false, screen_share: false, qr_from_image: false, collect_request: false };
+const NO_SENSORS: Sensors = { call_active: false, screen_share: false, qr_from_image: false, collect_request: false,
+                              voip_call: false, call_ended_2_min_ago: false, payer_said_an_officer_asked: false };
+
+/** Call state for the check: the Android app reads the phone's audio mode; on the web the demo panel stands in. */
+async function callContext(s: Sensors) {
+  const live = await readCall();
+  if (live) return { call_active: live.call_active, screen_share: live.screen_share, call_kind: live.call_kind, recent_call_s: live.recent_call_s };
+  return { call_active: s.call_active, screen_share: s.screen_share,
+           call_kind: s.call_active || s.call_ended_2_min_ago ? (s.voip_call ? "voip" : "cellular") : null,
+           recent_call_s: s.call_ended_2_min_ago && !s.call_active ? 120 : null };
+}
 
 export default function CustomerApp({ me }: { me: Me | null }) {
   const [lang, setLang] = useState<Lang>(me?.lang ?? "en");
@@ -31,6 +43,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   const [via, setVia] = useState<"scan" | "tap" | "typed">("scan");
   const [qr, setQr] = useState("");
   const [cat, setCat] = useState<string | null>(null);
+  const [authority, setAuthority] = useState(false);  // the payer said an officer / bank asked for this
   const [amt, setAmt] = useState("");
   const [job, setJob] = useState<Promise<Checked> | null>(null);
   const [res, setRes] = useState<Checked | null>(null);
@@ -54,9 +67,9 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   }, []);
 
   function home() { setStage(null); setRes(null); setPaid(null); setJob(null); setEnvelope(null); setScene(null); }
-  function start(kind: "scan" | "tap") { home(); setQr(""); setCat(null); setAmt(""); setVia(kind); setStage(kind); }
+  function start(kind: "scan" | "tap") { home(); setQr(""); setCat(null); setAuthority(false); setAmt(""); setVia(kind); setStage(kind); }
   // A typed UPI ID goes through the same check as a scanned QR, straight to "how much and what for".
-  function payId(id: string) { home(); setQr(`upi://pay?pa=${encodeURIComponent(id).replace("%40", "@")}&cu=INR`); setCat(null); setAmt(""); setVia("typed"); setStage("intent"); }
+  function payId(id: string) { home(); setQr(`upi://pay?pa=${encodeURIComponent(id).replace("%40", "@")}&cu=INR`); setCat(null); setAuthority(false); setAmt(""); setVia("typed"); setStage("intent"); }
 
   async function check(o: { qr: string; cat: string | null; amt: string; offline: boolean; lang: Lang; channel: "scan" | "tap" | "typed" }): Promise<Checked> {
     const pa = (qrParam(o.qr, "pa") ?? "").toLowerCase(), pn = qrParam(o.qr, "pn");  // UPI IDs are case-insensitive
@@ -70,8 +83,8 @@ export default function CustomerApp({ me }: { me: Me | null }) {
       const r = await signed<Checked>("/checks", {
         qr_raw: o.qr, channel: sensors.qr_from_image ? "image" : o.channel, amount_paise: paise, lang: o.lang,
         intent: o.cat || paise ? { category: o.cat, max_amount_paise: paise, direction: "pay" } : null,
-        context: { call_active: sensors.call_active, screen_share: sensors.screen_share, collect_request: sensors.collect_request,
-                   first_time_payee: firstTime ?? !paidBefore(pa) },
+        context: { collect_request: sensors.collect_request, first_time_payee: firstTime ?? !paidBefore(pa),
+                   ...await callContext(sensors), authority_claim: authority || !!sensors.payer_said_an_officer_asked },
         site: site(dir?.outlets ?? [], here, pa), continuity: cont,
       });
       logActivity({ check_id: r.check_id, at: r.issued_at, name: r.payee.display_name ?? pn ?? pa, state: r.signal.state, amount: r.amount_paise });
@@ -116,10 +129,10 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     // Inside the stage view the shop owner pane is already on screen; on its own, open it in a new tab.
     if (s.then === "merchant" && window === window.top) open("/?pane=merchant#/merchant", "_blank");
     if (s.then === "merchant" && !s.qr) { home(); setScene(s); return; }
-    home(); setScene(s);
+    home(); setScene({ ...s });  // a new object, so replaying the same scene runs its check again
     const o = { qr: s.qr ? QRS[s.qr] : "", cat: s.category ?? null, amt: s.rupees ? String(s.rupees) : "", offline: !!s.offline,
                 lang: s.lang ?? lang, channel: "scan" as const };
-    setQr(o.qr); setCat(o.cat); setAmt(o.amt); setOutlet(s.outlet ?? ""); setRegular(!!s.regular);
+    setQr(o.qr); setCat(o.cat); setAuthority(false); setAmt(o.amt); setOutlet(s.outlet ?? ""); setRegular(!!s.regular);
     setSensors({ ...NO_SENSORS, ...s.sensors }); setFirstTime(s.sensors?.first_time_payee ?? false);
     setLang(s.lang ?? me?.lang ?? "en");  // a Kannada scene must not leave the next scenes in Kannada
     setOffline(!!s.offline);
@@ -146,10 +159,11 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     .map((o) => ({ name: o.names.en, qr: `upi://pay?pa=${o.registered_pa[0]}&pn=${encodeURIComponent(o.names.en)}&cu=INR` }));
   const flow = stage === "scan" ? <ScanStage lang={lang} live={live} onClose={home} onCode={(q) => { setQr(q); setStage("intent"); }} />
     : stage === "tap" ? <TapStage lang={lang} live={live} onClose={home} onCode={(q) => { setQr(q); setStage("intent"); }} />
-    : stage === "intent" ? <IntentStage {...{ lang, qr, cat, setCat, amt, setAmt }} onBack={home}
+    : stage === "intent" ? <IntentStage {...{ lang, qr, cat, setCat, amt, setAmt, authority, setAuthority }} onBack={home}
                              onCheck={() => verify({ qr, cat, amt, offline, lang, channel: via })} />
     : stage === "verify" && job ? <VerifyStage lang={lang} pa={qrParam(qr, "pa") ?? ""} job={job} onResult={onResult} onBack={home} />
-    : stage === "signal" && res && ctx ? <div className="stage stage-in signal-stage"><Signal key={res.check_id} res={res} ctx={ctx} lang={lang} onBack={home} onApproved={(p) => approved(res, p)} /></div>
+    : stage === "signal" && res && ctx ? <div className="stage stage-in signal-stage"><Signal key={res.check_id} res={res} ctx={ctx} lang={lang} onBack={home} onApproved={(p) => approved(res, p)}
+        onRecheck={(a) => { setAmt(a); verify({ qr, cat, amt: a, offline, lang, channel: via }); }} /></div>
     : stage === "handoff" && paid ? <HandoffStage lang={lang} p={paid} auto={scene?.then?.slice(4)} onOutcome={outcome} />
     : stage === "receipt" && envelope ? <EnvelopeView id={envelope.id} fresh lang={lang} onClose={home} />
     : null;
@@ -169,6 +183,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                 </div>
               </header>
               <div className="tab-body" key={tab}>
+                {tab === "home" && <Approvals me={me} lang={lang} />}
                 {tab === "home" && <HomeTab me={me} lang={lang} onScan={() => start("scan")} onTap={() => start("tap")} onPayId={payId}
                                             onOpen={(id) => setEnvelope({ id, fresh: false })} onAll={() => setTab("history")} />}
                 {tab === "history" && <History lang={lang} onOpen={(id) => setEnvelope({ id, fresh: false })} />}
@@ -187,7 +202,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
         </div>
       </div>
 
-      <DemoPanel {...{ scene, play, outlet, setOutlet, sensors, setSensors, offline, setOffline, regular, setRegular, firstTime, setFirstTime, dir }} />
+      {pane() !== "ravi" && <DemoPanel {...{ scene, play, outlet, setOutlet, sensors, setSensors, offline, setOffline, regular, setRegular, firstTime, setFirstTime, dir }} />}
     </div>
   );
 }

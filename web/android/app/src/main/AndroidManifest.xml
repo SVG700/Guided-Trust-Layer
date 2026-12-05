@@ -65,6 +65,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Android 15+: know when this screen is being recorded or shared (screen-share coaching). Install-time, no prompt. -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
     <!-- Place check: is the payer inside a registered shop's circle? Worked out on the phone; only yes/no is sent. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

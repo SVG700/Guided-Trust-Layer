@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import { call, type Lang, type LockInfo, type Me } from "../../lib/api";
+import { canSenseCalls, watchCall } from "../../lib/callctx";
+import { rupees, when } from "../../lib/format";
+import { Icons } from "../../ui/Shell";
+import { t } from "./i18n";
+
+const FINAL = (l: LockInfo) => l.released || l.status === "declined";
+
+/** Polls a lock (payer) or the approvals list (trusted person) until it settles. */
+function usePoll<T>(path: string | null, every: number, stop: (v: T) => boolean, init: T) {
+  const [v, setV] = useState<T>(init);
+  useEffect(() => {
+    if (!path || stop(v)) return;
+    const id = setInterval(() => call<T>(path).then(setV).catch(() => {}), every);
+    return () => clearInterval(id);
+  }, [path, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [v, setV] as const;
+}
+
+/** The payer's side of the R2a lock: hang up, then the trusted person decides. No override button exists. */
+export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
+  lock: LockInfo; lang: Lang; busy: boolean; onPay: () => void; onBack: () => void;
+}) {
+  const [lock, setLock] = usePoll<LockInfo>(`/locks/${first.lock_id}`, 2000, FINAL, first);
+  const report = (call_active: boolean, screen_share = false, source = "phone") =>
+    call<LockInfo>(`/locks/${lock.lock_id}/call-state`, { call_active, screen_share, source }).then(setLock).catch(() => {});
+  // Android: the phone's own call state moves the lock. In a browser the demo button stands in for it.
+  useEffect(() => watchCall((c) => report(c.call_active, c.screen_share)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const who = lock.contact?.display_name;
+  const onCall = lock.status === "on_call";
+  const steps: [string, "done" | "now" | "todo"][] = [
+    [t(lang, "lockHangUp"), onCall ? "now" : "done"],
+    [lock.contact ? `${t(lang, "lockWait")}: ${who}` : `${t(lang, "lockCooling")}${lock.release_at ? ` · ${when(lock.release_at)}` : ""}`,
+     onCall ? "todo" : FINAL(lock) ? "done" : "now"],
+  ];
+  return (
+    <div className="stack lock-panel" aria-live="polite">
+      <p className="eyebrow">{Icons.shield} {t(lang, "lockTitle")}</p>
+      <ol className="lock-steps">
+        {steps.map(([label, st], i) => <li key={i} className={st}><span>{st === "done" ? "✓" : i + 1}</span>{label}</li>)}
+      </ol>
+      {lock.status === "declined" && <p className="notice bad" role="alert">{t(lang, "lockNo")}{lock.note ? `: "${lock.note}"` : ""}</p>}
+      {lock.released && <p className="notice ok">{t(lang, "lockOk")}</p>}
+      <button className="btn ink lg block" onClick={onBack}>{t(lang, "dontPay")}</button>
+      {onCall && !canSenseCalls() && <>
+        <button className="btn block" onClick={() => report(false, false, "demo")}>{t(lang, "iHungUp")}</button>
+        <p className="tiny faint" style={{ textAlign: "center" }}>Demo button: the Android app senses the call ending itself.</p>
+      </>}
+      {lock.released
+        ? <button className="btn block" disabled={busy} onClick={onPay}>{t(lang, "continue")}</button>
+        : lock.status !== "declined" && <p className="tiny faint" style={{ textAlign: "center" }}>{t(lang, "lockNoButton")}</p>}
+    </div>
+  );
+}
+
+/** The trusted person's side: requests from the people who named me, with Approve only once they are off the call. */
+export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
+  const [list, setList] = usePoll<{ approvals: LockInfo[] }>(me ? "/approvals" : null, 2500, () => false, { approvals: [] });
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => { if (me) call<{ approvals: LockInfo[] }>("/approvals").then(setList).catch(() => {}); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!me || !list.approvals.length) return null;
+  async function decide(id: string, decision: "approve" | "decline") {
+    setErr("");
+    try {
+      await call(`/approvals/${id}`, { decision, note });
+      setNote(""); setList(await call("/approvals"));
+    } catch (e: any) { setErr(e.message); }
+  }
+  return (
+    <div className="stack" style={{ marginBottom: 16 }}>
+      {list.approvals.map((a) => {
+        const name = a.payer?.display_name ?? "Someone";
+        const open = a.status === "on_call" || a.status === "waiting_contact";
+        return (
+          <section key={a.lock_id} className={`card tight approval ${open ? "open" : ""}`} aria-live="polite">
+            <p className="eyebrow">{Icons.shield} {open ? `${name} needs your OK` : `You said ${a.status === "approved" ? "yes" : "stop"}`}</p>
+            <p className="display d-md num" style={{ margin: "6px 0" }}>{rupees(a.amount_paise)}</p>
+            <p className="small">to <b>{a.payee.display_name ?? a.payee.vpa}</b> <span className="mono faint">{a.payee.vpa}</span></p>
+            <p className="tiny muted" style={{ marginTop: 6 }}>{why(a)}</p>
+            {a.status === "on_call" && <p className="notice bad" style={{ marginTop: 10 }}>{name} is still on the call. Call them yourself now.
+              Police, CBI and RBI never ask for money on a call; "digital arrest" does not exist.</p>}
+            {a.status === "waiting_contact" && (
+              <div className="stack" style={{ marginTop: 10 }}>
+                <p className="notice warn">Call {name} yourself before you decide. Approve only if you know this payment.</p>
+                <label className="field">Note for them (optional)
+                  <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
+                <button className="btn ink block" onClick={() => decide(a.lock_id, "decline")}>Stop this payment</button>
+                <button className="btn block" onClick={() => decide(a.lock_id, "approve")}>I checked. Let them pay</button>
+              </div>
+            )}
+            {a.status === "on_call" && <button className="btn ink block" style={{ marginTop: 10 }} onClick={() => decide(a.lock_id, "decline")}>Stop this payment</button>}
+            <p className="tiny faint" style={{ marginTop: 8 }}>{when(a.created_at)}</p>
+          </section>
+        );
+      })}
+      {err && <p className="notice bad" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+function why(a: LockInfo) {
+  const r = a.reasons, c = (a.context ?? {}) as Record<string, unknown>;
+  const bits = [
+    r.includes("AUTHORITY_CLAIM") && "they said an officer asked",
+    c.call_kind === "voip" ? "on a WhatsApp-style internet call" : r.includes("COACHING_CALL") && "on a phone call",
+    r.includes("CALL_RECENTLY_ENDED") && "a call had just ended",
+    r.includes("COACHING_SCREEN_SHARE") && "their screen was being shared",
+    r.includes("FIRST_TIME_PAYEE") && "first payment to this account",
+    r.includes("HIGH_AMOUNT") && "much more than they usually pay",
+  ].filter(Boolean);
+  return `Locked because: ${bits.join(", ")}.`;
+}

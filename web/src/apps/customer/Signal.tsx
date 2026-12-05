@@ -4,7 +4,9 @@ import { rupees, when } from "../../lib/format";
 import { speak, stopSpeaking, type Spoken } from "../../lib/voice";
 import { Icons } from "../../ui/Shell";
 import { Sheet, Tag, TrustBadge } from "../../ui/kit";
+import { readCall } from "../../lib/callctx";
 import { t } from "./i18n";
+import { CallLockPanel } from "./Lock";
 
 export type Checked = CheckResult & { sigOk: boolean | null; offline?: boolean };
 export interface CheckCtx { outletId: string; previousVpa: string | null; trustedContact: string }
@@ -12,8 +14,9 @@ export interface CheckCtx { outletId: string; previousVpa: string | null; truste
 const SIGN = { absent: "No UPI signature on this QR", present_format_valid: "UPI signature present (not checkable by apps like this)",
                present_malformed: "UPI signature is malformed" } as const;
 
-export default function Signal({ res, ctx, lang, onBack, onApproved }: {
+export default function Signal({ res, ctx, lang, onBack, onApproved, onRecheck }: {
   res: Checked; ctx: CheckCtx; lang: Lang; onBack: () => void; onApproved: (payment: any) => void;
+  onRecheck: (rupees: string) => void;
 }) {
   const { signal, text, payee, parsed } = res;
   const warn = signal.state === "CAUTION" || signal.state === "STOP_ADVISED";
@@ -45,8 +48,11 @@ export default function Signal({ res, ctx, lang, onBack, onApproved }: {
     try {
       const paise = res.amount_paise ?? Math.round(parseFloat(amount) * 100);
       if (!paise || paise <= 0) throw new Error("Enter the amount you mean to pay");
+      if (res.amount_paise == null) return onRecheck(String(paise / 100));  // the rules must see the amount (a high one can lock)
+      const live = await readCall();  // a call lock needs the phone off the call at this moment
       const p = await signed("/checks/" + res.check_id + "/approve",
-        { amount_paise: paise, hold_outcome: res.hold_until ? (holdOutcome ?? "waited") : null });
+        { amount_paise: paise, hold_outcome: res.hold_until ? (holdOutcome ?? "waited") : null,
+          call_active: live?.call_active ?? false, screen_share: live?.screen_share ?? false });
       onApproved(p);
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
@@ -82,7 +88,9 @@ export default function Signal({ res, ctx, lang, onBack, onApproved }: {
         )}
         {err && <p className="notice bad" role="alert">{err}</p>}
 
-        {warn ? (
+        {res.lock ? (
+          <CallLockPanel lock={res.lock} lang={lang} busy={busy} onPay={approve} onBack={onBack} />
+        ) : warn ? (
           <div className="stack">
             <button className="btn ink lg block" onClick={onBack}>{t(lang, "dontPay")}</button>
             {res.hold_until && (

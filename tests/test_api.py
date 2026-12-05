@@ -84,10 +84,53 @@ def test_09_first_time_payee_large():
 
 
 def test_10_coached_payment_hold_enforced():
-    r = chk("senior_call", context={"call_active": True, "first_time_payee": True}, lang="kn")
+    r = chk("street_chai", amount_paise=300000, context={"call_active": True, "first_time_payee": True}, lang="kn")
     assert sig(r) == ("CAUTION", "R2") and r["text"]["headline"] == "ಎಚ್ಚರಿಕೆ" and r["hold_until"]
     p = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": r["amount_paise"]})
     assert p.status_code == 409 and p.json()["error"]["code"] == "HOLD_ACTIVE"
+
+
+def test_10b_call_lock_released_only_by_trusted_person():
+    me, meera = login("lakshmi"), login("meera")
+    r = chk("senior_call", me, context={"call_active": True, "first_time_payee": True}, lang="kn")
+    assert sig(r) == ("STOP_ADVISED", "R2a") and r["lock"]["status"] == "on_call"
+    assert "Meera" in r["text"]["line"]
+    lid, approve = r["lock"]["lock_id"], lambda **k: c.post(f"/api/checks/{r['check_id']}/approve", headers=me,
+                                                           json={"amount_paise": r["amount_paise"], **k})
+    code = lambda resp: resp.json()["error"]["code"]
+    assert code(approve(call_active=True)) == "CALL_ACTIVE"
+    assert code(approve()) == "LOCK_ACTIVE"
+    assert c.post(f"/api/approvals/{lid}", headers=me, json={"decision": "approve"}).status_code == 403  # not by the payer
+    assert code(c.post(f"/api/approvals/{lid}", headers=meera, json={"decision": "approve"})) == "STILL_ON_CALL"
+    assert c.post(f"/api/locks/{lid}/call-state", headers=me, json={"call_active": False}).json()["status"] == "waiting_contact"
+    assert [a["lock_id"] for a in c.get("/api/approvals", headers=meera).json()["approvals"]][0] == lid
+    assert code(approve()) == "LOCK_ACTIVE"
+    assert c.post(f"/api/approvals/{lid}", headers=meera, json={"decision": "approve"}).json()["status"] == "approved"
+    p = approve()
+    assert p.status_code == 200, p.text
+    env = p.json()["result"]["envelope"]
+    assert env["hold_outcome"] == "contact_approved" and env["call_lock"]["status"] == "approved"
+
+
+def test_10c_call_lock_declined_and_no_contact_cooling():
+    me, ravi = login("asha"), login("ravi")
+    r = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})
+    lid = r["lock"]["lock_id"]
+    c.post(f"/api/locks/{lid}/call-state", headers=me, json={"call_active": False})
+    assert c.post(f"/api/approvals/{lid}", headers=ravi, json={"decision": "decline"}).json()["status"] == "declined"
+    p = c.post(f"/api/checks/{r['check_id']}/approve", headers=me, json={"amount_paise": r["amount_paise"]})
+    assert p.json()["error"]["code"] == "LOCK_DECLINED"
+    # anonymous payer: nobody to ask, so a long cooling-off after the call ends
+    r = chk("cbi_safe_account", context={"call_active": True, "call_kind": "voip"})
+    assert r["lock"]["contact"] is None and "NO_ACCOUNT" in r["signal"]["reasons"] and "minutes" in r["text"]["line"]
+    s = c.post(f"/api/locks/{r['lock']['lock_id']}/call-state", json={"call_active": False}).json()
+    assert s["status"] == "cooling" and s["release_at"] and not s["released"]
+
+
+def test_10d_amount_required_before_approval():
+    r = chk("street_chai")
+    p = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": 5000})
+    assert p.json()["error"]["code"] == "AMOUNT_REQUIRED"
 
 
 def test_11_collect_request_deception():

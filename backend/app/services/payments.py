@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session as DB
 
 from .. import audit
 from ..config import ENVELOPE_TTL_S, HOLD_S
-from ..models import Check, Payment, PspEvent, now
+from ..models import CallLock, Check, Payment, PspEvent, now
+from ..routers.lock import released_at
 from ..signing import load_or_create, public_b64, sign, verify
 
 PSP_KEY_ID = "mockpsp-1"
@@ -20,12 +21,26 @@ def iso(d) -> str:
     return d.replace(microsecond=0).isoformat() + "Z"
 
 
-def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_outcome: str | None) -> Payment:
+def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_outcome: str | None,
+           on_call: bool = False) -> Payment:
     """Approve a checked payment. Change control: amount and payee come only from the signed check."""
     t = now()
-    if (t - check.created_at).total_seconds() > ENVELOPE_TTL_S:
+    lock = None
+    if check.signal["action"] == "LOCK_OFF_CALL":  # R2a: no override on the payer's phone
+        lock = db.query(CallLock).filter_by(check_id=check.id).first()
+        if on_call:
+            raise HTTPException(409, "CALL_ACTIVE: hang up first. Nobody genuine asks for money on a call")
+        if lock is None or lock.status == "declined":
+            raise HTTPException(409, "LOCK_DECLINED: your trusted person said stop")
+        if released_at(lock) is None:
+            raise HTTPException(409, f"LOCK_ACTIVE: {lock.status}")
+        hold_outcome = "contact_approved" if lock.status == "approved" else "cooled_off"
+    start = released_at(lock) if lock else check.created_at  # a lock may outlast the check's 5 minutes
+    if (t - start).total_seconds() > ENVELOPE_TTL_S:
         raise HTTPException(409, "CHECK_EXPIRED: scan again")
-    if check.amount_paise and amount_paise != check.amount_paise:
+    if not check.amount_paise:  # the decision never saw an amount: a high one could slip past the call lock
+        raise HTTPException(409, "AMOUNT_REQUIRED: check again with the amount")
+    if amount_paise != check.amount_paise:
         raise HTTPException(409, "CHANGE_VOIDS_APPROVAL: amount differs from what was checked")
     if check.signal["action"].startswith("HOLD") and (t - check.created_at).total_seconds() < HOLD_S:
         raise HTTPException(409, "HOLD_ACTIVE: wait for the cooling-off to finish")
@@ -42,7 +57,11 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
                      "identity_level": check.payee.get("identity_level")},
            "amount_paise": amount_paise, "currency": "INR", "direction": "SENDING", "tr": tr,
            "intent": check.inputs.get("intent"), "signal": check.signal, "user_override": override,
-           "hold_outcome": hold_outcome, "qr_raw_sha256": hashlib.sha256(check.qr_raw.encode()).hexdigest()}
+           "hold_outcome": hold_outcome,
+           "call_lock": lock and {"lock_id": lock.id, "status": lock.status, "contact_user_id": lock.contact_user_id,
+                                  "call_ended_at": lock.call_ended_at and iso(lock.call_ended_at),
+                                  "released_at": iso(released_at(lock))},
+           "qr_raw_sha256": hashlib.sha256(check.qr_raw.encode()).hexdigest()}
     p = Payment(check_id=check.id, user_id=user_id, vpa=check.parsed["pa"], amount_paise=amount_paise, tr=tr,
                 envelope=env, envelope_sig=sign(load_or_create("srv-1"), env), nonce=nonce,
                 expires_at=t + timedelta(seconds=ENVELOPE_TTL_S), user_override=override, hold_outcome=hold_outcome)

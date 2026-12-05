@@ -8,15 +8,18 @@ import { Mark, Toaster, toast } from "./ui/kit";
 const PANES = [
   { key: "bank", tab: "Bank", title: "Bank trust desk", src: "/?pane=bank#/bank" },
   { key: "merchant", tab: "Shop owner", title: "Campus Car Park (owner)", src: "/?pane=merchant#/merchant" },
+  { key: "contact", tab: "Trusted person", title: "Ravi, Asha's brother: the only one who can release her call lock", src: "/?pane=ravi#/" },
   { key: "issuer", tab: "Issuer", title: "Beeri Market Traders' Assn. (vouches for Anna's Tiffin)", src: "/?pane=issuer#/issuer" },
 ];
-const LOOPS: [number, string][] = [[1, "Verified shop"], [2, "Swapped sticker"], [21, "Mule account"], [10, "Coached senior (ಕನ್ನಡ)"], [4, "Revoked shop"]];
-// What the audience should look at for each headline moment, and which side pane shows it (0 shop owner, 1 issuer).
+const LOOPS: [number, string][] = [[1, "Verified shop"], [2, "Swapped sticker"], [21, "Mule account"], [22, "'CBI' video call: lock"], [10, "Coached senior (ಕನ್ನಡ)"], [4, "Revoked shop"]];
+// What the audience should look at for each headline moment, and which side pane shows it (0 shop owner, 1 trusted person, 2 issuer).
 const CUE: Record<number, [string, number?]> = {
-  1: ["Payer: VERIFIED, and the name of the association that vouches for this shop. Try it: Issuer → Anna's Tiffin → Revoke, then run it again.", 1],
+  1: ["Payer: VERIFIED, and the name of the association that vouches for this shop. Try it: Issuer → Anna's Tiffin → Revoke, then run it again.", 2],
   2: ["Payer: CAUTION, this QR is not registered at this counter. Shop owner: warned in the same minute.", 0],
   21: ["Payer: NOT CONFIRMED, nobody knows this UPI ID. Now Bank → Intelligence → Push, and run it again: STOP before the PIN."],
-  10: ["Payer: Kannada screen and voice, and a 30-second hold the server enforces. Nobody on the call can skip it."],
+  10: ["Payer: Kannada screen and voice. ₹25,000 to a new payee during a call: locked, with no Pay button. Hang up, then Ravi decides.", 1],
+  22: ["Payer: STOP, locked. Tap 'I have hung up'. Trusted person: Ravi sees the request and decides. Only then does Pay appear.", 1],
+  23: ["'Hang up and pay now': the call ended 2 minutes ago, and the lock still holds.", 1],
   4: ["Payer: STOP ADVISED. Its issuer withdrew this shop, so every payment app sees it on the next scan."],
   13: ["Shop owner: the plate alert lands within seconds.", 0],
   14: ["Shop owner → Money in → check the screenshot's amount: no credit found.", 0],

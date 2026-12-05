@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from .db import Base, engine
-from .routers import auth, bank, customer, intel, issuer, merchant, sandbox
+from .routers import auth, bank, customer, lock, intel, issuer, merchant, sandbox
 from .security import security_middleware
 from .upi import ParseError
 
@@ -25,7 +25,7 @@ app.middleware("http")(security_middleware)
 # Auth is a Bearer header (no cookies), so no credentialed CORS is needed.
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("GTL_CORS", "http://localhost,https://localhost,capacitor://localhost").split(","),
                    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type", "X-Sandbox-Token"])
-for r in (auth, customer, merchant, issuer, bank, intel, sandbox):
+for r in (auth, customer, lock, merchant, issuer, bank, intel, sandbox):
     app.include_router(r.router)
 
 

@@ -95,7 +95,17 @@ SECURITY_HEADERS = {
 async def security_middleware(request: Request, call_next):
     ip = request.client.host if request.client else "?"
     login = request.url.path.endswith("/auth/login")
-    if request.url.path.startswith("/api") and rate_limited(f"{ip}:{'login' if login else 'api'}", LOGIN_LIMIT_PER_MIN if login else RATE_LIMIT_PER_MIN):
+    # Signed-in calls are limited per session (several apps behind one Wi-Fi or proxy share an IP); logins per IP.
+    auth = request.headers.get("authorization", "")
+    # Made-up tokens still share a per-IP ceiling (5x), so they cannot buy unlimited fresh buckets.
+    if not request.url.path.startswith("/api"):
+        over = False
+    elif auth.startswith("Bearer ") and not login:
+        over = rate_limited(f"{ip}:authed", 5 * RATE_LIMIT_PER_MIN) or \
+            rate_limited("tok:" + hashlib.sha256(auth.encode()).hexdigest()[:16], RATE_LIMIT_PER_MIN)
+    else:
+        over = rate_limited(f"{ip}:{'login' if login else 'api'}", LOGIN_LIMIT_PER_MIN if login else RATE_LIMIT_PER_MIN)
+    if over:
         from fastapi.responses import JSONResponse
         return JSONResponse({"error": {"code": "RATE_LIMITED", "detail": "too many requests"}}, status_code=429)
     resp = await call_next(request)

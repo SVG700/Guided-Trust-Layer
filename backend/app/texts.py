@@ -46,6 +46,12 @@ LINE = {
     "call_new_payee": {"en": "You are on a call and paying someone new. Take a moment. Banks never ask for payment or PIN on a call.",
                        "kn": "ನೀವು ಕರೆಯಲ್ಲಿದ್ದೀರಿ, ಹೊಸಬರಿಗೆ ಪಾವತಿಸುತ್ತಿದ್ದೀರಿ. ಸ್ವಲ್ಪ ಸಮಯ ತೆಗೆದುಕೊಳ್ಳಿ. ಬ್ಯಾಂಕ್ ಕರೆಯಲ್ಲಿ ಹಣ ಅಥವಾ PIN ಕೇಳುವುದಿಲ್ಲ.",
                        "hi": "आप कॉल पर हैं और किसी नए को भुगतान कर रहे हैं। थोड़ा रुकिए। बैंक कॉल पर कभी पैसे या PIN नहीं माँगता।"},
+    "call_lock": {"en": "Stop. No police, CBI, RBI or court officer ever asks for money on a call. 'Digital arrest' does not exist. Hang up. This payment stays locked until {contact} says it is OK.",
+                  "kn": "ನಿಲ್ಲಿ. ಪೊಲೀಸ್, CBI, RBI ಅಥವಾ ನ್ಯಾಯಾಲಯದ ಯಾವ ಅಧಿಕಾರಿಯೂ ಕರೆಯಲ್ಲಿ ಹಣ ಕೇಳುವುದಿಲ್ಲ. 'ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್' ಎಂಬುದೇ ಇಲ್ಲ. ಕರೆ ಕಡಿತಗೊಳಿಸಿ. {contact} ಸರಿ ಎನ್ನುವವರೆಗೆ ಈ ಪಾವತಿ ತಡೆಹಿಡಿಯಲಾಗಿದೆ.",
+                  "hi": "रुकिए। पुलिस, CBI, RBI या कोर्ट का कोई अधिकारी कॉल पर कभी पैसे नहीं माँगता। 'डिजिटल अरेस्ट' जैसा कुछ नहीं होता। कॉल काटिए। यह भुगतान तब तक रुका है जब तक {contact} हाँ नहीं कहते।"},
+    "call_lock_wait": {"en": "Stop. No police, CBI, RBI or court officer ever asks for money on a call. 'Digital arrest' does not exist. Hang up. This payment stays locked for {mins} minutes after the call ends.",
+                       "kn": "ನಿಲ್ಲಿ. ಪೊಲೀಸ್, CBI, RBI ಅಥವಾ ನ್ಯಾಯಾಲಯದ ಯಾವ ಅಧಿಕಾರಿಯೂ ಕರೆಯಲ್ಲಿ ಹಣ ಕೇಳುವುದಿಲ್ಲ. 'ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್' ಎಂಬುದೇ ಇಲ್ಲ. ಕರೆ ಕಡಿತಗೊಳಿಸಿ. ಕರೆ ಮುಗಿದ ನಂತರ {mins} ನಿಮಿಷ ಈ ಪಾವತಿ ತಡೆಹಿಡಿಯಲಾಗಿದೆ.",
+                       "hi": "रुकिए। पुलिस, CBI, RBI या कोर्ट का कोई अधिकारी कॉल पर कभी पैसे नहीं माँगता। 'डिजिटल अरेस्ट' जैसा कुछ नहीं होता। कॉल काटिए। कॉल खत्म होने के बाद {mins} मिनट तक यह भुगतान रुका रहेगा।"},
     "account_changed": {"en": "This is not the account you usually pay. Please check with them directly first.",
                         "kn": "ನೀವು ಸಾಮಾನ್ಯವಾಗಿ ಪಾವತಿಸುವ ಖಾತೆ ಇದಲ್ಲ. ಮೊದಲು ಅವರನ್ನೇ ನೇರವಾಗಿ ಕೇಳಿ.",
                         "hi": "यह वह खाता नहीं है जिसमें आप आमतौर पर भुगतान करते हैं। पहले उनसे सीधे पूछ लें।"},
@@ -72,13 +78,16 @@ def rupees(paise: int | None) -> str:
     return f"{r:,}" + (f".{p:02d}" if p else "")
 
 
-def render(state, action, reasons, lang, payee_name, issuer_name, amount_paise, intent, payee_category, elsewhere=None):
+def render(state, action, reasons, lang, payee_name, issuer_name, amount_paise, intent, payee_category, elsewhere=None,
+           contact=None, cooling_mins=30):
     lang = lang if lang in ("en", "kn", "hi") else "en"
     cat = lambda c: CATEGORY.get(c, {}).get(lang, c or "")
     if action == "ADVISE_STOP":
         key = "stop" if "REVOKED" in reasons else "stop_risk" if "BANK_RISK_FLAG" in reasons else "stop_flag"
     elif action == "HOLD_CONFIRM_CHANGE":
         key = "account_changed"
+    elif action == "LOCK_OFF_CALL":
+        key = "call_lock" if contact else "call_lock_wait"
     elif action == "HOLD_ASK_SOMEONE":
         key = "call_new_payee"
     elif action == "CONFIRM_PLACE":
@@ -94,7 +103,8 @@ def render(state, action, reasons, lang, payee_name, issuer_name, amount_paise, 
         key = "retired" if "DESTINATION_RETIRED" in reasons else "stale" if "STALE_STATUS" in reasons else "unverified"
     line = LINE[key][lang].format(
         issuer=issuer_name or "", elsewhere=elsewhere or "", payee=payee_name or "", amt=rupees(amount_paise), category=cat(payee_category),
-        intent=cat(intent.category) if intent else "", said=rupees(intent.max_amount_paise) if intent else "")
+        intent=cat(intent.category) if intent else "", said=rupees(intent.max_amount_paise) if intent else "",
+        contact=contact or "", mins=cooling_mins)
     direction = DIRECTION[lang].format(amt=rupees(amount_paise)) if amount_paise else DIRECTION_ANY[lang]
     voice = " ".join(x for x in (payee_name and key != "retired" and f"{payee_name}.", line, "" if key == "receive_trick" else direction + ".") if x)
     return {"lang": lang, "headline": STATE[state][lang], "line": line, "direction": direction, "voice_line": voice}

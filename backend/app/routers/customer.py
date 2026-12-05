@@ -19,6 +19,7 @@ from ..security import current_user
 from .. import config
 from ..services import evidence, notify
 from . import intel
+from . import lock as call_lock
 from ..services import intent as intent_svc
 from ..services import payments, tts
 from ..services.registry import directory, issuer_summary, lookup, outlet_summary, public_record
@@ -40,6 +41,9 @@ class ContextIn(Strict):
     qr_from_image: bool = False
     collect_request: bool = False
     typical_amount_paise: int = Field(50_000, gt=0)
+    call_kind: Literal["cellular", "voip"] | None = None  # from the phone's audio mode: metadata only, never audio
+    recent_call_s: int | None = Field(None, ge=0, le=86_400)  # seconds since the last call ended
+    authority_claim: bool = False  # the payer said police / CBI / RBI / court asked for this
 
 
 class SiteIn(Strict):  # two booleans computed on the phone; location never reaches the server
@@ -104,7 +108,10 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
         first_time_payee=req.context.first_time_payee, collect_request=req.context.collect_request,
         receive_lure=q.receive_lure, typical_amount_paise=req.context.typical_amount_paise,
         known_payee_changed=changed, change_confirmed_by_issuer=confirmed,
-        msid_mismatch="MSID_MISMATCH" in lk.reasons))
+        msid_mismatch="MSID_MISMATCH" in lk.reasons, call_kind=req.context.call_kind,
+        recent_call_s=req.context.recent_call_s, authority_claim=req.context.authority_claim))
+    locked = d.action == "LOCK_OFF_CALL"
+    contact, no_contact = call_lock.contact_for(db, user) if locked else (None, None)
 
     sign_reason = {"absent": "SIGN_ABSENT", "present_format_valid": "SIGN_PRESENT_UNCHECKED",
                    "present_malformed": "SIGN_MALFORMED"}[q.sign_status]
@@ -124,7 +131,10 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
                                               "plate": lk.credential.payload.get("plate"),
                                               "revoked_reason": lk.credential.revoked_reason}}
     text = texts.render(d.state, d.action, reasons, req.lang, name, issuer and issuer.name, amount, intent, category,
-                        elsewhere=lk.outlet.names.get(req.lang, lk.outlet.names["en"]) if elsewhere else None)
+                        elsewhere=lk.outlet.names.get(req.lang, lk.outlet.names["en"]) if elsewhere else None,
+                        contact=contact and contact.display_name, cooling_mins=config.LOCK_COOLING_S // 60)
+    if no_contact:
+        reasons.append(no_contact)
     signal = {"state": d.state, "action": d.action, "rule_id": d.rule_id, "reasons": reasons}
     parsed = {k: getattr(q, k) for k in ("pa", "pn", "mc", "tr", "tn", "cu", "mode", "mode_label", "orgid",
                                         "mid", "msid", "mtid", "sign_status")}
@@ -134,11 +144,13 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
     db.add(row)
     db.flush()
     audit.record(db, user.id if user else "anonymous", "check.created", row.id, {"vpa": q.pa, "state": d.state, "rule": d.rule_id})
+    lock = locked and call_lock.open_lock(db, row, user, contact, req.context.call_active or req.context.screen_share)
     db.commit()
     return signed({"check_id": row.id, "verify_id": row.id, "issued_at": row.created_at.isoformat() + "Z",
                    "simulated": True, "amount_paise": amount, "direction": "SENDING", "parsed": parsed,
                    "payee": payee, "signal": signal, "text": text,
-                   "hold_until": (row.created_at + timedelta(seconds=30)).isoformat() + "Z" if d.action.startswith("HOLD") else None})
+                   "hold_until": (row.created_at + timedelta(seconds=30)).isoformat() + "Z" if d.action.startswith("HOLD") else None,
+                   "lock": call_lock.lock_dict(db, lock) if lock else None})
 
 
 class IntentText(Strict):
@@ -153,6 +165,8 @@ def parse_intent(req: IntentText):
 class ApproveIn(Strict):
     amount_paise: int = Field(gt=0, le=10_000_000_00)
     hold_outcome: Literal["waited", "asked_ok", "asked_stop", "skipped"] | None = None
+    call_active: bool = False  # the phone's call state at the moment of approval: a call lock needs both False
+    screen_share: bool = False
 
 
 @router.post("/checks/{check_id}/approve")
@@ -160,7 +174,8 @@ def approve(check_id: str, req: ApproveIn, db: DB = Depends(get_db), user: User 
     c = db.get(Check, check_id) or _404()
     if c.user_id and (not user or user.id != c.user_id):
         raise HTTPException(403, "not your check")
-    p = payments.create(db, c, user and user.id, req.amount_paise, req.hold_outcome)
+    p = payments.create(db, c, user and user.id, req.amount_paise, req.hold_outcome,
+                        on_call=req.call_active or req.screen_share)
     db.commit()
     return signed({"payment_id": p.id, "envelope": p.envelope, "envelope_sig": p.envelope_sig,
                    "upi_deeplink": payments.upi_deeplink(p), "simulated": True})

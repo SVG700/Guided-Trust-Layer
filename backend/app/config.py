@@ -22,6 +22,8 @@ for _p in ("postgres://", "postgresql://"):  # Supabase/Render hand out plain UR
 SESSION_HOURS = int(os.getenv("GTL_SESSION_HOURS", "12"))
 ENVELOPE_TTL_S = 300
 HOLD_S = 30
+LOCK_COOLING_S = int(os.getenv("GTL_LOCK_COOLING_S", "1800"))  # call lock with no trusted person: wait this long after hanging up
+CONTACT_CHANGE_S = 24 * 3600  # a newly set trusted person can release locks only after this
 RATE_LIMIT_PER_MIN = int(os.getenv("GTL_RATE_LIMIT_PER_MIN", "120"))
 LOGIN_LIMIT_PER_MIN = int(os.getenv("GTL_LOGIN_LIMIT_PER_MIN", "10"))
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")  # optional: LLM intent parsing; regex fallback otherwise

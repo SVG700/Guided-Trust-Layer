@@ -4,6 +4,7 @@ import type { Lang } from "../../lib/api";
 // Kannada and Hindi need a native-speaker review before any real use.
 const T = {
   en: {
+    officerAsked: "An officer or bank asked me to pay", lockTitle: "Payment locked", lockHangUp: "Hang up the call", lockWait: "Waiting for your trusted person", lockCooling: "Cooling off after the call", lockOk: "Unlocked. You may pay now", lockNo: "Your trusted person said stop", iHungUp: "I have hung up", lockNoButton: "No button here can unlock this.",
     home: "Home", history: "History", shops: "Shops", profile: "Profile", scanPay: "Scan & Pay", tapPay: "Tap to Pay", balance: "Bank balance", recent: "Recent payments", report: "Report a problem", pointCamera: "Point at the QR", holdNear: "Hold near the shop's tag", verifying: "Checking this payee", opening: "Opening your UPI app", done: "Done",
     pay: "Pay", nearby: "Nearby", activity: "Activity", settings: "Settings",
     hello: "Check before you pay", scan: "Scan QR", demoQr: "Demo QR", pick: "Pick a QR",
@@ -15,6 +16,7 @@ const T = {
     nearbyTitle: "Verified shops nearby", useLocation: "Use my location", offline: "Offline",
   },
   kn: {
+    officerAsked: "ಅಧಿಕಾರಿ ಅಥವಾ ಬ್ಯಾಂಕ್ ಪಾವತಿಸಲು ಹೇಳಿದರು", lockTitle: "ಪಾವತಿ ತಡೆಹಿಡಿಯಲಾಗಿದೆ", lockHangUp: "ಕರೆ ಕಡಿತಗೊಳಿಸಿ", lockWait: "ನಿಮ್ಮ ನಂಬಿಕೆಯ ವ್ಯಕ್ತಿಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ", lockCooling: "ಕರೆಯ ನಂತರ ಕಾಯುವ ಸಮಯ", lockOk: "ತೆರೆಯಲಾಗಿದೆ. ಈಗ ಪಾವತಿಸಬಹುದು", lockNo: "ನಿಮ್ಮ ನಂಬಿಕೆಯ ವ್ಯಕ್ತಿ ಬೇಡ ಎಂದರು", iHungUp: "ನಾನು ಕರೆ ಕಡಿತಗೊಳಿಸಿದ್ದೇನೆ", lockNoButton: "ಇಲ್ಲಿನ ಯಾವ ಬಟನ್ ಕೂಡ ಇದನ್ನು ತೆರೆಯುವುದಿಲ್ಲ.",
     home: "ಮುಖಪುಟ", history: "ಇತಿಹಾಸ", shops: "ಅಂಗಡಿಗಳು", profile: "ಪ್ರೊಫೈಲ್", scanPay: "ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಪಾವತಿಸಿ", tapPay: "ಟ್ಯಾಪ್ ಮಾಡಿ ಪಾವತಿಸಿ", balance: "ಬ್ಯಾಂಕ್ ಬ್ಯಾಲೆನ್ಸ್", recent: "ಇತ್ತೀಚಿನ ಪಾವತಿಗಳು", report: "ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ", pointCamera: "QR ಕಡೆ ಕ್ಯಾಮೆರಾ ಹಿಡಿಯಿರಿ", holdNear: "ಅಂಗಡಿಯ ಟ್ಯಾಗ್ ಹತ್ತಿರ ಹಿಡಿಯಿರಿ", verifying: "ಪಾವತಿದಾರರನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದೆ", opening: "ನಿಮ್ಮ UPI ಆ್ಯಪ್ ತೆರೆಯುತ್ತಿದೆ", done: "ಮುಗಿದಿದೆ",
     pay: "ಪಾವತಿ", nearby: "ಹತ್ತಿರ", activity: "ಚಟುವಟಿಕೆ", settings: "ಸೆಟ್ಟಿಂಗ್",
     hello: "ಪಾವತಿಸುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ", scan: "QR ಸ್ಕ್ಯಾನ್", demoQr: "ಡೆಮೊ QR", pick: "QR ಆಯ್ಕೆಮಾಡಿ",
@@ -26,6 +28,7 @@ const T = {
     nearbyTitle: "ಹತ್ತಿರದ ಪರಿಶೀಲಿತ ಅಂಗಡಿಗಳು", useLocation: "ನನ್ನ ಸ್ಥಳ ಬಳಸಿ", offline: "ಆಫ್‌ಲೈನ್",
   },
   hi: {
+    officerAsked: "किसी अधिकारी या बैंक ने भुगतान करने को कहा", lockTitle: "भुगतान रोका गया", lockHangUp: "कॉल काटिए", lockWait: "आपके भरोसेमंद व्यक्ति का इंतज़ार", lockCooling: "कॉल के बाद रुकने का समय", lockOk: "खुल गया। अब भुगतान कर सकते हैं", lockNo: "आपके भरोसेमंद व्यक्ति ने मना किया", iHungUp: "मैंने कॉल काट दी", lockNoButton: "यहाँ का कोई बटन इसे नहीं खोल सकता।",
     home: "होम", history: "इतिहास", shops: "दुकानें", profile: "प्रोफ़ाइल", scanPay: "स्कैन करें, भुगतान करें", tapPay: "टैप करके भुगतान", balance: "बैंक बैलेंस", recent: "हाल के भुगतान", report: "समस्या की रिपोर्ट करें", pointCamera: "QR की ओर कैमरा रखें", holdNear: "दुकान के टैग के पास रखें", verifying: "प्राप्तकर्ता की जाँच हो रही है", opening: "आपका UPI ऐप खुल रहा है", done: "हो गया",
     pay: "भुगतान", nearby: "आसपास", activity: "गतिविधि", settings: "सेटिंग",
     hello: "भुगतान से पहले जाँचें", scan: "QR स्कैन", demoQr: "डेमो QR", pick: "QR चुनें",

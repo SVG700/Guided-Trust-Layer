@@ -81,4 +81,13 @@ export interface CheckResult {
   signal: { state: TrustState; action: string; rule_id: string; reasons: string[] };
   text: { headline: string; line: string; voice_line: string; direction: string; [k: string]: string };
   hold_until: string | null;
+  lock?: LockInfo | null;
+}
+/** R2a digital-arrest lock (backend/app/routers/lock.py). */
+export interface LockInfo {
+  lock_id: string; check_id: string; status: "on_call" | "waiting_contact" | "cooling" | "approved" | "declined"; released: boolean;
+  contact: { username: string; display_name: string } | null; payer: { username: string; display_name: string } | null;
+  payee: { vpa: string; display_name: string | null }; amount_paise: number | null; reasons: string[];
+  context: Record<string, unknown> | null; created_at: string; call_ended_at: string | null; release_at: string | null;
+  decided_at: string | null; note: string | null;
 }

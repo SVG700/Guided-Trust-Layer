@@ -354,6 +354,22 @@
    "trusted_contact": "Meera (daughter)"
   },
   {
+   "username": "meera",
+   "display_name": "Meera (Lakshmi's daughter)",
+   "role": "customer",
+   "lang": "en",
+   "trusted_for": "lakshmi",
+   "relation": "daughter"
+  },
+  {
+   "username": "ravi",
+   "display_name": "Ravi (Asha's brother)",
+   "role": "customer",
+   "lang": "en",
+   "trusted_for": "asha",
+   "relation": "brother"
+  },
+  {
    "username": "kirana",
    "display_name": "Demo Kirana Stores",
    "role": "merchant",
@@ -415,6 +431,7 @@
   "temple_donation": "upi://pay?pa=kudlatemple.seva@demo&pn=Temple%20Seva%20Counter&cu=INR",
   "juice_new_merchant": "upi://pay?pa=kudlajuice@demo&pn=Kudla%20Juice%20Corner%20(demo)&mc=5814&cu=INR",
   "refund_helpdesk": "upi://pay?pa=refund.helpdesk@demo&pn=Refund%20Helpdesk&am=1.00&cu=INR&tn=Refund%20verification",
-  "mule_cash": "upi://pay?pa=easycash.agent77@demo&pn=Easy%20Cash%20Services&am=4000.00&cu=INR"
+  "mule_cash": "upi://pay?pa=easycash.agent77@demo&pn=Easy%20Cash%20Services&am=4000.00&cu=INR",
+  "cbi_safe_account": "upi://pay?pa=cbi.verify.cell@demo&pn=CBI%20Verification%20Cell&am=95000.00&cu=INR&tn=RBI%20safe%20account%20verification"
  }
 }

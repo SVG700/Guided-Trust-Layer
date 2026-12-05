@@ -16,6 +16,11 @@ CATS = {
     "electronics": ["electronics", "mobile", "phone", "laptop", "इलेक्ट्रॉनिक्स", "ಮೊಬೈಲ್"],
 }
 RECEIVE = ["receive", "get money", "refund", "cashback", "prize", "मिलेगा", "मिलेंगे", "वापस", "ಬರುತ್ತೆ", "ಸಿಗುತ್ತೆ"]
+# Who the payer says asked for the money. Genuine officers never collect money on a call (MHA / I4C advisories).
+AUTHORITY = ["police", "cbi", "rbi", "reserve bank", "customs", "narcotics", "ncb", "enforcement directorate", " ed ",
+             "income tax", "trai", "court", "judge", "arrest", "warrant", "officer", "safe account", "verification account",
+             "पुलिस", "सीबीआई", "आरबीआई", "कस्टम", "गिरफ्तार", "अरेस्ट", "अधिकारी", "कोर्ट",
+             "ಪೊಲೀಸ್", "ಸಿಬಿಐ", "ಆರ್‌ಬಿಐ", "ಕಸ್ಟಮ್ಸ್", "ಬಂಧನ", "ಅರೆಸ್ಟ್", "ಅಧಿಕಾರಿ", "ನ್ಯಾಯಾಲಯ"]
 AMOUNT = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:₹|rs\.?|rupees?|रुपये|रुपए|ರೂಪಾಯಿ|ರೂ)?", re.I)
 
 
@@ -28,4 +33,5 @@ def parse(text: str) -> dict:
         rs, _, ps = amounts[0].partition(".")
         amt = int(rs) * 100 + int((ps + "00")[:2])
     direction = "receive" if any(w in t for w in RECEIVE) else "pay"
-    return {"category": cat, "max_amount_paise": amt or None, "direction": direction, "source": "regex"}
+    authority = any(w in f" {t} " for w in AUTHORITY)
+    return {"category": cat, "max_amount_paise": amt or None, "direction": direction, "authority": authority, "source": "regex"}

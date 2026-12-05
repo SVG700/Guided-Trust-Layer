@@ -504,3 +504,15 @@ html.device:has(.glass.silver) body { background: #B9BEC5; }
 .scenario[aria-current="true"] .faint { color: var(--on-tile-2); }
 .scenario .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; background: var(--shade); }
 .scenario[aria-current="true"] .n { background: var(--on-tile); color: var(--tile); }
+
+/* R2a digital-arrest lock: two steps the payer cannot skip, and the trusted person's request card. */
+.lock-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lock-steps li { display: flex; align-items: center; gap: 12px; font-weight: 600; opacity: 0.55; min-width: 0; overflow-wrap: anywhere; }
+.lock-steps li span { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--shade-2); font-size: 0.85rem; }
+.lock-steps li.now { opacity: 1; }
+.lock-steps li.now span { background: var(--stop); color: #fff; box-shadow: 0 0 0 4px var(--stop-tint); animation: lock-pulse 1.6s ease-in-out infinite; }
+.lock-steps li.done { opacity: 0.9; }
+.lock-steps li.done span { background: var(--verified); color: #fff; }
+@keyframes lock-pulse { 50% { box-shadow: 0 0 0 9px transparent; } }
+@media (prefers-reduced-motion: reduce) { .lock-steps li.now span { animation: none; } }
+.approval.open { border: 2px solid var(--stop); }

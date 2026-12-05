@@ -145,8 +145,9 @@ const NfcGlyph = () => (
 );
 
 // ---------- Layer 2: What & how much ----------
-export function IntentStage({ lang, qr, cat, setCat, amt, setAmt, onBack, onCheck }: {
+export function IntentStage({ lang, qr, cat, setCat, amt, setAmt, authority, setAuthority, onBack, onCheck }: {
   lang: Lang; qr: string; cat: string | null; setCat: (c: string | null) => void; amt: string; setAmt: (a: string) => void;
+  authority: boolean; setAuthority: (a: boolean) => void;
   onBack: () => void; onCheck: () => void;
 }) {
   const fixed = qrParam(qr, "am");
@@ -161,6 +162,7 @@ export function IntentStage({ lang, qr, cat, setCat, amt, setAmt, onBack, onChec
       const r = await call("/intent", { text });
       setHeard(text);
       if (r.category) setCat(r.category);
+      if (r.authority) setAuthority(true);  // "the CBI officer said...": the call lock needs to know
       if (r.max_amount_paise && !fixed) setAmt(String(r.max_amount_paise / 100));
     } catch (e: any) { setHeard(e.message); } finally { setListening(false); }
   }
@@ -187,6 +189,7 @@ export function IntentStage({ lang, qr, cat, setCat, amt, setAmt, onBack, onChec
           <div className="chips">
             {CATEGORIES.map(([k, l]) => <button key={k} className="chip" aria-pressed={cat === k} onClick={() => setCat(cat === k ? null : k)}>{l[lang]}</button>)}
           </div>
+          <button className="chip" aria-pressed={authority} onClick={() => setAuthority(!authority)}>{t(lang, "officerAsked")}</button>
         </div>
       </div>
       <div className="stage-foot">

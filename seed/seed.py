@@ -4,6 +4,7 @@ Run: backend/.venv/bin/python seed/seed.py   (deletes backend/gtl.db when using 
 Demo logins: every user in scenes.json, password = scenes.json "demo_password" (test values only).
 """
 import json
+from datetime import timedelta
 import pathlib
 import sys
 
@@ -16,7 +17,7 @@ if DATABASE_URL.startswith("sqlite"):
     pathlib.Path(DATABASE_URL.removeprefix("sqlite:///")).unlink(missing_ok=True)
 
 from app.db import Base, SessionLocal, engine  # noqa: E402
-from app.models import ChangeRequest, Destination, Issuer, Merchant, Outlet, User  # noqa: E402
+from app.models import ChangeRequest, Destination, Issuer, Merchant, Outlet, TrustedLink, User, now  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from app.services import issuance  # noqa: E402
 from app.signing import load_or_create, public_b64  # noqa: E402
@@ -67,6 +68,12 @@ with SessionLocal() as db:
                     password_hash=pw, trusted_contact=u.get("trusted_contact"),
                     merchant_id=mer[u["merchant"]].id if u.get("merchant") else None,
                     issuer_id=iss[u["issuer"]].id if u.get("issuer") else None))
+    db.flush()
+    users = {u.username: u for u in db.query(User)}
+    for u in S["users"]:  # trusted person for the call lock, set long ago so it can release locks now
+        if who := u.get("trusted_for"):
+            db.add(TrustedLink(user_id=users[who].id, contact_user_id=users[u["username"]].id, relation=u.get("relation"),
+                               set_at=now() - timedelta(days=90)))
     db.commit()
 
 srv = public_b64(load_or_create("srv-1"))

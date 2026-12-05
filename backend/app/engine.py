@@ -34,6 +34,12 @@ class DecisionInput:
     known_payee_changed: bool = False
     change_confirmed_by_issuer: bool = False
     msid_mismatch: bool = False  # QR names a store id that this VPA is not registered to
+    call_kind: str | None = None  # "cellular" | "voip": from the phone's audio mode, metadata only, never audio
+    recent_call_s: int | None = None  # seconds since the last call ended; scammers say "hang up and pay"
+    authority_claim: bool = False  # the payer said police / CBI / RBI / court / customs asked for this payment
+
+
+RECENT_CALL_S = 600  # a call that ended under 10 minutes ago still counts as coaching
 
 
 @dataclass(frozen=True)
@@ -51,18 +57,22 @@ HIGH_FLOOR = 5_000_00
 def decide(i: DecisionInput) -> Decision:
     amt = i.amount_paise or 0
     coaching = i.call_active or i.screen_share
+    recent = i.recent_call_s is not None and 0 <= i.recent_call_s <= RECENT_CALL_S
     high = amt > max(3 * i.typical_amount_paise, HIGH_FLOOR)
     cat_mismatch = amt_mismatch = False
     if i.intent and i.intent.direction == "pay":
         cat_mismatch = bool(i.intent.category and i.payee_category and i.intent.category != i.payee_category)
         amt_mismatch = bool(i.intent.max_amount_paise and amt > i.intent.max_amount_paise)
     mismatch = cat_mismatch or amt_mismatch
-    risky = coaching or high or i.qr_from_image
+    risky = coaching or recent or high or i.qr_from_image
 
     # Evidence reasons, shown in the evidence pack; the UI picks one headline.
     ev = []
     if i.call_active: ev.append("COACHING_CALL")
     if i.screen_share: ev.append("COACHING_SCREEN_SHARE")
+    if (i.call_active or recent) and i.call_kind == "voip": ev.append("CALL_VOIP")
+    if recent and not i.call_active: ev.append("CALL_RECENTLY_ENDED")
+    if i.authority_claim: ev.append("AUTHORITY_CLAIM")
     if i.first_time_payee: ev.append("FIRST_TIME_PAYEE")
     if high: ev.append("HIGH_AMOUNT")
     if i.qr_from_image: ev.append("QR_FROM_IMAGE")
@@ -74,9 +84,16 @@ def decide(i: DecisionInput) -> Decision:
 
     if i.revoked or i.partner_flag:
         return out("STOP_ADVISED", "ADVISE_STOP", "R1", "REVOKED" if i.revoked else "PARTNER_FLAG")
+    # R2a digital-arrest lock: a pattern no genuine payment has. Not overridable: released only off the call,
+    # by the payer's trusted person (or a long cooling-off). Milder coaching stays the R2 30-second hold.
+    on_call = coaching or recent
+    new_or_high = i.first_time_payee or high
+    if on_call and (i.authority_claim or (i.first_time_payee and high)
+                    or ((i.screen_share or i.call_kind == "voip") and new_or_high)):
+        return out("STOP_ADVISED", "LOCK_OFF_CALL", "R2a", "CALL_LOCK")
     if i.known_payee_changed and not i.change_confirmed_by_issuer:
         return out("CAUTION", "HOLD_CONFIRM_CHANGE", "R1b", "PAYEE_ACCOUNT_CHANGED")
-    if coaching and (i.first_time_payee or high):
+    if on_call and new_or_high:
         return out("CAUTION", "HOLD_ASK_SOMEONE", "R2")
     if (i.at_enrolled_outlet and not i.qr_registered_here) or i.msid_mismatch:
         return out("CAUTION", "CONFIRM_PLACE", "R3", "MSID_MISMATCH" if i.msid_mismatch else "QR_NOT_REGISTERED_HERE")
