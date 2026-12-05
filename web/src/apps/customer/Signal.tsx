@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { call, signed, type CheckResult, type Lang } from "../../lib/api";
 import { rupees, when } from "../../lib/format";
-import { speak } from "../../lib/voice";
+import { speak, stopSpeaking, type Spoken } from "../../lib/voice";
 import { Icons } from "../../ui/Shell";
 import { Sheet, Tag, TrustBadge } from "../../ui/kit";
 import { t } from "./i18n";
@@ -19,7 +19,8 @@ export default function Signal({ res, ctx, lang, onBack, onApproved }: {
   const warn = signal.state === "CAUTION" || signal.state === "STOP_ADVISED";
   const holdEnd = res.hold_until ? new Date(res.hold_until).getTime() : 0;
   const [now, setNow] = useState(Date.now());
-  const [voiced, setVoiced] = useState(true);
+  const [voiced, setVoiced] = useState<Spoken | null>(null);
+  const say = () => { speak(text.voice_line, lang, res.offline ? undefined : res.check_id).then(setVoiced); };
   const [sheet, setSheet] = useState<"vouch" | "ask" | null>(null);
   const [holdOutcome, setHoldOutcome] = useState<string | null>(null);
   const [amount, setAmount] = useState(res.amount_paise ? String(res.amount_paise / 100) : "");
@@ -28,9 +29,10 @@ export default function Signal({ res, ctx, lang, onBack, onApproved }: {
   const left = Math.max(0, Math.ceil((holdEnd - now) / 1000));
 
   useEffect(() => {
-    setVoiced(speak(text.voice_line, lang));
+    say();
     if (signal.rule_id === "R3" && ctx.outletId && !res.offline)
       call("/place-report", { outlet_id: ctx.outletId }).catch(() => {}); // anonymous: outlet + reason + hour
+    return stopSpeaking;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!left) return;
@@ -62,10 +64,11 @@ export default function Signal({ res, ctx, lang, onBack, onApproved }: {
         <p className="line">{text.line}</p>
         {res.amount_paise != null && <p className="display d-md num">{rupees(res.amount_paise)}</p>}
         <div className="row wrap" style={{ justifyContent: "center" }}>
-          <button className="btn sm" onClick={() => setVoiced(speak(text.voice_line, lang))}>{Icons.speaker}{t(lang, "replay")}</button>
+          <button className="btn sm" onClick={say}>{Icons.speaker}{t(lang, "replay")}</button>
           {payee.found && !res.offline && <button className="btn sm" onClick={() => setSheet("vouch")}>{Icons.shield}{t(lang, "whoVouches")}</button>}
         </div>
-        {!voiced && <p className="tiny faint">This phone has no voice for this language yet.</p>}
+        {voiced === "none" && <p className="tiny faint">This phone has no voice for this language yet.</p>}
+        {voiced === "blocked" && <p className="tiny faint">Tap Replay to hear it.</p>}
       </section>
 
       <div className="screen">

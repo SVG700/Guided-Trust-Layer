@@ -614,3 +614,23 @@ def test_bank_link_simulated_aa_consent_ledger_screenshot_and_stop_sharing():
     assert out["deleted"] == len(refs) and led() == {"linked": False}
     acts = [e["action"] for e in c.get("/api/bank/audit", headers=login("bankadmin")).json()["events"]]
     assert "bank_link.consented" in acts and "bank_link.revoked" in acts
+
+
+def test_natural_voice_reads_only_the_servers_line_and_is_off_without_a_key(monkeypatch):
+    from app import config
+    from app.services import tts
+    r = chk("genuine_tiffin", lang="kn")
+    url = f"/api/checks/{r['check_id']}/voice.mp3"
+    monkeypatch.setattr(config, "SARVAM_API_KEY", None)
+    off = c.get(url)
+    assert off.status_code == 404 and off.json()["error"]["detail"] == "NATURAL_VOICE_OFF"
+    said = []
+    monkeypatch.setattr(config, "SARVAM_API_KEY", "test")
+    monkeypatch.setattr(tts, "mp3", lambda text, lang: said.append((text, lang)) or b"ID3fake")
+    ok = c.get(url)
+    assert ok.status_code == 200 and ok.headers["content-type"] == "audio/mpeg" and ok.content == b"ID3fake"
+    assert said == [(r["text"]["voice_line"], "kn")]
+    # a signed-in payer's check is read out only to that payer (or bank staff)
+    mine = chk("genuine_tiffin", headers=login("asha"))
+    assert c.get(f"/api/checks/{mine['check_id']}/voice.mp3", headers=login("lakshmi")).status_code == 403
+    assert c.get(f"/api/checks/{mine['check_id']}/voice.mp3", headers=login("asha")).status_code == 200

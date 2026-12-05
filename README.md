@@ -86,6 +86,8 @@ cd backend && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Between demo runs: the stage view's **Reset demo** button (or `backend/.venv/bin/python seed/reset_demo_moments.py`) clears bank risk flags and re-issues shops revoked during the demo, keeping history.
 
+**Natural voice.** Verdicts are read aloud with the phone's own voice. For a natural human voice in Indian English, Hindi and Kannada (and the only voice in the Android app, whose web view has no speech), add `GTL_SARVAM_API_KEY=<key from sarvam.ai>` to `backend/.env` and restart the API. Optional: `GTL_SARVAM_SPEAKER` picks the voice. Only the verdict line is sent, never the payer's identity or location.
+
 ## The 21 demo scenarios
 
 On the payer app, the panel to the right of the phone runs each one for real through the API.

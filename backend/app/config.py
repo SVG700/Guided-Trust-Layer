@@ -25,6 +25,10 @@ HOLD_S = 30
 RATE_LIMIT_PER_MIN = int(os.getenv("GTL_RATE_LIMIT_PER_MIN", "120"))
 LOGIN_LIMIT_PER_MIN = int(os.getenv("GTL_LOGIN_LIMIT_PER_MIN", "10"))
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")  # optional: LLM intent parsing; regex fallback otherwise
+# Optional natural voice (Sarvam Bulbul, sarvam.ai). Without a key the app uses the phone's own voice.
+SARVAM_API_KEY = os.getenv("GTL_SARVAM_API_KEY") or None
+SARVAM_MODEL = os.getenv("GTL_SARVAM_MODEL", "bulbul:v3")
+SARVAM_SPEAKER = os.getenv("GTL_SARVAM_SPEAKER") or None  # None: the model's default voice
 # Fraud report e-mail (demo stand-in for the bank fraud desk + 1930). Gmail needs an App Password, not the account password.
 SMTP_HOST = os.getenv("GTL_SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("GTL_SMTP_PORT", "465"))

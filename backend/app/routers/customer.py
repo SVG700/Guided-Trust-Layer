@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from pydantic import Field
 from sqlalchemy.orm import Session as DB
 
@@ -19,7 +20,7 @@ from .. import config
 from ..services import evidence, notify
 from . import intel
 from ..services import intent as intent_svc
-from ..services import payments
+from ..services import payments, tts
 from ..services.registry import directory, issuer_summary, lookup, outlet_summary, public_record
 from ..upi import parse
 
@@ -61,6 +62,23 @@ class CheckIn(Strict):
     site: SiteIn = SiteIn()
     continuity: ContinuityIn = ContinuityIn()
     lang: Literal["en", "kn", "hi"] = "en"
+
+
+@router.get("/checks/{check_id}/voice.mp3")
+def check_voice(check_id: str, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """The verdict read aloud in a natural voice. Speaks only the line this server wrote for this check."""
+    if not tts.enabled():
+        raise HTTPException(404, "NATURAL_VOICE_OFF")
+    c = db.get(Check, check_id)
+    if not c:
+        raise HTTPException(404, "not found")
+    if c.user_id and not (user and (user.role == "bank" or user.id == c.user_id)):
+        raise HTTPException(403, "not allowed")
+    try:
+        audio = tts.mp3(c.text["voice_line"], c.text.get("lang", "en"))
+    except Exception:
+        raise HTTPException(502, "voice service unavailable")
+    return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/checks")

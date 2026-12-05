@@ -53,7 +53,7 @@ export default function Stage() {
       </header>
       <p className="stage-cue" aria-live="polite"><b>{n}</b>{cue}</p>
       <div className="stage-grid">
-        <section className="stage-phone"><iframe ref={phone} title="Payer app" src="/?pane=payer#/" /></section>
+        <section className="stage-phone"><iframe ref={phone} title="Payer app" src="/?pane=payer#/" allow="autoplay" /></section>
         <section className="stage-main"><p className="stage-label">{PANES[0].title}</p><iframe title={PANES[0].title} src={PANES[0].src} /></section>
         <section className="stage-side">
           <div className="row between">
