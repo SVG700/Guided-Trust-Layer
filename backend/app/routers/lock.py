@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session as DB
 from .. import audit, config
 from ..db import get_db
 from ..engine import RECENT_CALL_S
-from ..models import ApproverKey, CallLock, Check, LockApproval, Payment, TrustedLink, User, now
+from ..models import ApproverKey, CallLock, Check, LockApproval, Payment, TrustedLink, TrustedRequest, User, now
 from ..services import approval_proof as proof
 from ..schemas import Strict
 from ..security import current_user
@@ -29,6 +29,7 @@ def contact_for(db: DB, user: User | None) -> tuple[User | None, str | None]:
     """The payer's trusted person, if one was set long enough ago to be trusted. Returns (contact, why_not)."""
     if not user:
         return None, "NO_ACCOUNT"
+    _promote(db, user)
     link = db.get(TrustedLink, user.id)
     if not link:
         return None, "NO_TRUSTED_PERSON"
@@ -440,3 +441,118 @@ def reopen(lock_id: str, db: DB = Depends(get_db), user: User | None = Depends(c
     if not user or user.id != lk.contact_user_id:
         raise HTTPException(403, "only the payer's trusted person can reopen this")
     return lock_dict(db, _reopen(db, lk, user.id, "trusted_person"))
+
+
+# --- Choosing a trusted person -----------------------------------------------------------------------------------
+# The payer names another account; that person accepts on their own phone; CONTACT_CHANGE_S later they take over.
+# Until then the old trusted person still decides, so a scammer on the line gains nothing by being named.
+OPEN_REQ = ("pending", "accepted")
+
+
+def _open_request(db: DB, user: User) -> TrustedRequest | None:
+    return db.query(TrustedRequest).filter(TrustedRequest.user_id == user.id, TrustedRequest.status.in_(OPEN_REQ)) \
+        .order_by(TrustedRequest.created_at.desc()).first()
+
+
+def _active_from(r: TrustedRequest):
+    return r.accepted_at and r.accepted_at + timedelta(seconds=config.CONTACT_CHANGE_S)
+
+
+def _promote(db: DB, user: User) -> None:
+    """An accepted request whose waiting time is over becomes the trusted person."""
+    r = _open_request(db, user)
+    if not r or r.status != "accepted" or now() < _active_from(r):
+        return
+    link = db.get(TrustedLink, user.id) or TrustedLink(user_id=user.id)
+    db.add(link)
+    link.contact_user_id, link.relation, link.set_at = r.contact_user_id, None, r.accepted_at
+    r.status = "active"
+    user.trusted_contact = db.get(User, r.contact_user_id).display_name
+    audit.record(db, user.id, "trusted.active", r.id, {"contact": r.contact_user_id})
+    db.flush()
+
+
+def _person(u: User | None) -> dict | None:
+    return u and {"username": u.username, "display_name": u.display_name}
+
+
+def _req_dict(db: DB, r: TrustedRequest) -> dict:
+    z = lambda d: d and d.isoformat() + "Z"
+    return {"id": r.id, "status": r.status, "payer": _person(db.get(User, r.user_id)),
+            "contact": _person(db.get(User, r.contact_user_id)), "created_at": z(r.created_at),
+            "accepted_at": z(r.accepted_at), "active_from": z(_active_from(r))}
+
+
+@router.get("/trusted-person")
+def trusted_person(db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """My trusted person and any change in progress; and requests where someone named me (or is replacing me)."""
+    if not user:
+        raise HTTPException(401, "sign in")
+    _promote(db, user)
+    db.commit()
+    link = db.get(TrustedLink, user.id)
+    r = _open_request(db, user)
+    mine = [x.user_id for x in db.query(TrustedLink).filter_by(contact_user_id=user.id)]
+    others = db.query(TrustedRequest).filter(TrustedRequest.status.in_(OPEN_REQ),
+                                              (TrustedRequest.contact_user_id == user.id) | TrustedRequest.user_id.in_(mine)) \
+        .filter(TrustedRequest.user_id != user.id).order_by(TrustedRequest.created_at.desc()).limit(10).all()
+    return {"active": link and {**_person(db.get(User, link.contact_user_id)), "relation": link.relation,
+                                "since": link.set_at.isoformat() + "Z"},
+            "change": r and _req_dict(db, r),
+            "asks": [_req_dict(db, x) for x in others if x.contact_user_id == user.id],
+            "leaving": [_req_dict(db, x) for x in others if x.contact_user_id != user.id]}  # I am being replaced
+
+
+class TrustedIn(Strict):
+    username: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/trusted-person")
+def name_trusted_person(req: TrustedIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    if not user:
+        raise HTTPException(401, "sign in")
+    c = db.query(User).filter_by(username=req.username.strip().lower()).first()
+    if not c or c.role != "customer":
+        raise HTTPException(404, "NO_SUCH_PERSON: no one uses this app with that username. Check it with them")
+    if c.id == user.id:
+        raise HTTPException(409, "NOT_YOURSELF: choose someone else. They must be able to stop a payment you are pushed into")
+    link = db.get(TrustedLink, user.id)
+    if link and link.contact_user_id == c.id:
+        raise HTTPException(409, f"ALREADY_TRUSTED: {c.display_name} is already your trusted person")
+    if old := _open_request(db, user):
+        old.status = "cancelled"
+    r = TrustedRequest(user_id=user.id, contact_user_id=c.id)
+    db.add(r)
+    db.flush()
+    audit.record(db, user.id, "trusted.requested", r.id, {"contact": c.id})
+    db.commit()
+    return trusted_person(db, user)
+
+
+@router.post("/trusted-person/cancel")
+def cancel_trusted_change(db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    if not user:
+        raise HTTPException(401, "sign in")
+    if r := _open_request(db, user):
+        r.status = "cancelled"
+        audit.record(db, user.id, "trusted.cancelled", r.id, {})
+        db.commit()
+    return trusted_person(db, user)
+
+
+class AnswerIn(Strict):
+    accept: bool
+
+
+@router.post("/trusted-person/requests/{req_id}")
+def answer_trusted_request(req_id: str, req: AnswerIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """The named person says yes or no on their own phone. Yes starts the waiting time."""
+    r = db.get(TrustedRequest, req_id)
+    if not r or not user or r.contact_user_id != user.id:
+        raise HTTPException(404, "not found")
+    if r.status != "pending":
+        raise HTTPException(409, f"ALREADY_ANSWERED: this request was {r.status}")
+    r.status, r.accepted_at = ("accepted", now()) if req.accept else ("declined", None)
+    audit.record(db, user.id, f"trusted.{r.status}", r.id, {"payer": r.user_id})
+    db.commit()
+    return trusted_person(db, user)

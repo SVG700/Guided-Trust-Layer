@@ -315,6 +315,18 @@ class TrustedLink(Base):
     set_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
+class TrustedRequest(Base):
+    """A payer naming a new trusted person. It counts only after that person accepts on their own phone, and then only
+    after CONTACT_CHANGE_S: until then the old trusted person (if any) still decides."""
+    __tablename__ = "trusted_requests"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("trq"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    contact_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending -> accepted -> active | declined | cancelled
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class CallLock(Base):
     """R2a digital-arrest lock on one check. No button on the payer's phone releases it."""
     __tablename__ = "call_locks"
