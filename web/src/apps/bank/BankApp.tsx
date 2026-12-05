@@ -5,7 +5,7 @@ import { Bars, Card, ErrorNote, Segmented, Stat, useLoad } from "../../ui/kit";
 import { DashShell, Icons } from "../../ui/Shell";
 import { AuditView, IssuersView, MerchantsView } from "./Admin";
 import { RECON, STATES, StateTag, Status, type CheckRow } from "./common";
-import { EvidenceView, ReconView } from "./Evidence";
+import { fileKey, FilesView } from "./Files";
 import { BusinessCard, IntelView, type Business } from "./Intel";
 import "./bank.css";
 
@@ -15,16 +15,16 @@ interface Overview {
   audit_chain_intact: boolean; audit_broken_at: number | null;
 }
 
-// Four places, one job each: how it's going, one case at a time, what the bank pushes and shares, who may vouch.
+// Four places, one job each: how it's going, one file per shop, what the bank pushes and shares, who may vouch.
 const NAV = [
   { key: "overview", label: "Overview", icon: Icons.chart },
-  { key: "cases", label: "Cases", icon: Icons.file },
+  { key: "cases", label: "Shop files", icon: Icons.file },
   { key: "intel", label: "Intelligence", icon: Icons.bell },
   { key: "network", label: "Network", icon: Icons.shield },
 ];
 const HEAD: Record<string, [string, string]> = {
   overview: ["Trust desk", "Every payment is checked first. This is what the checks said, and what happened to the money."],
-  cases: ["Cases", "One check at a time: the signed evidence pack, and the payment it led to."],
+  cases: ["Shop files", "One file per shop: every check and payment for it, who owns the file, and where it stands."],
   intel: ["Intelligence", "Risk feeds in before the PIN, privacy-safe signals out, and what it is worth."],
   network: ["Network", "Who may vouch for shops, flagged merchants, and the tamper-evident log of every action."],
 };
@@ -34,12 +34,16 @@ export default function BankApp({ me }: { me: Me }) {
   const [sel, setSel] = useState<string | null>(null);
   const ov = useLoad(() => call<Overview>("/bank/overview"), [], 8000);
   const biz = useLoad(() => call<{ business: Business }>("/bank/intel").then((r) => r.business), [], 8000);
-  const ck = useLoad(() => call<{ checks: CheckRow[] }>("/bank/checks?limit=200").then((r) => r.checks), [], 8000);
+  // shortcut: files are grouped in the browser from the latest 500 checks; past that, group on the server with paging.
+  const ck = useLoad(() => call<{ checks: CheckRow[] }>("/bank/checks?limit=500").then((r) => r.checks), [], 8000);
   const reload = () => { ov.reload(); ck.reload(); biz.reload(); };
   const [net, setNet] = useState<"issuers" | "merchants" | "audit">("issuers");
   const [mode, setMode] = useState<"evidence" | "payment">("evidence");
+  const [shop, setShop] = useState<string | null>(null);
   const go = (v: string, id?: string, m?: "evidence" | "payment") => {
     if (id) setSel(id); if (m) setMode(m);
+    // A check opens its shop's file; the nav item opens the list.
+    if (v === "cases") { const c = id && ck.data?.find((x) => x.id === id); setShop(c ? fileKey(c) : null); }
     if (v === "audit") { setNet("audit"); v = "network"; }
     setView(v); scrollTo({ top: 0 });
   };
@@ -53,11 +57,8 @@ export default function BankApp({ me }: { me: Me }) {
       <ErrorNote error={ov.error || ck.error} />
       {view === "overview" && <OverviewView o={ov.data} checks={ck.data} go={go} biz={biz.data ?? undefined} />}
       {view === "intel" && <IntelView />}
-      {view === "cases" && <div className="stack-lg">
-        <Segmented label="Case view" value={mode} onChange={setMode} options={[["evidence", "Evidence pack"], ["payment", "Payment & reconciliation"]]} />
-        {mode === "evidence" ? <EvidenceView checks={ck.data} sel={sel} setSel={setSel} />
-          : <ReconView checks={ck.data} sel={sel} setSel={setSel} onChange={reload} />}
-      </div>}
+      {view === "cases" && <FilesView checks={ck.data} open={shop} setOpen={setShop} sel={sel} setSel={setSel}
+        mode={mode} setMode={setMode} onChange={reload} />}
       {view === "network" && <div className="stack-lg">
         <Segmented label="Network view" value={net} onChange={setNet} options={[["issuers", "Issuers"], ["merchants", "Merchants"], ["audit", "Audit log"]]} />
         {net === "issuers" ? <IssuersView onChange={reload} /> : net === "merchants" ? <MerchantsView /> : <AuditView />}
@@ -110,17 +111,17 @@ function OverviewView({ o, checks, go, biz }: { o: Overview | null; checks: Chec
         <BusinessCard b={biz} />
       </div>
 
-      <Card title="Latest checks" action={<button className="btn sm ghost" onClick={() => go("cases")}>See all</button>}>
+      <Card title="Latest checks" action={<button className="btn sm ghost" onClick={() => go("cases")}>All shop files</button>}>
         {checks?.length ? (
           <div className="table-wrap"><table className="table"><tbody>
             {checks.slice(0, 5).map((c) => (
               <tr key={c.id} className="clickable" onClick={() => go("cases", c.id, "evidence")}>
-                <td className="faint small">{ago(c.at)}</td><td><b>{c.payee ?? "Unknown payee"}</b><div className="mono faint">{c.vpa}</div></td>
+                <td className="faint small">{ago(c.at)}</td><td><b>{c.payee ?? c.pn ?? "Unknown payee"}</b><div className="mono faint">{c.vpa}</div></td>
                 <td><StateTag s={c.state} /></td><td className="num">{rupees(c.amount_paise)}</td>
                 <td><Status v={c.payment?.recon_status} /></td>
               </tr>))}
           </tbody></table></div>
-        ) : <p className="empty">No checks yet. Run a few from the payer app (#/pay).</p>}
+        ) : <p className="empty">No checks yet. Run a few from the payer app.</p>}
       </Card>
     </div>
   );

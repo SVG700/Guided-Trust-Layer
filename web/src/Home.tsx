@@ -15,7 +15,7 @@ const PARTS: { key: string; name: string; line: string; icon: ReactNode; seats: 
       { role: "merchant", title: "Shop owner", user: "kirana", who: "Lakshmi Kirana", about: "See warnings at your counter, check a payment screenshot, change your UPI ID with issuer approval." },
     ] },
   { key: "protect", name: "Protect", icon: Icons.chart, line: "Banks see every check with its evidence, and push their risk findings to the payer before the PIN.",
-    seats: [{ role: "bank", title: "Bank trust desk", user: "bankadmin", who: "Bank risk team", about: "Cases with signed evidence, reconciliation, the intelligence feed and the audit log." }] },
+    seats: [{ role: "bank", title: "Bank trust desk", user: "bankadmin", who: "Bank risk team", about: "One file per shop with its checks and payments, an owner and a status; the intelligence feed and the audit log." }] },
 ];
 
 export default function Home({ user, want, onLogin }: { user: Me | null; want?: string; onLogin: (u: Me) => void }) {

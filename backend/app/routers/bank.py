@@ -1,6 +1,8 @@
 """Bank / admin dashboard API, plus the simulated payment provider (PSP) webhook."""
 from collections import Counter
 
+import re
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import Field
@@ -9,7 +11,7 @@ from sqlalchemy.orm import Session as DB
 from .. import audit
 from ..audit import verify_chain
 from ..db import get_db
-from ..models import AuditEvent, Check, Issuer, Merchant, Payment, PlaceReport, User
+from ..models import AuditEvent, CaseFile, Check, Issuer, Merchant, Payment, PlaceReport, User, now
 from ..schemas import Strict, signed
 from ..security import current_user, require
 from ..services import evidence, payments
@@ -40,11 +42,52 @@ def list_checks(user: User = Depends(bank_only), db: DB = Depends(get_db), limit
     rows = db.query(Check).order_by(Check.created_at.desc()).limit(min(limit, 500)).all()
     paid = {p.check_id: p for p in db.query(Payment).filter(Payment.check_id.in_([c.id for c in rows]))}
     return {"checks": [{"id": c.id, "at": c.created_at.isoformat() + "Z", "vpa": c.parsed["pa"],
-                        "payee": c.payee.get("display_name"), "merchant_id": c.payee.get("merchant_id"), "state": c.signal["state"], "rule": c.signal["rule_id"],
+                        "payee": c.payee.get("display_name"), "pn": c.parsed.get("pn"), "merchant_id": c.payee.get("merchant_id"), "state": c.signal["state"], "rule": c.signal["rule_id"],
                         "reasons": c.signal["reasons"], "amount_paise": c.amount_paise,
                         "payment": (p := paid.get(c.id)) and {"id": p.id, "psp_status": p.psp_status,
                                                                "recon_status": p.recon_status, "override": p.user_override}}
                        for c in rows]}
+
+
+# Shop files: the bank tracks shops, not single payments. The console groups checks by shop (merchant id, or the
+# UPI ID when the payee is not registered); this table holds only each file's owner, status and note.
+FILE_STATUS = ("open", "watching", "escalated", "cleared")
+TEAMS = ("Risk desk", "Disputes team", "Branch operations")
+
+
+def staff(db: DB) -> list[str]:
+    return [u.display_name for u in db.query(User).filter_by(role="bank").order_by(User.display_name)] + list(TEAMS)
+
+
+def _file(f: CaseFile) -> dict:
+    return {"owner": f.owner, "status": f.status, "note": f.note, "updated_by": f.updated_by,
+            "updated_at": f.updated_at.isoformat() + "Z"}
+
+
+@router.get("/bank/files")
+def files(user: User = Depends(bank_only), db: DB = Depends(get_db)):
+    return {"files": {f.key: _file(f) for f in db.query(CaseFile)}, "staff": staff(db), "statuses": FILE_STATUS}
+
+
+class FileIn(Strict):
+    owner: str | None = Field(None, max_length=120)
+    status: str = Field(pattern="^(open|watching|escalated|cleared)$")
+    note: str = Field("", max_length=500)
+
+
+@router.post("/bank/files/{key}")
+def update_file(key: str, req: FileIn, user: User = Depends(bank_only), db: DB = Depends(get_db)):
+    if not (db.get(Merchant, key) or (key.startswith("vpa:") and re.match(intel.VPA, key[4:]))):
+        raise HTTPException(404, "no such shop")
+    if req.owner is not None and req.owner not in staff(db):
+        raise HTTPException(422, "owner must be a bank team member")
+    f = db.get(CaseFile, key) or CaseFile(key=key, updated_by=user.id)
+    before = {"owner": f.owner, "status": f.status, "note": f.note}
+    f.owner, f.status, f.note, f.updated_by, f.updated_at = req.owner, req.status, req.note.strip(), user.display_name, now()
+    db.add(f)
+    audit.record(db, user.id, "file.updated", key, {"before": before, "after": {"owner": f.owner, "status": f.status, "note": f.note}})
+    db.commit()
+    return _file(f)
 
 
 @router.get("/bank/issuers")

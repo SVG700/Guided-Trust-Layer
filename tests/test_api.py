@@ -564,3 +564,22 @@ def test_shop_owner_sees_only_provider_reported_payments():
     assert pid not in ids()
     c.post("/api/psp/simulate", json={"payment_id": pid, "kind": "pending"})
     assert pid in ids()
+
+
+def test_shop_files_assign_owner_status_note_bank_only_and_audited():
+    h = login("bankadmin")
+    kirana = chk("genuine_kirana")["payee"]["merchant_id"]
+    d = c.get("/api/bank/files", headers=h).json()
+    assert "Risk desk" in d["staff"] and d["statuses"][0] == "open"
+    body = {"owner": "Disputes team", "status": "escalated", "note": "  three reversals this week  "}
+    r = c.post(f"/api/bank/files/{kirana}", headers=h, json=body)
+    assert r.status_code == 200 and r.json()["note"] == "three reversals this week"
+    assert c.get("/api/bank/files", headers=h).json()["files"][kirana]["status"] == "escalated"
+    # an unregistered UPI ID gets a file too; nonsense keys, owners and statuses are refused
+    assert c.post("/api/bank/files/vpa:raju.chai@demo", headers=h, json={"status": "watching"}).status_code == 200
+    assert c.post("/api/bank/files/nope", headers=h, json={"status": "open"}).status_code == 404
+    assert c.post(f"/api/bank/files/{kirana}", headers=h, json={"owner": "Someone else", "status": "open"}).status_code == 422
+    assert c.post(f"/api/bank/files/{kirana}", headers=h, json={"status": "closed"}).status_code == 422
+    assert c.post(f"/api/bank/files/{kirana}", headers=login("kirana"), json={"status": "cleared"}).status_code == 403
+    events = c.get("/api/bank/audit", headers=h).json()["events"]
+    assert any(e["action"] == "file.updated" and e["object_id"] == kirana for e in events)

@@ -263,3 +263,15 @@ class RiskFlag(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     flagged_by: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class CaseFile(Base):
+    """The bank's file on one shop: a registered merchant (key = merchant id) or an unregistered UPI ID (key = "vpa:<id>").
+    Checks and payments are not copied here; the file only carries who owns it and where it stands."""
+    __tablename__ = "case_files"
+    key: Mapped[str] = mapped_column(String(330), primary_key=True)
+    owner: Mapped[str | None] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(16), default="open")  # open | watching | escalated | cleared
+    note: Mapped[str] = mapped_column(String(500), default="")
+    updated_by: Mapped[str] = mapped_column(String(40))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)

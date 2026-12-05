@@ -3,7 +3,7 @@ import { title } from "../../lib/format";
 import { Tag, toast } from "../../ui/kit";
 
 export interface CheckRow {
-  id: string; at: string; vpa: string; payee: string | null; state: TrustState; rule: string; reasons: string[];
+  id: string; at: string; vpa: string; payee: string | null; pn?: string | null; merchant_id: string | null; state: TrustState; rule: string; reasons: string[];
   amount_paise: number | null;
   payment: { id: string; psp_status: string | null; recon_status: string | null; override: boolean } | null;
 }

@@ -18,7 +18,7 @@ function Picker({ rows, sel, setSel, empty, recon }: { rows: CheckRow[]; sel: st
         <div className="bk-pick">
           {rows.map((c) => (
             <button key={c.id} aria-current={sel === c.id} onClick={() => setSel(c.id)}>
-              <div className="row between"><b className="small">{c.payee ?? "Unknown payee"}</b><span className="small num">{rupees(c.amount_paise)}</span></div>
+              <div className="row between"><b className="small">{c.payee ?? c.pn ?? "Unknown payee"}</b><span className="small num">{rupees(c.amount_paise)}</span></div>
               <div className="row between"><span className="tiny faint mono">{c.vpa}</span>
                 {recon ? <Status v={c.payment?.recon_status ?? c.payment?.psp_status} /> : <StateTag s={c.state} />}</div>
             </button>))}
