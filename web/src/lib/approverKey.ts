@@ -43,9 +43,11 @@ export async function enrolKey(me: Me): Promise<KeyStatus> {
     rp: { name: "Guided Trust Layer", id: location.hostname },
     user: { id: unb64u(b.user_handle), name: b.username, displayName: b.display_name },
     challenge: unb64u(b.challenge), pubKeyCredParams: [{ type: "public-key", alg: -7 }],  // ES256 = P-256
-    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
-    attestation: "none", timeout: 60_000,
-  } }) as PublicKeyCredential | null;
+    // A key bound to this device's own fingerprint sensor (Touch ID / Windows Hello / Android), not a synced passkey:
+    // "discouraged" + the client-device hint let Chrome go straight to the sensor instead of asking where to save it.
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged", requireResidentKey: false },
+    attestation: "none", timeout: 60_000, hints: ["client-device"],
+  } as PublicKeyCredentialCreationOptions }) as PublicKeyCredential | null;
   if (!cred) throw new Error("No key was made");
   const res = cred.response as AuthenticatorAttestationResponse;
   const spki = res.getPublicKey();
@@ -74,8 +76,9 @@ export async function decideWithKey(lockId: string, decision: "approve" | "decli
     try {
       a = await navigator.credentials.get({ publicKey: {
         challenge: unb64u(ch.challenge), rpId: location.hostname, userVerification: "required", timeout: 60_000,
-        allowCredentials: ids.map((k) => ({ type: "public-key" as const, id: unb64u(k.credential_id) })),
-      } }) as PublicKeyCredential | null;
+        allowCredentials: ids.map((k) => ({ type: "public-key" as const, id: unb64u(k.credential_id), transports: ["internal" as const] })),
+        hints: ["client-device"],
+      } as PublicKeyCredentialRequestOptions }) as PublicKeyCredential | null;
     } catch (e) {
       if ((e as Error).name === "NotAllowedError")
         throw new Error("Fingerprint not completed. Nothing was decided. If this browser was never set up, tap \"Set up on this phone\" first");
