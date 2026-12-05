@@ -61,7 +61,9 @@ def credits(user: User = Depends(merchant_only), db: DB = Depends(get_db)):
     """Only provider-confirmed credits appear here; a screenshot can never create one."""
     m = _merchant(db, user)
     vpas = [d.vpa for d in m.destinations]
-    pays = db.query(Payment).filter(Payment.vpa.in_(vpas)).order_by(Payment.created_at.desc()).limit(50).all()
+    # A payer approving in our app is not money: list a payment only once the payment provider has reported on it.
+    pays = (db.query(Payment).filter(Payment.vpa.in_(vpas), Payment.events.any())
+            .order_by(Payment.created_at.desc()).limit(50).all())
     return signed({"credits": [{"payment_id": p.id, "amount_paise": p.amount_paise, "vpa": p.vpa, "tr": p.tr,
                                 "psp_status": p.psp_status, "recon_status": p.recon_status,
                                 "utr": p.events[-1].utr if p.events else None,

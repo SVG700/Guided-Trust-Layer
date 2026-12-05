@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Component, type ReactNode } from "react";
 import { logout, type Me } from "../lib/api";
 import { Mark } from "./kit";
 
@@ -34,10 +34,21 @@ export function DashShell({ me, product, nav, current, onNav, title, subtitle, a
           </div>
           {actions && <div className="row wrap">{actions}</div>}
         </header>
-        {children}
+        <Guard key={current}>{children}</Guard>
       </main>
     </div>
   );
+}
+
+/** One broken section shows a note instead of blanking the whole console; moving to another section clears it. */
+class Guard extends Component<{ children: ReactNode }, { err: Error | null }> {
+  state = { err: null as Error | null };
+  static getDerivedStateFromError(err: Error) { return { err }; }
+  render() {
+    return this.state.err
+      ? <p className="notice bad" role="alert">This section hit an error ({this.state.err.message}). Pick another section, or reload the page.</p>
+      : this.props.children;
+  }
 }
 
 export const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();

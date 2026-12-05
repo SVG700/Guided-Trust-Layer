@@ -30,7 +30,9 @@ const TONE: Record<string, string> = {
   STOP_ADVISED: "bad", revoked: "bad", MISMATCH: "bad", REVERSED: "bad", FAILED: "bad", rejected: "bad", suspended: "bad", failure: "bad",
   tamper_reported: "bad", retired: "plain", reversed: "bad", failed: "bad", approved_by_user: "plain",
 };
-export function Tag({ value, children }: { value: string; children?: ReactNode }) {
+// A status the server hasn't filled yet (e.g. no reconciliation until the bank reports) arrives as null.
+export function Tag({ value, children }: { value: string | null | undefined; children?: ReactNode }) {
+  if (!value) return <span className="tag plain">{children ?? "awaiting"}</span>;
   return <span className={`tag ${TONE[value] ?? ""}`}>{children ?? value.replaceAll("_", " ").toLowerCase()}</span>;
 }
 

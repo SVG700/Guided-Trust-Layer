@@ -15,7 +15,7 @@ interface Plate { outlet: OutletSummary; status: "OK" | "ALERT"; reports_24h: nu
 interface Change { id: string; old_vpa: string; new_vpa: string; status: string; requested_at: string }
 interface MeData { merchant: { id: string; display_name: string; category: string; status: string; gstin: string | null; udyam: string | null };
   issuer: IssuerSummary | null; plates: Plate[]; change_requests: Change[] }
-interface Credit { payment_id: string; amount_paise: number; vpa: string; tr: string; psp_status: string; recon_status: string;
+interface Credit { payment_id: string; amount_paise: number; vpa: string; tr: string; psp_status: string; recon_status: string | null;
   utr: string | null; at: string }
 
 type Page = "counter" | "money" | "account";

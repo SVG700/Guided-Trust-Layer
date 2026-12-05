@@ -53,7 +53,8 @@ def me(user: User = Depends(issuer_only), db: DB = Depends(get_db)):
     i = _issuer(db, user, accredited=False)
     ms = db.query(Merchant).filter_by(issuer_id=i.id).all()
     out_ids = [o.id for m in ms for o in m.outlets]
-    creds = db.query(Credential).filter_by(issuer_id=i.id).all()
+    # Current credential of each account only: a revoked one later re-issued is history, not a revoked shop.
+    creds = [c for m in ms for d in m.destinations if (c := latest_credential(db, d)) and c.issuer_id == i.id]
     reval = (db.query(AuditEvent).filter(AuditEvent.action == "merchant.revalidation_requested",
                                          AuditEvent.object_id.in_(out_ids)).order_by(AuditEvent.seq.desc()).limit(20).all()
              if out_ids else [])

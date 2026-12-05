@@ -554,3 +554,13 @@ def test_audit_chain_survives_parallel_writes():
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(lambda u: login(u), ["bankadmin", "carpark", "bmta", "kirana"] * 4))
     assert c.get("/api/bank/overview", headers=login("bankadmin")).json()["audit_chain_intact"]
+
+
+def test_shop_owner_sees_only_provider_reported_payments():
+    r = chk("genuine_kirana", amount_paise=31_700)
+    pid, _ = pay(r)  # approved in our app, no provider event yet
+    h = login("kirana")
+    ids = lambda: {x["payment_id"] for x in c.get("/api/merchant/credits", headers=h).json()["result"]["credits"]}
+    assert pid not in ids()
+    c.post("/api/psp/simulate", json={"payment_id": pid, "kind": "pending"})
+    assert pid in ids()
