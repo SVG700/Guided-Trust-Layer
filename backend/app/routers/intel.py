@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session as DB
 from .. import audit
 from ..db import get_db
 from ..config import ROOT
-from ..models import Check, Credential, Destination, Issuer, Payment, PlaceReport, RiskFlag, User, now
+from ..models import CallLock, Check, Credential, Destination, Issuer, Payment, PlaceReport, RiskFlag, User, now
 from ..schemas import Strict, signed
 from ..security import current_user, require
 from ..services import casenote, evidence, issuance
@@ -177,7 +177,8 @@ def qr_key_ok(check_id: str, k: str) -> bool:
 
 def reset_demo_moments(db: DB, actor: str) -> dict:
     """Undo the live demo moments: clear bank risk flags, close open shop alerts, re-issue credentials revoked in the demo.
-    Credentials the seed revokes on purpose (scenario 4) stay revoked. History and the audit log are kept."""
+    Credentials the seed revokes on purpose (scenario 4) stay revoked. Call locks are expired so both phones start clean.
+    History and the audit log are kept."""
     scenes = json.loads((ROOT / "seed/scenes.json").read_text())
     keep = {d["vpa"] for m in scenes["merchants"] for d in m["destinations"] if d.get("revoke")}
     flags = db.query(RiskFlag).filter_by(active=True).all()
@@ -189,6 +190,9 @@ def reset_demo_moments(db: DB, actor: str) -> dict:
         r.status = "reviewed"
     if reports:
         audit.record(db, actor, "reports.closed", "demo-reset", {"count": len(reports)})
+    locks = db.query(CallLock).filter(CallLock.status != "expired").update({"status": "expired"})
+    if locks:
+        audit.record(db, actor, "locks.expired", "demo-reset", {"count": locks})
     reissued = []
     for dest in db.query(Destination).all():
         c = latest_credential(db, dest)
@@ -197,7 +201,7 @@ def reset_demo_moments(db: DB, actor: str) -> dict:
                            note="reissued")
             reissued.append(dest.vpa)
     db.commit()
-    return {"cleared_flags": len(flags), "closed_alerts": len(reports), "reissued": reissued}
+    return {"cleared_flags": len(flags), "closed_alerts": len(reports), "expired_locks": locks, "reissued": reissued}
 
 
 @router.post("/bank/demo-reset")

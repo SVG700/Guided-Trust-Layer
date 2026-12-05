@@ -200,7 +200,7 @@ def my_approvals(db: DB = Depends(get_db), user: User | None = Depends(current_u
             .order_by(CallLock.created_at.desc()).limit(20).all())
     out = []
     for lk in rows:
-        if lk.status in ("on_call", "waiting_contact") or (lk.decided_at and lk.decided_at >= since):
+        if lk.status in ("on_call", "waiting_contact") or (lk.status != "expired" and lk.decided_at and lk.decided_at >= since):
             d = lock_dict(db, lk)
             if d["needs_code"] and lk.approval:  # approvals from before fingerprint proof have none: they stay locked
                 d["callback_code"] = lk.approval.callback_code  # for the trusted person to read out on a fresh call

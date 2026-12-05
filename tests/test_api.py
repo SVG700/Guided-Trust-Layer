@@ -772,6 +772,12 @@ def test_demo_reset_clears_flags_and_shop_alerts_bank_only():
     plate = c.get("/api/merchant/me", headers=login("carpark")).json()["result"]["plates"][0]
     assert plate["status"] == "OK" and not plate["open_reports"]
     assert chk("revoked_mobiles")["signal"]["state"] == "STOP_ADVISED"  # seeded revocation stays
+    me = login("asha")
+    chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})
+    assert c.get("/api/locks/mine", headers=me).json()["locks"]
+    assert c.post("/api/bank/demo-reset", headers=h).json()["expired_locks"] >= 1
+    assert not c.get("/api/locks/mine", headers=me).json()["locks"]  # both phones start clean
+    assert not c.get("/api/approvals", headers=login("ravi")).json()["approvals"]
 
 
 def test_audit_chain_survives_parallel_writes():

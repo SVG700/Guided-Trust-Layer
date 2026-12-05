@@ -26,7 +26,7 @@ def build(db: DB, check: Check) -> dict:
         "payment": p and {"id": p.id, "vpa": p.vpa, "amount_paise": p.amount_paise, "tr": p.tr,
                           "envelope": p.envelope, "envelope_sig_valid": verify(public_b64(load_or_create("srv-1")), p.envelope, p.envelope_sig),
                           "user_override": p.user_override, "hold_outcome": p.hold_outcome,
-                          "psp_status": p.psp_status, "recon_status": p.recon_status,
+                          "psp_status": p.psp_status, "payer_status": p.payer_status, "recon_status": p.recon_status,
                           "events": [{"type": e.type, "vpa": e.vpa, "amount_paise": e.amount_paise, "utr": e.utr,
                                       "sig_valid": e.sig_valid, "recon_status": e.recon_status,
                                       "at": e.received_at.isoformat() + "Z"} for e in p.events]},
