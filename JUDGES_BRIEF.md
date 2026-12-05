@@ -34,11 +34,12 @@ Backup if the projector or Wi-Fi fails: the APK on a phone runs the same 21 scen
 | AI-powered assistant | Voice intent ("pay 120 for lunch"), plain-language verdicts read aloud, AI case notes for bank staff. The verdict itself comes from fixed rules, never AI. | Built. Claude API when a key is set; template fallback otherwise (as on this laptop). |
 | Vernacular and voice | English, ಕನ್ನಡ, हिन्दी: screens and spoken verdicts. | Built. Tulu needs a native speaker to record clips. |
 | First-time, senior and rural users | 4 colour states, one sentence each, voice, enforced hold on coached payments, "Ask someone", scan-to-receive trap warning, offline signed shop list. | Built. |
-| Role-based workbenches | Bank trust desk (checks, evidence, reconciliation, audit chain, intelligence), shop owner app (plate alerts, "no credit found" for fake screenshots), issuer portal (register, attest, renew, replace plate, revoke, approve account changes). | Built and unlocked. |
+| Role-based workbenches | Bank trust desk (checks, evidence, reconciliation, audit chain, intelligence), shop owner app (plate alerts, "no credit found" for fake screenshots, one list of every UPI payment from any app through a bank-account link), issuer portal (register, attest, renew, replace plate, revoke, approve account changes). | Built and unlocked. |
 | ONDC / verified-business discovery | "Verified shops nearby" in the payer app; the same registry served as an ONDC-format `on_search` catalogue with a `gtl:verified_by` tag (Bank → Intelligence → ONDC catalogue). | Simulated: we are not an ONDC participant. |
 | Branch and omnichannel | Every payment keeps a signed envelope. A branch QR on the receipt opens the same signed record for branch staff (server-signed link, that one record only). | Built. |
 | Bank risk systems | Risk feed in (MuleHunter-style) → STOP before the PIN; privacy-safe signals out (DPIP-style). | Built, integrations simulated. |
-| Security and trust | Ed25519-signed verdicts and credentials, pinned server key, hash-chained audit log, no PIN/OTP ever, location stays on the phone. | Built. 98 automated tests. |
+| Account Aggregator | Shop owner → Money in → Link bank account: a consent screen (what, 90 days, deleted on stop), then every UPI credit into the account, from PhonePe, Paytm, Google Pay or BHIM, in one list with one day total, each marked "checked through us" or "received directly". The screenshot check searches it too. "Stop sharing" deletes everything imported. | Simulated: we are not a registered AA user (FIU). No OTP or PIN is ever asked in our app; a real consent is approved in the AA's own app. |
+| Security and trust | Ed25519-signed verdicts and credentials, pinned server key, hash-chained audit log, no PIN/OTP ever, location stays on the phone. | Built. 99 automated tests. |
 
 ---
 
@@ -114,6 +115,6 @@ Backup if the projector or Wi-Fi fails: the APK on a phone runs the same 21 scen
 
 ## 6. Honest limits (say them before they are asked)
 
-- Sandbox UPI, the bank risk feed, the DPIP signals and the ONDC catalogue are simulated. The real UPI hand-off is real.
+- Sandbox UPI, the bank risk feed, the DPIP signals, the ONDC catalogue and the Account Aggregator bank link (its bank statement is generated) are simulated. Real AA use needs FIU registration or a partner bank. The real UPI hand-off is real.
 - Personal-payee links carry no reference, so Sandbox UPI matches its payment by UPI ID and amount within a short window. A real PSP matches on its own transaction id.
 - No real bank or issuer has signed up yet. Pilot targets are named above.

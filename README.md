@@ -20,7 +20,7 @@ Light and dark themes follow the phone.
 | App | URL | Demo user |
 |---|---|---|
 | Payer (mobile) | `#/` | asha, lakshmi (or no sign-in); sign in at `#/login` |
-| Shop owner | `#/merchant` | kirana, carpark, tiffin |
+| Shop owner (incl. Money in → link bank account: every UPI payment from any app in one list, simulated Account Aggregator) | `#/merchant` | kirana, carpark, tiffin |
 | Issuer portal | `#/issuer` | bmta, acquirer, greenview |
 | Bank trust desk (incl. Intelligence: risk feed in, DPIP-style signals out, business case, AI case notes) | `#/bank` | bankadmin |
 | Stage view (projector) | `#/stage` | signs each pane in by itself |
@@ -64,7 +64,7 @@ Printable demo QRs: `backend/.venv/bin/python seed/make_qrs.py`, then print `see
 
 PostgreSQL: `docker compose up` (API on :8000, web on :5173). Not yet run end to end; SQLite is the tested path.
 
-Tests: `backend/.venv/bin/pytest -q tests` (98 tests). Type check: `cd web && npx tsc`.
+Tests: `backend/.venv/bin/pytest -q tests` (99 tests). Type check: `cd web && npx tsc`.
 
 ## Android app (APK) for the judges
 

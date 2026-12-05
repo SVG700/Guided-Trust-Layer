@@ -8,3 +8,4 @@
 .m-vpa { font-size: 1.05rem; font-weight: 600; }
 .m-alert { border-left: 4px solid var(--caution); }
 .m-verdict { min-height: 260px; display: grid; align-content: center; }
+.m-consent { margin: 0; padding-left: 18px; display: grid; gap: 8px; line-height: 1.5; }

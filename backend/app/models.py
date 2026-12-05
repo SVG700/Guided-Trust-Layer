@@ -275,3 +275,29 @@ class CaseFile(Base):
     note: Mapped[str] = mapped_column(String(500), default="")
     updated_by: Mapped[str] = mapped_column(String(40))
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class BankLink(Base):
+    """A shop owner's consent to share one bank account's UPI credits with us through an Account Aggregator (SIMULATED)."""
+    __tablename__ = "bank_links"
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id"), primary_key=True)
+    consent_id: Mapped[str] = mapped_column(String(40), default=uid("cns"))
+    account: Mapped[str] = mapped_column(String(60))          # masked, e.g. "Demo Bank ••4821"
+    status: Mapped[str] = mapped_column(String(16), default="active")  # active | revoked
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    fetched_until: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class BankCredit(Base):
+    """One UPI credit from the shop's bank statement. payment_id is set when the payment went through our check."""
+    __tablename__ = "bank_credits"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("bcr"))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id"), index=True)
+    ref: Mapped[str] = mapped_column(String(40))              # bank reference (UTR); unique per merchant
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    app: Mapped[str] = mapped_column(String(30))              # payer's UPI app, from the payer handle
+    payer: Mapped[str] = mapped_column(String(60))            # masked payer UPI ID
+    vpa: Mapped[str] = mapped_column(String(320))             # which of the shop's UPI IDs was paid
+    payment_id: Mapped[str | None] = mapped_column(String(40))
+    at: Mapped[datetime] = mapped_column(DateTime)

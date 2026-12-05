@@ -17,6 +17,9 @@ interface MeData { merchant: { id: string; display_name: string; category: strin
   issuer: IssuerSummary | null; plates: Plate[]; change_requests: Change[] }
 interface Credit { payment_id: string; amount_paise: number; vpa: string; tr: string; psp_status: string; recon_status: string | null;
   utr: string | null; at: string }
+interface Ledger { linked: boolean; account?: string; since?: string; expires_at?: string; refreshed_at?: string;
+  today?: { total_paise: number; count: number; checked: number; by_app: Record<string, number> };
+  credits?: { ref: string; at: string; amount_paise: number; app: string; payer: string; vpa: string; checked: boolean }[] }
 
 type Page = "counter" | "money" | "account";
 type Pending = { kind: "tamper"; report: Report; outlet: string } | { kind: "revalidate"; outlet: string; name: string };
@@ -30,6 +33,7 @@ export default function MerchantApp({ me }: { me: Me }) {
   const [page, setPage] = useState<Page>("counter");
   const mine = useLoad(() => signed<MeData>("/merchant/me"), [], 4000);
   const credits = useLoad(() => signed<{ credits: Credit[] }>("/merchant/credits"), [], 8000);
+  const ledger = useLoad(() => signed<Ledger>("/merchant/ledger"), [], 15000);
   const d = mine.data;
   const alerts = d?.plates.flatMap((p) => p.open_reports.map((r) => ({ r, p }))) ?? [];
 
@@ -60,7 +64,9 @@ export default function MerchantApp({ me }: { me: Me }) {
       <ErrorNote error={mine.error} />
       {!d ? !mine.error && <p className="empty">Loading your shop…</p>
         : page === "counter" ? <Plates d={d} alerts={alerts.length} credits={credits.data?.credits} onDone={mine.reload} />
-        : page === "money" ? <div className="stack-lg"><Screenshot /><Credits list={credits.data?.credits} error={credits.error} /></div>
+        : page === "money" ? <div className="stack-lg"><Screenshot linked={!!ledger.data?.linked} />
+            <BankLink l={ledger.data} error={ledger.error} reload={ledger.reload} />
+            {ledger.data && !ledger.data.linked && <Credits list={credits.data?.credits} error={credits.error} />}</div>
         : <AccountChange d={d} onDone={mine.reload} />}
     </DashShell>
   );
@@ -246,11 +252,85 @@ function Credits({ list, error }: { list?: Credit[]; error: string | null }) {
   );
 }
 
+/* ---------- Bank account link (Account Aggregator, simulated) ---------- */
+function BankLink({ l, error, reload }: { l: Ledger | null; error: string | null; reload: () => void }) {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!l) return <ErrorNote error={error} />;
+  async function go(approve: boolean) {
+    setBusy(true); setErr(null);
+    try {
+      if (approve) { await call("/merchant/bank-link", { approve: true }); toast("Bank account linked. Every UPI payment is now in one list."); setAsk(false); }
+      else { const r = await call<{ deleted: number }>("/merchant/bank-link", undefined, "DELETE"); toast(`Sharing stopped. ${r.deleted} imported lines deleted.`); }
+      reload();
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  if (!l.linked) return (<>
+    <Card title="Every payment, from every UPI app">
+      <div className="stack">
+        <p className="muted">PhonePe, Paytm, Google Pay and BHIM each show only their own payments. Link your bank account and see
+          every UPI payment into it in one list, with one total at the end of the day.</p>
+        <div><button className="btn ink" onClick={() => setAsk(true)}>Link bank account</button></div>
+        <p className="tiny faint">Uses an Account Aggregator consent (simulated in this demo).</p>
+      </div>
+    </Card>
+      <Sheet open={ask} onClose={() => setAsk(false)} title="Share your bank credits?">
+        <div className="stack">
+          <ul className="m-consent">
+            <li><b>What:</b> UPI payments into your account (amount, time, UPI app, reference). Nothing else.</li>
+            <li><b>For:</b> 90 days, refreshed during the day. You can stop any time.</li>
+            <li><b>When you stop:</b> everything imported is deleted.</li>
+          </ul>
+          <p className="small muted">With a real bank you approve this in your Account Aggregator app, with an OTP there.
+            We never ask for an OTP or PIN. This demo approves here instead.</p>
+          <ErrorNote error={err} />
+          <button className="btn ink lg" disabled={busy} onClick={() => go(true)}>{busy ? "Linking…" : "Approve consent (simulated)"}</button>
+        </div>
+      </Sheet>
+  </>);
+  const t = l.today!;
+  const apps = Object.entries(t.by_app).sort((a, b) => b[1] - a[1]);
+  return (
+    <div className="stack-lg">
+      <Card title={`Today · ${l.account}`} action={<span className="tiny faint">refreshed {ago(l.refreshed_at!)} · simulated</span>}>
+        <div className="stack">
+          <div className="bk-kpi">
+            <Stat value={rupees(t.total_paise)} label="Received today" hint={`${t.count} payment${t.count === 1 ? "" : "s"}`} />
+            <Stat value={t.checked} label="Checked through us" />
+            <Stat value={t.count - t.checked} label="Received directly" hint="paid without our check" />
+          </div>
+          {apps.length > 0 && <div className="row wrap">{apps.map(([a, v]) =>
+            <span key={a} className="tag plain">{a} · {rupees(v)}</span>)}</div>}
+        </div>
+      </Card>
+      <Card title="All UPI payments into your account" action={<div className="row">
+        <button className="btn sm ghost" onClick={reload}>Refresh</button>
+        <button className="btn sm ghost" disabled={busy} onClick={() => confirm("Stop sharing? Every imported payment line is deleted.") && go(false)}>Stop sharing</button></div>}>
+        <ErrorNote error={err} />
+        {!l.credits!.length ? <p className="empty">No UPI payments yet today.</p> :
+          <div className="table-wrap"><table className="table">
+            <thead><tr><th>When</th><th>Amount</th><th>From</th><th>How</th><th>Reference</th></tr></thead>
+            <tbody>{l.credits!.map((c) => (
+              <tr key={c.ref}>
+                <td>{when(c.at)}<div className="tiny faint">{ago(c.at)}</div></td>
+                <td className="num" style={{ fontWeight: 600 }}>{rupees(c.amount_paise)}</td>
+                <td>{c.checked ? "Customer" : c.app}<div className={`tiny faint ${c.checked ? "" : "mono"}`}>{c.checked ? "any UPI app" : c.payer}</div></td>
+                <td>{c.checked ? <Tag value="VERIFIED">Checked through us</Tag> : <span className="tag plain">Received directly</span>}</td>
+                <td className="mono faint">{c.ref}</td>
+              </tr>))}</tbody>
+          </table></div>}
+        <p className="tiny faint">Linked {when(l.since!)} · consent ends {when(l.expires_at!)}</p>
+      </Card>
+    </div>
+  );
+}
+
 /* ---------- Screenshot check ---------- */
-function Screenshot() {
+function Screenshot({ linked }: { linked: boolean }) {
   const [amt, setAmt] = useState("");
   const [mins, setMins] = useState<"15" | "60" | "240">("15");
-  const [res, setRes] = useState<{ found: boolean; utr: string | null; message: string; amount: number } | null>(null);
+  const [res, setRes] = useState<{ found: boolean; utr: string | null; message: string; source: string; amount: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const paise = Math.round(parseFloat(amt) * 100);
@@ -259,7 +339,7 @@ function Screenshot() {
     if (!(paise > 0)) return setErr("Enter the amount shown on the screenshot.");
     setBusy(true); setErr(null);
     try {
-      const r = await signed<{ found: boolean; utr: string | null; message: string }>("/merchant/screenshot-check", { amount_paise: paise, within_minutes: +mins });
+      const r = await signed<{ found: boolean; utr: string | null; message: string; source: string }>("/merchant/screenshot-check", { amount_paise: paise, within_minutes: +mins });
       setRes({ ...r, amount: paise });
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
@@ -281,12 +361,13 @@ function Screenshot() {
       </Card>
       <Card dark={!!res} className="m-verdict">
         {!res ? <div className="stack"><span className="eyebrow">How it works</span>
-          <p className="muted">Fake “payment successful” screenshots are easy to make. We look for a real credit confirmed by your bank, for this exact amount.</p></div>
+          <p className="muted">Fake “payment successful” screenshots are easy to make. We look for a real credit confirmed by your bank, for this exact amount.
+            {linked ? " Your linked bank account is searched too, so payments from any UPI app count." : ""}</p></div>
           : <div className="stack" style={{ justifyItems: "start" }}>
             <TrustBadge state={res.found ? "VERIFIED" : "STOP_ADVISED"} size={64} />
             <h2 className="display d-lg">{res.found ? `${rupees(res.amount)} received` : `No ${rupees(res.amount)} payment`}</h2>
             <p className="muted">{res.message}</p>
-            {res.found ? <p className="tiny faint">UTR <span className="mono">{res.utr}</span></p>
+            {res.found ? <p className="tiny faint">{res.source === "bank" ? "Bank reference" : "UTR"} <span className="mono">{res.utr}</span></p>
               : <p className="small">Do not hand over goods yet. Ask the customer to wait or pay again.</p>}
           </div>}
       </Card>

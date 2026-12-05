@@ -583,3 +583,34 @@ def test_shop_files_assign_owner_status_note_bank_only_and_audited():
     assert c.post(f"/api/bank/files/{kirana}", headers=login("kirana"), json={"status": "cleared"}).status_code == 403
     events = c.get("/api/bank/audit", headers=h).json()["events"]
     assert any(e["action"] == "file.updated" and e["object_id"] == kirana for e in events)
+
+
+def test_bank_link_simulated_aa_consent_ledger_screenshot_and_stop_sharing():
+    h = login("carpark")
+    led = lambda: c.get("/api/merchant/ledger", headers=h).json()["result"]
+    c.delete("/api/merchant/bank-link", headers=h)  # a clean start whatever earlier runs left
+    assert led() == {"linked": False}
+    assert c.post("/api/merchant/bank-link", headers=h, json={"approve": False}).status_code == 422
+    # a payment that went through our check and the provider confirmed shows up as "checked", with its UTR
+    r = chk("genuine_carpark")
+    pay(r, "success")
+    l = c.post("/api/merchant/bank-link", headers=h, json={"approve": True}).json()["result"]
+    assert l["linked"] and l["simulated"] and l["account"].startswith("Demo Bank ••")
+    refs = [x["ref"] for x in l["credits"]]
+    assert len(refs) == len(set(refs))
+    mine = [x for x in l["credits"] if x["checked"]]
+    assert any(x["amount_paise"] == r["amount_paise"] for x in mine)
+    direct = [x for x in l["credits"] if not x["checked"]]
+    assert direct and all(x["app"] in ("PhonePe", "Paytm", "Google Pay", "BHIM") and "•" in x["payer"] for x in direct)
+    assert sum(l["today"]["by_app"].values()) == l["today"]["total_paise"]
+    assert [x["ref"] for x in led()["credits"]] == refs  # re-fetching adds nothing twice
+    # the screenshot check now finds a customer who paid straight from their UPI app, without our check
+    d = direct[0]
+    s = c.post("/api/merchant/screenshot-check", headers=h, json={"amount_paise": d["amount_paise"], "within_minutes": 240}).json()["result"]
+    assert s["found"] and s["source"] in ("bank", "provider")
+    # merchant only; stop sharing deletes every imported line and is audited
+    assert c.get("/api/merchant/ledger", headers=login("bankadmin")).status_code == 403
+    out = c.delete("/api/merchant/bank-link", headers=h).json()
+    assert out["deleted"] == len(refs) and led() == {"linked": False}
+    acts = [e["action"] for e in c.get("/api/bank/audit", headers=login("bankadmin")).json()["events"]]
+    assert "bank_link.consented" in acts and "bank_link.revoked" in acts
