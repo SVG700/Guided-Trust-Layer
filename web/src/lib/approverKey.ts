@@ -8,12 +8,14 @@ export interface KeyStatus { enrolled: boolean; kind?: string; credential_id?: s
   devices?: number; kinds?: string[]; credential_ids?: string[] }
 type KeyRef = { kind: string; credential_id: string };
 
-// Keystore aliases this phone made. Each phone gets its own alias, so a second phone never replaces the first.
+// Keys this phone or browser made (Keystore aliases, passkey ids). Each device keeps its own, so a second one never
+// replaces the first, and a device that made none is asked to set up instead of getting a prompt it cannot answer.
 const ALIASES = "gtl.approver.aliases";
 const myAliases = (): string[] => { try { return JSON.parse(localStorage.getItem(ALIASES) ?? "[]"); } catch { return []; } };
-/** Whether this phone or browser holds one of the person's keys (a browser cannot tell for passkeys: true when any exists). */
+const remember = (id: string) => localStorage.setItem(ALIASES, JSON.stringify([...myAliases().filter((a) => a !== id), id]));
+/** Whether this phone or browser made one of the person's active keys. */
 export const keyOnThisDevice = (k: KeyStatus | null | undefined) => !!k?.enrolled &&
-  (native() ? (k.credential_ids ?? [k.credential_id ?? ""]).some((c) => myAliases().includes(c)) : (k.kinds ?? [k.kind]).includes("webauthn"));
+  (k.credential_ids ?? [k.credential_id ?? ""]).some((c) => myAliases().includes(c));
 
 const Native = registerPlugin<{
   enroll(o: { alias: string }): Promise<{ publicKey: string }>;
@@ -34,7 +36,7 @@ export async function enrolKey(me: Me): Promise<KeyStatus> {
   if (native()) {
     const alias = `gtl.approver.${me.id}.${b.challenge.slice(0, 8)}`;  // unique per phone
     const r = await Native.enroll({ alias });
-    localStorage.setItem(ALIASES, JSON.stringify([...myAliases().filter((a) => a !== alias), alias]));
+    remember(alias);
     return call("/approver-keys", { kind: "android_keystore", credential_id: alias, public_key: r.publicKey });
   }
   const cred = await navigator.credentials.create({ publicKey: {
@@ -48,6 +50,7 @@ export async function enrolKey(me: Me): Promise<KeyStatus> {
   const res = cred.response as AuthenticatorAttestationResponse;
   const spki = res.getPublicKey();
   if (!spki) throw new Error("This browser cannot make a P-256 key");
+  remember(b64u(cred.rawId));
   return call("/approver-keys", { kind: "webauthn", credential_id: b64u(cred.rawId), public_key: b64(spki),
                                   client_data_json: b64u(res.clientDataJSON), authenticator_data: b64u(res.getAuthenticatorData()) });
 }
@@ -65,8 +68,8 @@ export async function decideWithKey(lockId: string, decision: "approve" | "decli
     if (!alias) throw new Error("This phone is not set up for fingerprint approval yet: tap \"Set up on this phone\" first");
     proof = { ...(await Native.sign({ alias, challenge: ch.challenge, title, subtitle: label })), credential_id: alias };
   } else {
-    const ids = keys.filter((k) => k.kind === "webauthn");
-    if (!ids.length) throw new Error("Your approval key is on your phone: decide there, or set up this device too");
+    const ids = keys.filter((k) => k.kind === "webauthn" && myAliases().includes(k.credential_id));
+    if (!ids.length) throw new Error("This browser is not set up for fingerprint approval yet: tap \"Set up on this phone too\" first");
     let a: PublicKeyCredential | null;
     try {
       a = await navigator.credentials.get({ publicKey: {
