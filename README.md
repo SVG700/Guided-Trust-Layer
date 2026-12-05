@@ -268,21 +268,34 @@ Banking apps warn during a call, but the warning can be tapped past while the "o
 
 Lighter cases (new payee *or* a large amount on a normal call) still get the 30-second hold (R2).
 
-**What happens.** STOP, read aloud in English, Hindi or Kannada: no police, CBI or RBI officer asks for money on a call, and "digital arrest" does not exist. The payment stays locked until both of these are true:
-1. **The call has ended.** The Android app reads the phone's audio mode. This is metadata only: no audio and no phone permission. The server refuses to approve while the phone reports a call.
-2. **The trusted person approves** from their own account (`ravi`, `meera`). They see who, how much and why, and are told to call the payer first. They cannot approve while the payer is still on the call. A newly set trusted person can't release locks for 24 hours, so a scammer can't make the victim name the scammer.
+**What happens.** STOP, read aloud in English, Hindi or Kannada: no police, CBI or RBI officer asks for money on a call, and "digital arrest" does not exist. There is no "Pay anyway". The lock opens only when all three of these are proven:
 
-With no trusted person, the lock lifts 30 minutes after the call ends (`GTL_LOCK_COOLING_S`). Every step goes into the tamper-evident audit log, and the release goes into the signed payment envelope (`call_lock`), so a bank or the 1930 helpline can see the lock held.
+1. **The call has ended.** The Android app reads the phone's audio mode (metadata only, no audio, no phone permission). The server refuses to approve while the phone reports a call.
+2. **The trusted person approved with their fingerprint or face, on their own phone.** A tap is not enough:
+   - **Enrol once.** Ravi's phone makes a P-256 key that only signs after a fingerprint or face check, and the private key never leaves the phone. In a browser this is a passkey (WebAuthn, e.g. Touch ID). In the Android app it is an Android Keystore key unlocked by BiometricPrompt. The server stores only the public key.
+   - **Approve.** The server sends a one-time challenge, valid for 2 minutes, that names this lock, the amount and the payee. Ravi's phone shows the payment, checks his fingerprint, and signs. The server verifies the signature against his enrolled key, plus the passkey's "user verified" flag and signature counter.
+   - **Why it holds.** Ravi's password alone can't approve. Neither can someone else's phone, an old signature, or Asha herself.
+   - **Keys need time.** A new or replaced key can't approve for 24 hours, so someone who steals Ravi's password can't enrol their own fingerprint. The demo sets this to 0 with `GTL_APPROVER_KEY_COOLING_S`.
+3. **They actually spoke.** After approving, Ravi's screen shows a 4-digit code that only he sees. He calls Asha and reads it out, and she types it to unlock. Five wrong codes close the lock.
+
+Saying **stop** needs no proof: it can never lose money.
+
+With no trusted person, the lock lifts 30 minutes after the call ends (`GTL_LOCK_COOLING_S`). A newer check by the same payer replaces their older open lock. Every step goes into the tamper-evident audit log, and the approval proof (statement, signature, key) goes into the signed payment envelope (`call_lock.approval_proof`), so a bank or the 1930 helpline can see who released the lock and for which exact payment.
 
 | Piece | Where |
 |---|---|
 | Rule and tests | `backend/app/engine.py` (R2a), `tests/test_engine.py` T05–T06, T19–T26 |
-| Lock, call state, approvals API | `backend/app/routers/lock.py`: `GET /api/locks/{id}`, `POST /api/locks/{id}/call-state`, `GET /api/approvals`, `POST /api/approvals/{id}` |
+| Lock, call state, approvals API | `backend/app/routers/lock.py`: `GET /api/locks/{id}`, `POST /api/locks/{id}/call-state`, `POST /api/locks/{id}/callback`, `GET /api/approvals`, `POST /api/approvals/{id}/challenge`, `POST /api/approvals/{id}`, `POST /api/approver-keys/begin`, `POST /api/approver-keys` |
+| Fingerprint proof check | `backend/app/services/approval_proof.py` (passkey and Android Keystore signatures), `web/src/lib/approverKey.ts`, `web/android/.../ApproverKeyPlugin.java` |
 | Enforcement | `backend/app/services/payments.py` (`CALL_ACTIVE`, `LOCK_ACTIVE`, `LOCK_DECLINED`, `AMOUNT_REQUIRED`) |
 | Android call sensing | `web/android/.../CallContextPlugin.java` (audio mode, last call end, Android 15+ screen recording), `web/src/lib/callctx.ts` |
 | Payer and trusted-person screens | `web/src/apps/customer/Lock.tsx` |
 
-Limits of the prototype: the server trusts the phone's call reports, so Play Integrity attestation is the next step. Kannada and Hindi wording needs a native-speaker check.
+Limits of the prototype:
+- The server trusts the phone's call reports; Play Integrity attestation is the next step.
+- Passkeys are accepted with attestation "none", and Android keys without checking the Key Attestation chain.
+- Passkeys work on `localhost` out of the box; for a deployed host, add it to `GTL_WEBAUTHN_RP_IDS`.
+- The Kannada and Hindi wording needs a native-speaker check.
 
 ---
 
@@ -313,7 +326,7 @@ On the payer app, the panel to the right of the phone runs each one for real thr
 | 19 | New merchant, no payment history | Verified on the issuer's word |
 | 20 | No internet at the shop | Offline check against the saved, signed shop list |
 | 21 | Bank flags a mule account | Not confirmed; after the bank pushes its risk feed (Intelligence), Stop advised |
-| 22 | "CBI officer" on a WhatsApp video call | Locked: hang up, then Ravi (trusted person pane) approves or stops it |
+| 22 | "CBI officer" on a WhatsApp video call | Locked: hang up, Ravi (Trusted person tab) approves with his fingerprint, he reads Asha a code, she types it |
 | 23 | "Hang up and pay now", 2 minutes later | Still locked: a call that ended under 10 minutes ago counts |
 
 Every check and payment is recorded with its evidence pack and audit trail (bank trust desk → Shop files: one file per shop with its checks, payments, owner and status; Network → Audit log).

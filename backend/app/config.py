@@ -23,7 +23,13 @@ SESSION_HOURS = int(os.getenv("GTL_SESSION_HOURS", "12"))
 ENVELOPE_TTL_S = 300
 HOLD_S = 30
 LOCK_COOLING_S = int(os.getenv("GTL_LOCK_COOLING_S", "1800"))  # call lock with no trusted person: wait this long after hanging up
-CONTACT_CHANGE_S = 24 * 3600  # a newly set trusted person can release locks only after this
+CONTACT_CHANGE_S = 24 * 3600
+# A newly enrolled approval key (or a replaced one) cannot release locks for this long: someone who stole the trusted
+# person's password cannot enrol their own fingerprint and approve. The live demo sets 0 so a key enrolled on stage works.
+APPROVER_KEY_COOLING_S = int(os.getenv("GTL_APPROVER_KEY_COOLING_S", str(24 * 3600)))
+WEBAUTHN_RP_IDS = os.getenv("GTL_WEBAUTHN_RP_IDS", "localhost").split(",")  # the web hosts passkeys are made for
+CHALLENGE_TTL_S = 120
+CALLBACK_TRIES = 5  # a newly set trusted person can release locks only after this
 RATE_LIMIT_PER_MIN = int(os.getenv("GTL_RATE_LIMIT_PER_MIN", "120"))
 LOGIN_LIMIT_PER_MIN = int(os.getenv("GTL_LOGIN_LIMIT_PER_MIN", "10"))
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")  # optional: LLM intent parsing; regex fallback otherwise

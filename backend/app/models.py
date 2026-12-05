@@ -320,7 +320,8 @@ class CallLock(Base):
     check_id: Mapped[str] = mapped_column(ForeignKey("checks.id"), unique=True)
     user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     contact_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
-    # on_call -> waiting_contact -> approved | declined;  no contact: on_call -> cooling -> (release_at passes)
+    # on_call -> waiting_contact -> approved | declined;  no contact: on_call -> cooling -> (release_at passes);
+    # expired: replaced by the payer's newer check
     status: Mapped[str] = mapped_column(String(16), default="on_call")
     call_ended_at: Mapped[datetime | None] = mapped_column(DateTime)
     release_at: Mapped[datetime | None] = mapped_column(DateTime)  # cooling-off end, when there is no trusted person
@@ -328,3 +329,32 @@ class CallLock(Base):
     note: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     check: Mapped[Check] = relationship()
+    approval: Mapped["LockApproval | None"] = relationship(uselist=False)
+
+
+class ApproverKey(Base):
+    """A trusted person's approval key: P-256, private half locked in their phone behind their fingerprint or face
+    (a passkey, or the Android Keystore). The server keeps only the public key."""
+    __tablename__ = "approver_keys"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid("akey"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # webauthn | android_keystore
+    credential_id: Mapped[str] = mapped_column(String(400))  # base64url; webauthn credential id or keystore alias
+    public_key: Mapped[str] = mapped_column(Text)  # base64 SubjectPublicKeyInfo (DER)
+    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class LockApproval(Base):
+    """The proof behind a lock release: the one-time challenge, the signature over it, and the call-back code."""
+    __tablename__ = "lock_approvals"
+    lock_id: Mapped[str] = mapped_column(ForeignKey("call_locks.id"), primary_key=True)
+    nonce: Mapped[str | None] = mapped_column(String(64))
+    challenge_expires: Mapped[datetime | None] = mapped_column(DateTime)
+    key_id: Mapped[str | None] = mapped_column(ForeignKey("approver_keys.id"))
+    proof: Mapped[dict | None] = mapped_column(JSON)
+    callback_code: Mapped[str | None] = mapped_column(String(8))  # shown to the trusted person only
+    callback_ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    callback_at: Mapped[datetime | None] = mapped_column(DateTime)  # the lock let go at this moment
+    attempts: Mapped[int] = mapped_column(Integer, default=0)

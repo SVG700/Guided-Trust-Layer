@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { call, type Lang, type LockInfo, type Me } from "../../lib/api";
+import { approveWithKey, canUseKeys, enrolKey, type KeyStatus } from "../../lib/approverKey";
 import { canSenseCalls, watchCall } from "../../lib/callctx";
 import { rupees, when } from "../../lib/format";
 import { Icons } from "../../ui/Shell";
 import { t } from "./i18n";
 
-const FINAL = (l: LockInfo) => l.released || l.status === "declined";
+const FINAL = (l: LockInfo) => l.released || l.status === "declined" || l.status === "expired";
 
 /** Polls a lock (payer) or the approvals list (trusted person) until it settles. */
 function usePoll<T>(path: string | null, every: number, stop: (v: T) => boolean, init: T) {
@@ -28,12 +29,20 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
   // Android: the phone's own call state moves the lock. In a browser the demo button stands in for it.
   useEffect(() => watchCall((c) => report(c.call_active, c.screen_share)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const sendCode = () => {
+    setErr("");
+    call<LockInfo>(`/locks/${lock.lock_id}/callback`, { code }).then(setLock).catch((e) => setErr(e.message)).finally(() => setCode(""));
+  };
   const who = lock.contact?.display_name;
   const onCall = lock.status === "on_call";
+  const decided = lock.status === "approved" || lock.status === "declined";
   const steps: [string, "done" | "now" | "todo"][] = [
     [t(lang, "lockHangUp"), onCall ? "now" : "done"],
     [lock.contact ? `${t(lang, "lockWait")}: ${who}` : `${t(lang, "lockCooling")}${lock.release_at ? ` · ${when(lock.release_at)}` : ""}`,
-     onCall ? "todo" : FINAL(lock) ? "done" : "now"],
+     onCall ? "todo" : (lock.contact ? decided : FINAL(lock)) ? "done" : "now"],
+    ...(lock.contact ? [[t(lang, "stepCode"), lock.released ? "done" : lock.needs_code ? "now" : "todo"] as [string, "done" | "now" | "todo"]] : []),
   ];
   return (
     <div className="stack lock-panel" aria-live="polite">
@@ -42,6 +51,17 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
         {steps.map(([label, st], i) => <li key={i} className={st}><span>{st === "done" ? "✓" : i + 1}</span>{label}</li>)}
       </ol>
       {lock.status === "declined" && <p className="notice bad" role="alert">{t(lang, "lockNo")}{lock.note ? `: "${lock.note}"` : ""}</p>}
+      {lock.needs_code && (
+        <div className="stack">
+          <p className="notice warn">{who} {t(lang, "lockCodeAsk")}</p>
+          <div className="row">
+            <input className="grow code-input num" inputMode="numeric" maxLength={4} value={code} aria-label="4-digit code"
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="0000" />
+            <button className="btn ink" disabled={code.length !== 4} onClick={sendCode}>{t(lang, "unlock")}</button>
+          </div>
+        </div>
+      )}
+      {err && <p className="notice bad" role="alert">{err}</p>}
       {lock.released && <p className="notice ok">{t(lang, "lockOk")}</p>}
       <button className="btn ink lg block" onClick={onBack}>{t(lang, "dontPay")}</button>
       {onCall && !canSenseCalls() && <>
@@ -57,18 +77,22 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
 
 /** The trusted person's side: requests from the people who named me, with Approve only once they are off the call. */
 export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
-  const [list, setList] = usePoll<{ approvals: LockInfo[] }>(me ? "/approvals" : null, 2500, () => false, { approvals: [] });
+  type List = { approvals: (LockInfo & { callback_code?: string })[]; key?: KeyStatus };
+  const [list, setList] = usePoll<List>(me ? "/approvals" : null, 2500, () => false, { approvals: [] });
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
-  useEffect(() => { if (me) call<{ approvals: LockInfo[] }>("/approvals").then(setList).catch(() => {}); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (me) call<List>("/approvals").then(setList).catch(() => {}); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!me || !list.approvals.length) return null;
-  async function decide(id: string, decision: "approve" | "decline") {
-    setErr("");
-    try {
-      await call(`/approvals/${id}`, { decision, note });
-      setNote(""); setList(await call("/approvals"));
-    } catch (e: any) { setErr(e.message); }
+  const key = list.key;
+  async function act(f: () => Promise<unknown>) {
+    setErr(""); setBusy(true);
+    try { await f(); setNote(""); setList(await call("/approvals")); }
+    catch (e: any) { setErr(e.name === "NotAllowedError" ? "Fingerprint cancelled or timed out. Nothing was approved." : e.message); }
+    finally { setBusy(false); }
   }
+  const decline = (id: string) => act(() => call(`/approvals/${id}`, { decision: "decline", note }));
+  const approve = (a: LockInfo) => act(() => approveWithKey(a.lock_id, note, `${rupees(a.amount_paise)} to ${a.payee.display_name ?? a.payee.vpa}`));
   return (
     <div className="stack" style={{ marginBottom: 16 }}>
       {list.approvals.map((a) => {
@@ -87,11 +111,26 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
                 <p className="notice warn">Call {name} yourself before you decide. Approve only if you know this payment.</p>
                 <label className="field">Note for them (optional)
                   <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
-                <button className="btn ink block" onClick={() => decide(a.lock_id, "decline")}>Stop this payment</button>
-                <button className="btn block" onClick={() => decide(a.lock_id, "approve")}>I checked. Let them pay</button>
+                <button className="btn ink block" disabled={busy} onClick={() => decline(a.lock_id)}>Stop this payment</button>
+                {!key?.enrolled ? (canUseKeys()
+                  ? <button className="btn block" disabled={busy} onClick={() => act(() => enrolKey(me))}>{Icons.shield}Set up fingerprint approval on this phone</button>
+                  : <p className="notice">This browser cannot hold a fingerprint key. Approve from your phone.</p>)
+                  : !key.usable ? <p className="notice">Your new fingerprint key works from {when(key.usable_at!)}. This 24-hour wait stops someone who stole your password from approving.</p>
+                  : <button className="btn block" disabled={busy} onClick={() => approve(a)}>{Icons.shield}I checked. Approve with fingerprint</button>}
+                {key?.enrolled && canUseKeys() && (
+                  <button className="btn sm ghost" disabled={busy} onClick={() => act(() => enrolKey(me))}>
+                    Set up on a new phone <span className="tiny faint">· replaces the old key, 24-hour wait</span></button>)}
               </div>
             )}
-            {a.status === "on_call" && <button className="btn ink block" style={{ marginTop: 10 }} onClick={() => decide(a.lock_id, "decline")}>Stop this payment</button>}
+            {a.callback_code && (
+              <div className="stack callback" style={{ marginTop: 10 }}>
+                <p className="small"><b>Now call {name} yourself</b> and read out this code. They type it to unlock the payment.</p>
+                <p className="display d-lg num code-big" aria-label={`Code ${a.callback_code.split("").join(" ")}`}>{a.callback_code}</p>
+                <p className="tiny faint">Only you can see this code. Never send it by message.</p>
+              </div>
+            )}
+            {a.approved_with && !a.callback_code && <p className="tiny muted" style={{ marginTop: 6 }}>Approved with your {a.approved_with === "webauthn" ? "passkey" : "phone's fingerprint key"}.</p>}
+            {a.status === "on_call" && <button className="btn ink block" style={{ marginTop: 10 }} disabled={busy} onClick={() => decline(a.lock_id)}>Stop this payment</button>}
             <p className="tiny faint" style={{ marginTop: 8 }}>{when(a.created_at)}</p>
           </section>
         );

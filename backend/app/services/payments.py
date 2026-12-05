@@ -32,6 +32,8 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
             raise HTTPException(409, "CALL_ACTIVE: hang up first. Nobody genuine asks for money on a call")
         if lock is None or lock.status == "declined":
             raise HTTPException(409, "LOCK_DECLINED: your trusted person said stop")
+        if lock.status == "expired":
+            raise HTTPException(409, "CHECK_EXPIRED: a newer check replaced this one")
         if released_at(lock) is None:
             raise HTTPException(409, f"LOCK_ACTIVE: {lock.status}")
         hold_outcome = "contact_approved" if lock.status == "approved" else "cooled_off"
@@ -60,7 +62,8 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
            "hold_outcome": hold_outcome,
            "call_lock": lock and {"lock_id": lock.id, "status": lock.status, "contact_user_id": lock.contact_user_id,
                                   "call_ended_at": lock.call_ended_at and iso(lock.call_ended_at),
-                                  "released_at": iso(released_at(lock))},
+                                  "released_at": iso(released_at(lock)),
+                                  "approval_proof": lock.approval and lock.approval.proof},
            "qr_raw_sha256": hashlib.sha256(check.qr_raw.encode()).hexdigest()}
     p = Payment(check_id=check.id, user_id=user_id, vpa=check.parsed["pa"], amount_paise=amount_paise, tr=tr,
                 envelope=env, envelope_sig=sign(load_or_create("srv-1"), env), nonce=nonce,

@@ -17,3 +17,7 @@ services:
         sync: false
       - key: GTL_RATE_LIMIT_PER_MIN  # judges on one venue Wi-Fi share an IP
         value: "600"
+      - key: GTL_APPROVER_KEY_COOLING_S  # demo: a fingerprint key enrolled on stage approves at once (unset = 24 h)
+        value: "0"
+      - key: GTL_WEBAUTHN_RP_IDS  # host names passkeys are made for: add the Render host
+        value: "localhost"

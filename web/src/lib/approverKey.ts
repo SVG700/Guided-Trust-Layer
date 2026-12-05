@@ -1,0 +1,62 @@
+// The trusted person's approval key: P-256, locked behind their fingerprint or face, never leaves their phone.
+// Browser: a passkey (WebAuthn, platform authenticator). Android app: a Keystore key unlocked by BiometricPrompt.
+import { registerPlugin } from "@capacitor/core";
+import { call, type LockInfo, type Me } from "./api";
+import { canSenseCalls } from "./callctx";
+
+export interface KeyStatus { enrolled: boolean; kind?: string; credential_id?: string; usable?: boolean; usable_at?: string }
+
+const Native = registerPlugin<{
+  enroll(o: { alias: string }): Promise<{ publicKey: string }>;
+  sign(o: { alias: string; challenge: string; title: string; subtitle: string }): Promise<{ signature: string }>;
+}>("ApproverKey");
+
+const bytes = (b: ArrayBuffer) => String.fromCharCode(...new Uint8Array(b));
+const b64 = (b: ArrayBuffer) => btoa(bytes(b));
+const b64u = (b: ArrayBuffer) => b64(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+
+const native = canSenseCalls;  // the Android app
+export const canUseKeys = () => native() || !!window.PublicKeyCredential;
+
+/** Make this phone's approval key and register its public half. */
+export async function enrolKey(me: Me): Promise<KeyStatus> {
+  const b = await call<{ challenge: string; user_handle: string; username: string; display_name: string }>("/approver-keys/begin", {});
+  if (native()) {
+    const alias = `gtl.approver.${me.id}`;
+    const r = await Native.enroll({ alias });
+    return call("/approver-keys", { kind: "android_keystore", credential_id: alias, public_key: r.publicKey });
+  }
+  const cred = await navigator.credentials.create({ publicKey: {
+    rp: { name: "Guided Trust Layer", id: location.hostname },
+    user: { id: unb64u(b.user_handle), name: b.username, displayName: b.display_name },
+    challenge: unb64u(b.challenge), pubKeyCredParams: [{ type: "public-key", alg: -7 }],  // ES256 = P-256
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
+    attestation: "none", timeout: 60_000,
+  } }) as PublicKeyCredential | null;
+  if (!cred) throw new Error("No key was made");
+  const res = cred.response as AuthenticatorAttestationResponse;
+  const spki = res.getPublicKey();
+  if (!spki) throw new Error("This browser cannot make a P-256 key");
+  return call("/approver-keys", { kind: "webauthn", credential_id: b64u(cred.rawId), public_key: b64(spki),
+                                  client_data_json: b64u(res.clientDataJSON), authenticator_data: b64u(res.getAuthenticatorData()) });
+}
+
+/** Sign the server's one-time challenge for this lock (after fingerprint or face) and send the approval. */
+export async function approveWithKey(lockId: string, note: string, label: string): Promise<LockInfo & { callback_code: string }> {
+  const ch = await call<{ challenge: string; key: { kind: string; credential_id: string } }>(`/approvals/${lockId}/challenge`, {});
+  let proof: Record<string, string>;
+  if (ch.key.kind === "android_keystore") {
+    if (!native()) throw new Error("Your approval key is on your phone: approve there");
+    proof = await Native.sign({ alias: ch.key.credential_id, challenge: ch.challenge, title: "Approve this payment", subtitle: label });
+  } else {
+    const a = await navigator.credentials.get({ publicKey: {
+      challenge: unb64u(ch.challenge), rpId: location.hostname, userVerification: "required", timeout: 60_000,
+      allowCredentials: [{ type: "public-key", id: unb64u(ch.key.credential_id) }],
+    } }) as PublicKeyCredential | null;
+    if (!a) throw new Error("Not approved");
+    const r = a.response as AuthenticatorAssertionResponse;
+    proof = { client_data_json: b64u(r.clientDataJSON), authenticator_data: b64u(r.authenticatorData), signature: b64u(r.signature) };
+  }
+  return call(`/approvals/${lockId}`, { decision: "approve", note, proof });
+}

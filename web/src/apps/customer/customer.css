@@ -516,3 +516,5 @@ html.device:has(.glass.silver) body { background: #B9BEC5; }
 @keyframes lock-pulse { 50% { box-shadow: 0 0 0 9px transparent; } }
 @media (prefers-reduced-motion: reduce) { .lock-steps li.now span { animation: none; } }
 .approval.open { border: 2px solid var(--stop); }
+.code-input { flex: 1 1 0; width: 0; font-size: 1.6rem; letter-spacing: 0.4em; text-align: center; padding: 10px; border-radius: var(--r-md); min-width: 0; }
+.code-big { letter-spacing: 0.3em; text-align: center; margin: 4px 0; }

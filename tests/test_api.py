@@ -2,6 +2,7 @@
 import json
 import pathlib
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -90,8 +91,57 @@ def test_10_coached_payment_hold_enforced():
     assert p.status_code == 409 and p.json()["error"]["code"] == "HOLD_ACTIVE"
 
 
-def test_10b_call_lock_released_only_by_trusted_person():
-    me, meera = login("lakshmi"), login("meera")
+class Phone:
+    """A trusted person's phone: a P-256 key behind their fingerprint, as a passkey or an Android Keystore key."""
+    def __init__(self, headers, kind="android_keystore"):
+        import base64
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        self.h, self.kind, self.key, self.count = headers, kind, ec.generate_private_key(ec.SECP256R1()), 0
+        spki = base64.b64encode(self.key.public_key().public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).decode()
+        ch = c.post("/api/approver-keys/begin", headers=headers).json()["challenge"]
+        body = {"kind": kind, "credential_id": "cred-" + kind, "public_key": spki}
+        if kind == "webauthn":
+            body |= self._webauthn(ch, "webauthn.create", sign=False)
+        r = c.post("/api/approver-keys", headers=headers, json=body)
+        assert r.status_code == 200, r.text
+
+    def _webauthn(self, challenge, typ, sign=True, uv=True):
+        import hashlib, json
+        from app.services.approval_proof import b64u
+        cd = json.dumps({"type": typ, "challenge": challenge, "origin": "http://localhost:5174"}).encode()
+        self.count += 1
+        ad = hashlib.sha256(b"localhost").digest() + bytes([0x05 if uv else 0x01]) + self.count.to_bytes(4, "big")
+        out = {"client_data_json": b64u(cd), "authenticator_data": b64u(ad)}
+        if sign:
+            out["signature"] = b64u(self._sign(ad + hashlib.sha256(cd).digest()))
+        return out
+
+    def _sign(self, msg):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        return self.key.sign(msg, ec.ECDSA(hashes.SHA256()))
+
+    def proof(self, lock_id, **kw):
+        from app.services.approval_proof import b64u, unb64u
+        ch = c.post(f"/api/approvals/{lock_id}/challenge", headers=self.h)
+        assert ch.status_code == 200, ch.text
+        ch = ch.json()["challenge"]
+        return self._webauthn(ch, "webauthn.get", **kw) if self.kind == "webauthn" else {"signature": b64u(self._sign(unb64u(ch)))}
+
+    def approve(self, lock_id, proof=None, **kw):
+        return c.post(f"/api/approvals/{lock_id}", headers=self.h, json={"decision": "approve", "proof": proof or self.proof(lock_id, **kw)})
+
+
+@pytest.fixture
+def no_key_cooling(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "APPROVER_KEY_COOLING_S", 0)
+
+
+def test_10b_call_lock_released_only_by_trusted_person(no_key_cooling):
+    me, meera_h = login("lakshmi"), login("meera")
     r = chk("senior_call", me, context={"call_active": True, "first_time_payee": True}, lang="kn")
     assert sig(r) == ("STOP_ADVISED", "R2a") and r["lock"]["status"] == "on_call"
     assert "Meera" in r["text"]["line"]
@@ -101,15 +151,59 @@ def test_10b_call_lock_released_only_by_trusted_person():
     assert code(approve(call_active=True)) == "CALL_ACTIVE"
     assert code(approve()) == "LOCK_ACTIVE"
     assert c.post(f"/api/approvals/{lid}", headers=me, json={"decision": "approve"}).status_code == 403  # not by the payer
-    assert code(c.post(f"/api/approvals/{lid}", headers=meera, json={"decision": "approve"})) == "STILL_ON_CALL"
+    assert code(c.post(f"/api/approvals/{lid}", headers=meera_h, json={"decision": "approve"})) == "STILL_ON_CALL"
+    assert code(c.post(f"/api/approvals/{lid}/challenge", headers=meera_h)) == "STILL_ON_CALL"
     assert c.post(f"/api/locks/{lid}/call-state", headers=me, json={"call_active": False}).json()["status"] == "waiting_contact"
-    assert [a["lock_id"] for a in c.get("/api/approvals", headers=meera).json()["approvals"]][0] == lid
-    assert code(approve()) == "LOCK_ACTIVE"
-    assert c.post(f"/api/approvals/{lid}", headers=meera, json={"decision": "approve"}).json()["status"] == "approved"
+    assert [a["lock_id"] for a in c.get("/api/approvals", headers=meera_h).json()["approvals"]][0] == lid
+    assert code(c.post(f"/api/approvals/{lid}/challenge", headers=meera_h)) == "NO_APPROVER_KEY"
+    meera = Phone(meera_h)
+    assert code(c.post(f"/api/approvals/{lid}", headers=meera_h, json={"decision": "approve"})) == "PROOF_REQUIRED"
+    thief = Phone.__new__(Phone)  # a key the server never enrolled
+    from cryptography.hazmat.primitives.asymmetric import ec
+    thief.h, thief.kind, thief.key, thief.count = meera_h, "android_keystore", ec.generate_private_key(ec.SECP256R1()), 0
+    assert code(thief.approve(lid)) == "PROOF_REJECTED"
+    stale = meera.proof(lid)
+    meera.proof(lid)  # a newer challenge replaces the old one
+    assert code(meera.approve(lid, stale)) == "PROOF_REJECTED"
+    ok = meera.approve(lid)
+    assert ok.status_code == 200, ok.text
+    cb = ok.json()["callback_code"]
+    assert ok.json()["needs_code"] and "callback_code" not in c.get(f"/api/locks/{lid}", headers=me).json()  # payer never sees it
+    assert code(approve()) == "LOCK_ACTIVE"  # approved, but the two have not spoken yet
+    wrong = "0000" if cb != "0000" else "1111"
+    assert code(c.post(f"/api/locks/{lid}/callback", headers=me, json={"code": wrong})) == "WRONG_CODE"
+    assert c.post(f"/api/locks/{lid}/callback", headers=me, json={"code": cb}).json()["released"]
     p = approve()
     assert p.status_code == 200, p.text
-    env = p.json()["result"]["envelope"]
-    assert env["hold_outcome"] == "contact_approved" and env["call_lock"]["status"] == "approved"
+    lock = p.json()["result"]["envelope"]["call_lock"]
+    assert p.json()["result"]["envelope"]["hold_outcome"] == "contact_approved" and lock["status"] == "approved"
+    assert lock["approval_proof"]["kind"] == "android_keystore" and lock["approval_proof"]["statement"].startswith(f"gtl-approve|{lid}|2500000|")
+
+
+def test_10b2_passkey_approval_and_guessing(no_key_cooling):
+    me, ravi_h = login("asha"), login("ravi")
+    ravi = Phone(ravi_h, "webauthn")
+    code = lambda resp: resp.json()["error"]["code"]
+    r = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})
+    lid = r["lock"]["lock_id"]
+    c.post(f"/api/locks/{lid}/call-state", headers=me, json={"call_active": False})
+    assert code(ravi.approve(lid, uv=False)) == "PROOF_REJECTED"  # no fingerprint or face: not enough
+    ok = ravi.approve(lid)
+    assert ok.status_code == 200, ok.text
+    for _ in range(5):
+        c.post(f"/api/locks/{lid}/callback", headers=me, json={"code": "0000" if ok.json()["callback_code"] != "0000" else "1111"})
+    assert c.get(f"/api/locks/{lid}", headers=me).json()["status"] == "declined"  # 5 wrong guesses shut it
+
+
+def test_10b3_new_key_cannot_approve_for_a_day():
+    me, ravi_h = login("asha"), login("ravi")
+    Phone(ravi_h)  # e.g. someone who stole Ravi's password enrols their own fingerprint
+    r = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip"})
+    c.post(f"/api/locks/{r['lock']['lock_id']}/call-state", headers=me, json={"call_active": False})
+    assert c.post(f"/api/approvals/{r['lock']['lock_id']}/challenge", headers=ravi_h).json()["error"]["code"] == "KEY_TOO_NEW"
+    newer = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip"})  # a new check replaces the old lock
+    assert c.get(f"/api/locks/{r['lock']['lock_id']}", headers=me).json()["status"] == "expired"
+    assert newer["lock"]["status"] == "on_call"
 
 
 def test_10c_call_lock_declined_and_no_contact_cooling():

@@ -1,5 +1,12 @@
-"""R2a digital-arrest lock: the payer's phone reports call state; only the trusted person (from their own account)
-or a long cooling-off releases the payment. No button on the payer's phone does."""
+"""R2a digital-arrest lock: the payer's phone reports call state; only the trusted person or a long cooling-off
+releases the payment. No button on the payer's phone does.
+
+Release takes three proofs: the call has ended (the payer's phone), the trusted person approved with their fingerprint
+or face on their own phone (a signature over this lock, amount and payee), and the two of them spoke on a fresh call
+(the payer types the code the trusted person reads out)."""
+import hmac
+import secrets
+import time
 from datetime import timedelta
 from typing import Literal
 
@@ -9,7 +16,8 @@ from sqlalchemy.orm import Session as DB
 
 from .. import audit, config
 from ..db import get_db
-from ..models import CallLock, Check, TrustedLink, User, now
+from ..models import ApproverKey, CallLock, Check, LockApproval, TrustedLink, User, now
+from ..services import approval_proof as proof
 from ..schemas import Strict
 from ..security import current_user
 
@@ -29,6 +37,10 @@ def contact_for(db: DB, user: User | None) -> tuple[User | None, str | None]:
 
 
 def open_lock(db: DB, check: Check, user: User | None, contact: User | None, on_call: bool) -> CallLock:
+    if user:  # a new check replaces this payer's older open locks: one request at a time for the trusted person
+        for old in db.query(CallLock).filter(CallLock.user_id == user.id,
+                                             CallLock.status.in_(("on_call", "waiting_contact", "cooling"))):
+            old.status = "expired"
     lk = CallLock(check_id=check.id, user_id=user and user.id, contact_user_id=contact and contact.id)
     db.add(lk)
     _call_state(lk, on_call)
@@ -39,7 +51,7 @@ def open_lock(db: DB, check: Check, user: User | None, contact: User | None, on_
 
 
 def _call_state(lk: CallLock, on_call: bool) -> None:
-    if lk.status in ("approved", "declined"):
+    if lk.status in ("approved", "declined", "expired"):
         return
     if on_call:  # the call came back (scammers call again): start over
         lk.status, lk.call_ended_at, lk.release_at = "on_call", None, None
@@ -54,7 +66,7 @@ def _call_state(lk: CallLock, on_call: bool) -> None:
 def released_at(lk: CallLock):
     """When the lock let go, or None while it holds."""
     if lk.status == "approved":
-        return lk.decided_at
+        return lk.approval.callback_at if lk.approval and lk.approval.callback_ok else None
     if lk.status == "cooling" and lk.release_at and now() >= lk.release_at:
         return lk.release_at
     return None
@@ -71,7 +83,9 @@ def lock_dict(db: DB, lk: CallLock) -> dict:
             "payee": {"vpa": c.parsed.get("pa"), "display_name": c.payee.get("display_name") or c.parsed.get("pn")},
             "amount_paise": c.amount_paise, "reasons": c.signal["reasons"], "context": c.inputs.get("context"),
             "created_at": z(lk.created_at), "call_ended_at": z(lk.call_ended_at), "release_at": z(lk.release_at),
-            "decided_at": z(lk.decided_at), "note": lk.note}
+            "decided_at": z(lk.decided_at), "note": lk.note,
+            "needs_code": lk.status == "approved" and not (lk.approval and lk.approval.callback_ok),
+            "approved_with": lk.approval and lk.approval.proof and lk.approval.proof["kind"]}
 
 
 def _own_lock(db: DB, lock_id: str, user: User | None) -> CallLock:
@@ -116,28 +130,181 @@ def my_approvals(db: DB = Depends(get_db), user: User | None = Depends(current_u
     since = now() - timedelta(hours=1)
     rows = (db.query(CallLock).filter(CallLock.contact_user_id == user.id, CallLock.created_at >= now() - timedelta(days=1))
             .order_by(CallLock.created_at.desc()).limit(20).all())
-    return {"approvals": [lock_dict(db, lk) for lk in rows
-                          if lk.status in ("on_call", "waiting_contact") or (lk.decided_at and lk.decided_at >= since)]}
+    out = []
+    for lk in rows:
+        if lk.status in ("on_call", "waiting_contact") or (lk.decided_at and lk.decided_at >= since):
+            d = lock_dict(db, lk)
+            if d["needs_code"] and lk.approval:  # approvals from before fingerprint proof have none: they stay locked
+                d["callback_code"] = lk.approval.callback_code  # for the trusted person to read out on a fresh call
+            out.append(d)
+    return {"approvals": out, "key": key_status(db, user)}
 
 
-class DecideIn(Strict):
-    decision: Literal["approve", "decline"]
-    note: str = Field("", max_length=200)
+def active_key(db: DB, user: User) -> ApproverKey | None:
+    return db.query(ApproverKey).filter_by(user_id=user.id, active=True).order_by(ApproverKey.created_at.desc()).first()
 
 
-@router.post("/approvals/{lock_id}")
-def decide_approval(lock_id: str, req: DecideIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+def key_status(db: DB, user: User) -> dict:
+    k = active_key(db, user)
+    if not k:
+        return {"enrolled": False}
+    usable = k.created_at + timedelta(seconds=config.APPROVER_KEY_COOLING_S)
+    return {"enrolled": True, "key_id": k.id, "kind": k.kind, "credential_id": k.credential_id,
+            "created_at": k.created_at.isoformat() + "Z", "usable_at": usable.isoformat() + "Z", "usable": now() >= usable}
+
+
+@router.get("/approver-keys/me")
+def my_key(db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    if not user:
+        raise HTTPException(401, "sign in")
+    return key_status(db, user)
+
+
+# shortcut: enrolment challenges live in this process (one worker); move to the database or Redis for more.
+_enrol: dict[str, tuple[bytes, float]] = {}
+
+
+@router.post("/approver-keys/begin")
+def begin_enrol(user: User | None = Depends(current_user)):
+    if not user:
+        raise HTTPException(401, "sign in")
+    nonce = secrets.token_bytes(32)
+    _enrol[user.id] = (nonce, time.monotonic() + config.CHALLENGE_TTL_S)
+    return {"challenge": proof.b64u(nonce), "user_handle": proof.b64u(user.id.encode()), "username": user.username,
+            "display_name": user.display_name}
+
+
+class EnrolIn(Strict):
+    kind: Literal["webauthn", "android_keystore"]
+    credential_id: str = Field(max_length=400)
+    public_key: str = Field(max_length=400)  # base64 SubjectPublicKeyInfo
+    client_data_json: str | None = Field(None, max_length=4000)
+    authenticator_data: str | None = Field(None, max_length=4000)
+
+
+@router.post("/approver-keys")
+def enrol(req: EnrolIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """Register the fingerprint/face-locked key of this phone. Replaces any older key, and starts the cooling-off."""
+    if not user:
+        raise HTTPException(401, "sign in")
+    nonce, exp = _enrol.pop(user.id, (b"", 0.0))
+    if time.monotonic() > exp:
+        raise HTTPException(409, "ENROL_EXPIRED: start again")
+    try:
+        proof.public_key(req.public_key)
+        proof.check_enrolment(req.kind, req.model_dump(), nonce)
+    except proof.ProofError as e:
+        raise HTTPException(422, str(e))
+    for old in db.query(ApproverKey).filter_by(user_id=user.id, active=True):
+        old.active = False
+    k = ApproverKey(user_id=user.id, kind=req.kind, credential_id=req.credential_id, public_key=req.public_key)
+    db.add(k)
+    db.flush()
+    audit.record(db, user.id, "approver_key.enrolled", k.id, {"kind": req.kind})
+    db.commit()
+    return key_status(db, user)
+
+
+def _contact_lock(db: DB, lock_id: str, user: User | None) -> CallLock:
     lk = db.get(CallLock, lock_id)
     if not lk:
         raise HTTPException(404, "not found")
     if not user or user.id != lk.contact_user_id:
         raise HTTPException(403, "only the payer's trusted person can decide")
-    if lk.status in ("approved", "declined"):
+    if lk.status in ("approved", "declined", "expired"):
         raise HTTPException(409, f"ALREADY_DECIDED: {lk.status}")
-    if req.decision == "approve" and lk.status == "on_call":
+    return lk
+
+
+def _usable_key(db: DB, user: User) -> ApproverKey:
+    k = active_key(db, user)
+    if not k:
+        raise HTTPException(409, "NO_APPROVER_KEY: set up fingerprint approval first")
+    if (now() - k.created_at).total_seconds() < config.APPROVER_KEY_COOLING_S:
+        raise HTTPException(409, f"KEY_TOO_NEW: usable from {key_status(db, user)['usable_at']}")
+    return k
+
+
+@router.post("/approvals/{lock_id}/challenge")
+def approval_challenge(lock_id: str, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """A one-time challenge naming this lock, amount and payee, for the trusted person's phone to sign."""
+    lk = _contact_lock(db, lock_id, user)
+    if lk.status == "on_call":
         raise HTTPException(409, "STILL_ON_CALL: they must hang up before you can say yes")
+    k = _usable_key(db, user)
+    a = lk.approval or LockApproval(lock_id=lk.id)
+    db.add(a)
+    a.nonce, a.challenge_expires = proof.b64u(secrets.token_bytes(16)), now() + timedelta(seconds=config.CHALLENGE_TTL_S)
+    stmt = proof.statement(lk.id, lk.check.amount_paise, lk.check.parsed["pa"], a.nonce)
+    db.commit()
+    return {"challenge": proof.b64u(proof.challenge(stmt)), "statement": stmt, "expires_at": a.challenge_expires.isoformat() + "Z",
+            "key": {"kind": k.kind, "credential_id": k.credential_id}}
+
+
+class ProofIn(Strict):
+    client_data_json: str | None = Field(None, max_length=4000)
+    authenticator_data: str | None = Field(None, max_length=4000)
+    signature: str = Field(max_length=400)
+
+
+class DecideIn(Strict):
+    decision: Literal["approve", "decline"]
+    note: str = Field("", max_length=200)
+    proof: ProofIn | None = None  # required to approve; saying stop needs no proof (it cannot lose money)
+
+
+@router.post("/approvals/{lock_id}")
+def decide_approval(lock_id: str, req: DecideIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    lk = _contact_lock(db, lock_id, user)
+    extra = {}
+    if req.decision == "approve":
+        if lk.status == "on_call":
+            raise HTTPException(409, "STILL_ON_CALL: they must hang up before you can say yes")
+        if not req.proof:
+            raise HTTPException(409, "PROOF_REQUIRED: approve with your fingerprint or face")
+        k, a = _usable_key(db, user), lk.approval
+        if not a or not a.nonce or now() > a.challenge_expires:
+            raise HTTPException(409, "CHALLENGE_EXPIRED: try again")
+        stmt = proof.statement(lk.id, lk.check.amount_paise, lk.check.parsed["pa"], a.nonce)
+        a.nonce = None  # one use, pass or fail
+        try:
+            k.sign_count = proof.verify(k.kind, k.public_key, k.sign_count, req.proof.model_dump(), proof.challenge(stmt))
+        except proof.ProofError as e:
+            audit.record(db, user.id, "lock.approval_rejected", lk.id, {"reason": str(e), "key_id": k.id})
+            db.commit()
+            raise HTTPException(403, f"PROOF_REJECTED: {e}")
+        a.key_id = k.id
+        a.proof = {"kind": k.kind, "key_id": k.id, "statement": stmt, **req.proof.model_dump(), "verified_at": now().isoformat() + "Z"}
+        a.callback_code = f"{secrets.randbelow(10_000):04d}"
+        extra = {"callback_code": a.callback_code}
     lk.status = "approved" if req.decision == "approve" else "declined"
     lk.decided_at, lk.note = now(), req.note or None
-    audit.record(db, user.id, f"lock.{lk.status}", lk.id, {"check_id": lk.check_id, "payer": lk.user_id})
+    audit.record(db, user.id, f"lock.{lk.status}", lk.id, {"check_id": lk.check_id, "payer": lk.user_id,
+                                                            "key_id": lk.approval and lk.approval.key_id})
+    db.commit()
+    return {**lock_dict(db, lk), **extra}
+
+
+class CodeIn(Strict):
+    code: str = Field(pattern=r"^\d{4}$")
+
+
+@router.post("/locks/{lock_id}/callback")
+def callback_code(lock_id: str, req: CodeIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """The payer types the code their trusted person read out on a fresh call: proof the two actually spoke."""
+    lk = _own_lock(db, lock_id, user)
+    a = lk.approval
+    if lk.status != "approved" or not a or a.callback_ok:
+        raise HTTPException(409, f"NO_CODE_EXPECTED: {lk.status}")
+    if hmac.compare_digest(req.code, a.callback_code or ""):
+        a.callback_ok, a.callback_at = True, now()
+        audit.record(db, user.id if user else "anonymous", "lock.callback_ok", lk.id, {})
+    else:
+        a.attempts += 1
+        if a.attempts >= config.CALLBACK_TRIES:  # someone is guessing: shut it
+            lk.status, lk.note = "declined", "too many wrong call-back codes"
+        audit.record(db, user.id if user else "anonymous", "lock.callback_wrong", lk.id, {"attempts": a.attempts})
+        db.commit()
+        raise HTTPException(409, f"WRONG_CODE: {config.CALLBACK_TRIES - a.attempts} tries left")
     db.commit()
     return lock_dict(db, lk)

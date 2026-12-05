@@ -18,7 +18,7 @@ const CUE: Record<number, [string, number?]> = {
   2: ["Payer: CAUTION, this QR is not registered at this counter. Shop owner: warned in the same minute.", 0],
   21: ["Payer: NOT CONFIRMED, nobody knows this UPI ID. Now Bank → Intelligence → Push, and run it again: STOP before the PIN."],
   10: ["Payer: Kannada screen and voice. ₹25,000 to a new payee during a call: locked, with no Pay button. Hang up, then Ravi decides.", 1],
-  22: ["Payer: STOP, locked. Tap 'I have hung up'. Trusted person: Ravi sees the request and decides. Only then does Pay appear.", 1],
+  22: ["Payer: STOP, locked. Tap 'I have hung up'. Trusted person: Ravi approves with his fingerprint (passkey), then reads Asha a 4-digit code on a call. Only then does Pay appear.", 1],
   23: ["'Hang up and pay now': the call ended 2 minutes ago, and the lock still holds.", 1],
   4: ["Payer: STOP ADVISED. Its issuer withdrew this shop, so every payment app sees it on the next scan."],
   13: ["Shop owner: the plate alert lands within seconds.", 0],
