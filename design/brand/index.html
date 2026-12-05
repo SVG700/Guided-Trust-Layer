@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guided Trust Layer identity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE brand book, calm and exact: the identity shown the way it will be used
+   IDEA a QR code with its missing fourth corner filled in
+   PICTURE a real-looking QR whose empty fourth corner lights up as our symbol
+   COLOUR obsidian and platinum bands, chalk and ink, one copper lamp; verdict colours only for verdicts
+   TYPE Instrument Serif display + Inter text, the app's own pair
+   LAYOUT obsidian hero (story left, QR right), then alternating bands; one column under 600px */
+:root{color-scheme:dark;--obs:#0B0A09;--char:#1A1714;--plat:#EEEFF1;--silver:#DCDEE2;--chalk:#F6F2EA;--ink:#121110;--lamp:#FF8A3D;--glow:#FFAE66;--deep:#C4561C;--mute:#A49C92;--mute2:#5A5852}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--obs);color:var(--chalk);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.dark{background:var(--obs);color:var(--chalk)}
+.char{background:var(--char);color:var(--chalk)}
+.light{background:var(--plat);color:var(--ink)}
+.silver{background:var(--silver);color:var(--ink)}
+h1,h2,h3{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.01em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.4rem,5.4vw,4.2rem)}
+h2{font-size:clamp(2rem,3.6vw,2.9rem);margin-bottom:10px}
+h3{font-size:1.5rem}
+p{margin:0 0 12px;max-width:62ch}
+.lead{font-size:1.1rem;color:var(--mute)}
+.light .lead,.silver .lead,.light .note,.silver .note{color:var(--mute2)}
+.note{font-size:.88rem;color:var(--mute)}
+.lit{color:var(--lamp)}.light .lit,.silver .lit{color:var(--deep)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,5vw,64px);align-items:center}
+.hero .logo{height:clamp(30px,4vw,44px);margin-bottom:34px}
+.qr{position:relative;aspect-ratio:1;max-width:520px;width:100%;margin-left:auto}
+.qr svg{width:100%;height:100%;display:block}
+.cap{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px}
+.cap div{flex:1 1 180px;border-top:1px solid #3a342e;padding-top:10px;font-size:.92rem;color:var(--mute)}
+.cap b{display:block;color:var(--chalk);font-weight:600}
+.dirs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:26px}
+.dir{background:var(--obs);border:1px solid #2e2925;border-radius:18px;padding:18px;display:grid;gap:10px;align-content:start}
+.dir.won{border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp) inset}
+.dir svg{width:100%;max-width:150px;aspect-ratio:1;justify-self:center;margin:6px 0}
+.dir p{font-size:.9rem;color:var(--mute);margin:0}
+.verdict{font-size:.85rem;font-weight:600}
+.won .verdict{color:var(--lamp)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-radius:22px;overflow:hidden;margin-top:24px}
+.pair>div{padding:clamp(24px,4vw,48px);display:grid;gap:30px;align-content:start}
+.pair .on-d{background:var(--obs)}.pair .on-s{background:var(--silver);color:var(--ink)}
+.pair img{display:block;max-width:100%}
+.row{display:flex;gap:clamp(16px,3vw,32px);align-items:end;flex-wrap:wrap}
+.tag{font-size:.82rem;color:var(--mute)}.on-s .tag{color:var(--mute2)}
+.ladder{display:flex;gap:clamp(14px,3vw,30px);align-items:end;flex-wrap:wrap;margin-top:22px}
+.ladder figure{margin:0;display:grid;gap:8px;justify-items:center;font-size:.82rem;color:var(--mute)}
+.home{display:grid;grid-template-columns:repeat(4,minmax(0,64px));gap:18px 22px;padding:26px 24px;border-radius:30px;background:linear-gradient(160deg,#2b2520,#0f0d0b);width:max-content;max-width:100%}
+.home span{display:grid;gap:6px;justify-items:center;font-size:.72rem;color:#d8d2ca}
+.home i{width:56px;height:56px;border-radius:15px;background:#3a352f;display:block}
+.home img{width:56px;height:56px}
+.states{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.states figure{margin:0;display:grid;gap:8px;font-size:.9rem}
+.states img{width:100%;max-width:120px}
+.mono{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.mono>div{border-radius:18px;padding:28px 22px;display:grid;gap:18px;justify-items:start}
+.mono svg{height:46px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:22px}
+.sw{border-radius:16px;overflow:hidden;border:1px solid rgba(0,0,0,.12);background:#fff;color:var(--ink)}
+.sw i{display:block;height:92px}
+.sw div{padding:10px 12px;font-size:.84rem}
+.sw b{display:block;font-weight:600}
+.sw code{font:500 .8rem/1.4 ui-monospace,Menlo,monospace;color:#555}
+.type{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);margin-top:22px;align-items:start}
+.specimen{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.01em}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,48px);margin-top:22px}
+.space{background:var(--obs);border-radius:18px;padding:22px;display:grid;place-items:center}
+.space svg{width:100%;max-width:360px}
+ul{margin:0;padding-left:1.1em}li{margin-bottom:6px}
+.files{font:500 .84rem/1.7 ui-monospace,Menlo,monospace;color:var(--mute);overflow-wrap:anywhere}
+@media(max-width:900px){.dirs{grid-template-columns:repeat(2,minmax(0,1fr))}.states{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.hero,.pair,.type,.rules,.mono{grid-template-columns:minmax(0,1fr)}.qr{margin:0 auto}}
+@media(max-width:420px){.dirs{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.qr .four{animation:lamp 3.6s ease-in-out infinite alternate}@keyframes lamp{from{opacity:.55}to{opacity:1}}}
+</style>
+</head>
+<body>
+
+<section class="band dark">
+  <div class="wrap hero">
+    <div>
+      <img class="logo" src="lockup-dark.svg" alt="Guided Trust Layer">
+      <h1>The fourth corner</h1>
+      <p class="lead" style="margin-top:14px">Every UPI QR has finder squares in three corners, so a camera can find it. The fourth corner is empty. Our mark fills it: the round, lit corner says what a QR can't say on its own, whose it is and whether it belongs at this counter.</p>
+      <div class="cap">
+        <div><b>Three square corners</b>The QR: read by machines, identical on every sticker, easy to paste over.</div>
+        <div><b>One round, lit corner</b>Our check: a local body that knows the shop, at this place, before the PIN.</div>
+      </div>
+    </div>
+    <div class="qr" aria-label="A QR code whose empty fourth corner holds the lit symbol"><svg id="qr" viewBox="-3 -3 39 39" role="img"></svg></div>
+  </div>
+</section>
+
+<section class="band char">
+  <div class="wrap">
+    <h2>Four directions, one chosen</h2>
+    <p class="lead">Each started from what the product does, not from fintech iconography. Judged on originality, relevance, memorability, small sizes and fit with the app.</p>
+    <div class="dirs" id="dirs"></div>
+  </div>
+</section>
+
+<section class="band light">
+  <div class="wrap">
+    <h2>Primary logo, symbol and wordmark</h2>
+    <p class="lead">The wordmark is Instrument Serif, the app's own display face, outlined. The i in “Guided” takes the copper dot, so the lit corner appears in the name too.</p>
+    <div class="pair">
+      <div class="on-d"><span class="tag">Obsidian</span><img src="lockup-dark.svg" alt="Logo on obsidian" style="height:clamp(28px,4vw,46px)">
+        <div class="row"><img src="lockup-stacked-dark.svg" alt="Stacked logo on obsidian" style="height:150px"><img src="symbol-dark.svg" alt="Symbol on obsidian" style="width:88px"></div>
+        <img src="wordmark-dark.svg" alt="Wordmark on obsidian" style="height:30px"></div>
+      <div class="on-s"><span class="tag">Platinum silver</span><img src="lockup-silver.svg" alt="Logo on silver" style="height:clamp(28px,4vw,46px)">
+        <div class="row"><img src="lockup-stacked-silver.svg" alt="Stacked logo on silver" style="height:150px"><img src="symbol-silver.svg" alt="Symbol on silver" style="width:88px"></div>
+        <img src="wordmark-silver.svg" alt="Wordmark on silver" style="height:30px"></div>
+    </div>
+    <p class="note" style="margin-top:14px">On silver the copper deepens to #C4561C so the lit corner keeps over 3:1 contrast; on obsidian it is the app's lamp copper #FF8A3D.</p>
+  </div>
+</section>
+
+<section class="band dark">
+  <div class="wrap">
+    <h2>App icon</h2>
+    <p class="lead">Obsidian tile, chalk corners, and the app's lamp light pooled behind the lit corner. The symbol sits inside Android's adaptive-icon safe zone.</p>
+    <div class="ladder">
+      <figure><img src="app-icon.svg" alt="App icon, 180 pixels" width="180"><figcaption>180</figcaption></figure>
+      <figure><img src="app-icon.svg" alt="App icon, 96 pixels" width="96"><figcaption>96</figcaption></figure>
+      <figure><img src="app-icon.svg" alt="App icon, 48 pixels" width="48"><figcaption>48</figcaption></figure>
+      <figure><img src="symbol-dark.svg" alt="Symbol, 24 pixels" width="24"><figcaption>24</figcaption></figure>
+      <figure><img src="symbol-dark.svg" alt="Symbol, 16 pixels" width="16"><figcaption>16</figcaption></figure>
+      <div class="home" aria-label="The icon on a phone home screen">
+        <span><i></i>Camera</span><span><i></i>Photos</span><span><img src="app-icon.svg" alt="">Guided Trust</span><span><i></i>Clock</span>
+        <span><i></i>Maps</span><span><i></i>Notes</span><span><i></i>Files</span><span><i></i>Settings</span>
+      </div>
+    </div>
+    <h3 style="margin-top:44px">In the app, the lit corner carries the verdict</h3>
+    <p class="note">The only place green, yellow, red or slate appear. Nothing else in the identity uses them.</p>
+    <div class="states">
+      <figure><img src="state-verified.svg" alt=""><figcaption>Verified</figcaption></figure>
+      <figure><img src="state-caution.svg" alt=""><figcaption>Caution</figcaption></figure>
+      <figure><img src="state-stop.svg" alt=""><figcaption>Stop advised</figcaption></figure>
+      <figure><img src="state-unverified.svg" alt=""><figcaption>Not confirmed</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band silver">
+  <div class="wrap">
+    <h2>One colour</h2>
+    <p class="lead">For stamps, receipts, embossing and the Android notification icon. The fourth corner stays recognisable by its shape alone: round among squares.</p>
+    <div class="mono" id="mono"></div>
+  </div>
+</section>
+
+<section class="band light">
+  <div class="wrap">
+    <h2>Colour</h2>
+    <p class="lead">Two grounds, two inks and one lamp. Copper is used for one thing at a time: the lit corner, or the one action on a screen.</p>
+    <div class="swatches" id="swatches"></div>
+  </div>
+</section>
+
+<section class="band dark">
+  <div class="wrap">
+    <h2>Type</h2>
+    <div class="type">
+      <div><div class="specimen">Know who<br>you’re paying</div>
+        <p class="note" style="margin-top:14px">Instrument Serif, display only: headings, verdicts, the wordmark. A condensed serif with ink-trap warmth: it reads as considered and human beside the machine-square symbol.</p></div>
+      <div><p style="font-size:1.15rem">Inter for everything you read or tap: labels, amounts, UPI IDs, buttons. Tabular figures for money.</p>
+        <p style="font-family:'Noto Sans Kannada','Noto Sans Devanagari',Inter,sans-serif;font-size:1.25rem">ಪಾವತಿಸುವ ಮೊದಲು · भुगतान से पहले</p>
+        <p class="note">Noto Sans Kannada and Devanagari carry the same weight and size, so the screen does not change shape between languages.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band char">
+  <div class="wrap">
+    <h2>Use</h2>
+    <div class="rules">
+      <div class="space"><svg viewBox="-6 -6 28 28" role="img" aria-label="Clear space: one finder width on every side">
+        <rect x="-6" y="-6" width="28" height="28" fill="none" stroke="#5a524a" stroke-dasharray=".6 .6" stroke-width=".12"/>
+        <rect x="0" y="0" width="16" height="16" fill="none" stroke="#5a524a" stroke-width=".08"/>
+        <g id="clear"></g>
+        <text x="8" y="-2.6" fill="#A49C92" font-size="1.3" text-anchor="middle" font-family="Inter">clear space = 6 modules</text></svg></div>
+      <div>
+        <ul>
+          <li>Clear space on every side: the width of one finder square minus its ring (6 of the 16 modules).</li>
+          <li>Smallest symbol: 16 px on screen, 6 mm in print. Smallest horizontal logo: 96 px wide.</li>
+          <li>The lit corner is always bottom right. Never rotate or mirror the symbol: a QR's empty corner is always there.</li>
+          <li>Copper on obsidian, deep copper on silver, or the ink colour in one-colour use. Never green, yellow or red outside a verdict.</li>
+          <li>No outlines, shadows, gradients or glass on the symbol itself. The lamp glow belongs to the app-icon tile only.</li>
+          <li>Payer-facing words stay plain: “checked”, “confirmed”, “not confirmed”.</li>
+        </ul>
+      </div>
+    </div>
+    <h3 style="margin-top:40px">Files</h3>
+    <p class="note">SVG masters are in the project at design/brand/, with transparent PNGs in design/brand/png/. Re-run build.py to regenerate them.</p>
+    <div class="files">symbol-dark.svg · symbol-silver.svg · symbol-mono.svg · wordmark-dark / silver / mono.svg · lockup-dark / silver / mono.svg · lockup-stacked-dark / silver / mono.svg · app-icon.svg · state-verified / caution / stop / unverified.svg · png/app-icon-1024, 512, 192, 180, 48 · png/symbol-dark-1024, symbol-silver-1024 · png/lockup-dark-2400, lockup-silver-2400 · png/state-*-512</div>
+  </div>
+</section>
+
+<script>
+{
+const C={chalk:"#F6F2EA",ink:"#121110",lamp:"#FF8A3D",deep:"#C4561C"};
+// The symbol, on a 16-module grid (same geometry as build.py).
+const sym=(line,lit)=>[[0,0],[9,0],[0,9]].map(([x,y])=>`<rect x="${x+.5}" y="${y+.5}" width="6" height="6" rx=".8" fill="none" stroke="${line}" stroke-width="1"/><rect x="${x+2}" y="${y+2}" width="3" height="3" rx=".25" fill="${line}"/>`).join("")
+  +`<circle cx="12.5" cy="12.5" r="3.13" fill="none" stroke="${lit}" stroke-width="1.04"/><circle cx="12.5" cy="12.5" r="1.72" fill="${lit}"/>`;
+
+// Hero: a version-4 sized QR (33 modules) with seeded data, three finders, and the lit corner where a fourth would be.
+let s=20251205;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+const N=33,inF=(x,y,ox,oy)=>x>=ox-1&&x<=ox+7&&y>=oy-1&&y<=oy+7;
+const finders=[[0,0],[26,0],[0,26]],four=[26,26];
+let q="";
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  if(finders.some(([a,b])=>inF(x,y,a,b))||inF(x,y,four[0],four[1]))continue;
+  if(rnd()<.48)q+=`<rect x="${x+.08}" y="${y+.08}" width=".84" height=".84" rx=".16" fill="#4a433c"/>`;
+}
+const fin=([x,y])=>`<rect x="${x+.5}" y="${y+.5}" width="6" height="6" rx=".8" fill="none" stroke="${C.chalk}" stroke-width="1"/><rect x="${x+2}" y="${y+2}" width="3" height="3" rx=".25" fill="${C.chalk}"/>`;
+const [fx,fy]=four;
+document.getElementById("qr").innerHTML=`<defs><radialGradient id="g"><stop offset="0" stop-color="${C.lamp}" stop-opacity=".45"/><stop offset="1" stop-color="${C.lamp}" stop-opacity="0"/></radialGradient></defs>`
+  +q+finders.map(fin).join("")
+  +`<circle class="four" cx="${fx+3.5}" cy="${fy+3.5}" r="7.5" fill="url(#g)"/><circle cx="${fx+3.5}" cy="${fy+3.5}" r="3.13" fill="none" stroke="${C.lamp}" stroke-width="1.04"/><circle cx="${fx+3.5}" cy="${fy+3.5}" r="1.72" fill="${C.lamp}"/>`;
+
+// Directions explored.
+const loop=(()=>{let d="";for(let i=0;i<=96;i++){const t=2*Math.PI*i/96,c=Math.cos(2*t),r=6*Math.sign(c)*Math.abs(c)**.42;d+=(i?"L":"M")+(8+r*Math.cos(t)).toFixed(2)+" "+(8+r*Math.sin(t)).toFixed(2)}return d+"Z"})();
+const D=[
+ ["Pulli",`<path d="${loop}" fill="none" stroke="${C.chalk}" stroke-width=".9"/>`+[[11.5,8],[8,11.5],[4.5,8]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r=".85" fill="${C.chalk}"/>`).join("")+`<circle cx="8" cy="4.5" r=".85" fill="${C.lamp}"/>`,
+  "A kolam: one unbroken line drawn round dots at the threshold every morning.","Warm and rooted, but it needs explaining, and at 16 px it reads as a clover."],
+ ["Attested",`<path d="M5 12.5H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v5c0 2 1.3 3.5 2 4" fill="none" stroke="${C.chalk}" stroke-width="1" stroke-linecap="round"/><path d="M5 12.5c2.4 0 5-1 8-3.5" fill="none" stroke="${C.chalk}" stroke-width="1" stroke-linecap="round"/><circle cx="13" cy="9" r="1.3" fill="${C.lamp}"/>`,
+  "A signature across a photo's edge, as on an attested copy: the QR bound to its shop.","Reads as the letter Q or a speech bubble."],
+ ["Constant width",`<path d="M8 2.2A9 9 0 0 1 12.5 10A9 9 0 0 1 3.5 10A9 9 0 0 1 8 2.2Z" fill="none" stroke="${C.chalk}" stroke-width="1" stroke-linejoin="round"/><circle cx="8" cy="7.6" r="1.3" fill="${C.lamp}"/>`,
+  "Three vouchers, each arc centred on another: the same width from every side, like a check every app reads the same.","Clever on paper; reads as a rocket or a pick."],
+ ["The fourth corner",sym(C.chalk,C.lamp),
+  "The three finder corners every UPI QR has, and the one it lacks, lit: who and where.","Chosen. Obvious in a second, sharp at 16 px, and true to what the product does."]];
+document.getElementById("dirs").innerHTML=D.map(([n,svg,idea,v],i)=>`<div class="dir${i==3?" won":""}"><h3>${n}</h3><svg viewBox="-1 -1 18 18" aria-hidden="true">${svg}</svg><p>${idea}</p><p class="verdict">${v}</p></div>`).join("");
+
+// One colour.
+document.getElementById("mono").innerHTML=[["#fff","#121110"],["#121110","#F6F2EA"],["#C4561C","#FFF4EA"]].map(([bg,fg])=>
+  `<div style="background:${bg};color:${fg}"><svg viewBox="0 0 16 16" aria-hidden="true">${sym(fg,fg)}</svg><span style="font-family:'Instrument Serif',serif;font-size:1.7rem;line-height:1">Guided Trust Layer</span></div>`).join("");
+
+// Palette.
+const P=[["Obsidian","#0B0A09","Dark ground, app icon tile"],["Charcoal","#1A1714","Raised dark surfaces"],["Platinum","#EEEFF1","Light ground"],["Silver","#DCDEE2","Light surfaces"],
+ ["Chalk","#F6F2EA","Symbol and text on dark"],["Ink","#121110","Symbol and text on light"],["Lamp copper","#FF8A3D","The lit corner on dark"],["Deep copper","#C4561C","The lit corner on light"],
+ ["Verified","#4ADE80","Verdicts only"],["Caution","#FFC53D","Verdicts only"],["Stop advised","#FF6B6B","Verdicts only"],["Not confirmed","#B6BDD6","Verdicts only"]];
+document.getElementById("swatches").innerHTML=P.map(([n,h,u])=>`<div class="sw"><i style="background:${h}"></i><div><b>${n}</b><code>${h}</code><br>${u}</div></div>`).join("");
+
+// Clear-space diagram: the symbol drawn in place.
+document.getElementById("clear").innerHTML=sym(C.chalk,C.lamp);
+}
+</script>
+</body>
+</html>
