@@ -206,7 +206,7 @@ def my_approvals(db: DB = Depends(get_db), user: User | None = Depends(current_u
             if d["needs_code"] and lk.approval:  # approvals from before fingerprint proof have none: they stay locked
                 d["callback_code"] = lk.approval.callback_code  # for the trusted person to read out on a fresh call
             out.append(d)
-    return {"approvals": out, "key": key_status(db, user)}
+    return {"approvals": out, "key": key_status(db, user), **asked_of_me(db, user)}  # Home shows both
 
 
 MAX_KEYS = 5  # devices one trusted person may approve from (phone, laptop passkey, a new phone ...)
@@ -416,7 +416,7 @@ def callback_code(lock_id: str, req: CodeIn, db: DB = Depends(get_db), user: Use
             lk.status, lk.note, lk.decided_at = "declined", "too many wrong call-back codes", now()
         audit.record(db, user.id if user else "anonymous", "lock.callback_wrong", lk.id, {"attempts": a.attempts})
         db.commit()
-        raise HTTPException(409, f"WRONG_CODE: {max(0, config.CALLBACK_TRIES - a.attempts)} tries left")
+        raise HTTPException(409, f"WRONG_CODE: that is not the code they read. {max(0, config.CALLBACK_TRIES - a.attempts)} tries left")
     db.commit()
     return lock_dict(db, lk)
 
@@ -492,15 +492,21 @@ def trusted_person(db: DB = Depends(get_db), user: User | None = Depends(current
     db.commit()
     link = db.get(TrustedLink, user.id)
     r = _open_request(db, user)
+    return {"active": link and {**_person(db.get(User, link.contact_user_id)), "relation": link.relation,
+                                "since": link.set_at.isoformat() + "Z"},
+            "change": r and _req_dict(db, r), **asked_of_me(db, user), "key": key_status(db, user),
+            "trusted_for": [_person(db.get(User, x.user_id)) for x in db.query(TrustedLink).filter_by(contact_user_id=user.id)]}
+
+
+def asked_of_me(db: DB, user: User) -> dict:
+    """Requests naming me (to accept), and changes that will replace me as someone's trusted person (so I can call them)."""
     mine = [x.user_id for x in db.query(TrustedLink).filter_by(contact_user_id=user.id)]
     others = db.query(TrustedRequest).filter(TrustedRequest.status.in_(OPEN_REQ),
                                               (TrustedRequest.contact_user_id == user.id) | TrustedRequest.user_id.in_(mine)) \
         .filter(TrustedRequest.user_id != user.id).order_by(TrustedRequest.created_at.desc()).limit(10).all()
-    return {"active": link and {**_person(db.get(User, link.contact_user_id)), "relation": link.relation,
-                                "since": link.set_at.isoformat() + "Z"},
-            "change": r and _req_dict(db, r),
-            "asks": [_req_dict(db, x) for x in others if x.contact_user_id == user.id],
-            "leaving": [_req_dict(db, x) for x in others if x.contact_user_id != user.id]}  # I am being replaced
+    others = [x for x in others if x.status == "pending" or now() < _active_from(x)]  # past its wait: already in effect
+    return {"asks": [_req_dict(db, x) for x in others if x.contact_user_id == user.id],
+            "leaving": [_req_dict(db, x) for x in others if x.contact_user_id != user.id]}
 
 
 class TrustedIn(Strict):

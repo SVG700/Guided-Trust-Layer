@@ -230,7 +230,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                                             onOpen={(id) => setEnvelope({ id, fresh: false })} onAll={() => setTab("history")} />}
                 {tab === "history" && <History lang={lang} onOpen={(id) => setEnvelope({ id, fresh: false })} />}
                 {tab === "shops" && <Nearby dir={dir} lang={lang} offline={offline} />}
-                {tab === "profile" && <Settings me={me} lang={lang} setLang={setLang} scale={scale} setScale={setScale} look={look} setLook={setLook} contact={me?.trusted_contact ?? ""} />}
+                {tab === "profile" && <Settings me={me} lang={lang} setLang={setLang} scale={scale} setScale={setScale} look={look} setLook={setLook} />}
               </div>
               <nav className="tabbar" aria-label={t(lang, "home")}>
                 <TabBtn k="home" icon={Icons.home} {...{ tab, setTab, lang }} />

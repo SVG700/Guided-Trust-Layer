@@ -5,6 +5,7 @@ import { metres, read, regularPayees, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
 import { Segmented, Tag } from "../../ui/kit";
 import { t } from "./i18n";
+import { TrustedPersonCard } from "./Lock";
 
 export function Nearby({ dir, lang, offline }: { dir: Directory | null; lang: Lang; offline: boolean }) {
   const [here, setHere] = useState<{ lat: number; lon: number } | null>(null);
@@ -46,8 +47,8 @@ export const attachPayment = (check_id: string, payment_id: string, amount: numb
 export type Look = "obsidian" | "silver";
 const LOOKS: [Look, "lookDark" | "lookSilver"][] = [["obsidian", "lookDark"], ["silver", "lookSilver"]];
 
-export function Settings({ lang, setLang, scale, setScale, look, setLook, contact, me }:
-  { lang: Lang; setLang: (l: Lang) => void; scale: string; setScale: (s: string) => void; look: Look; setLook: (l: Look) => void; contact: string; me: Me | null }) {
+export function Settings({ lang, setLang, scale, setScale, look, setLook, me }:
+  { lang: Lang; setLang: (l: Lang) => void; scale: string; setScale: (s: string) => void; look: Look; setLook: (l: Look) => void; me: Me | null }) {
   return (
     <div className="screen stage-in">
       <h2 className="display d-md">{t(lang, "profile")}</h2>
@@ -77,10 +78,7 @@ export function Settings({ lang, setLang, scale, setScale, look, setLook, contac
         <Segmented label={t(lang, "textSize")} value={scale} onChange={setScale} options={[["1", "A"], ["1.15", "A+"], ["1.3", "A++"]]} />
       </div>
       {(isApp() || server()) && <ServerField lang={lang} />}
-      <div className="card tight stack">
-        <h3 className="section-title">{t(lang, "trustedPerson")}</h3>
-        <p>{contact || t(lang, "notSet")}</p><p className="tiny faint">{t(lang, "trustedNote")}</p>
-      </div>
+      <TrustedPersonCard me={me} lang={lang} />
       <div className="card tight stack">
         <h3 className="section-title">{t(lang, "regulars")}</h3>
         {regularPayees().map((r) => <div key={r.vpa} className="row between wrap"><span>{r.name}</span><span className="mono faint">{r.vpa}</span></div>)}
