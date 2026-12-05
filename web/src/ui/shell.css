@@ -40,7 +40,9 @@ html.device * { scrollbar-width: none; }
 html.device ::-webkit-scrollbar { display: none; }
 .device .phone-stage { display: block; height: 100dvh; min-height: 0; padding: 0; }
 .device .phone { width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; }
-.device .phone-screen { height: 100%; max-width: 640px; margin: 0 auto; border-radius: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.curved { --curve: 10px; }  /* the bend is ~15px on a OnePlus 8 Pro: panes start past it, the backdrop still fills the glass */
+.device .phone-screen { height: 100%; max-width: 640px; margin: 0 auto; border-radius: 0;
+  padding: env(safe-area-inset-top) calc(env(safe-area-inset-right) + var(--curve, 0px)) 0 calc(env(safe-area-inset-left) + var(--curve, 0px)); }
 .device .demo-panel { display: none; }
 /* Consoles and the sign-in page scroll like normal pages, on any screen. */
 html.device.page, html.device.page body { height: auto; overflow: auto; overscroll-behavior: auto; }

@@ -16,3 +16,4 @@ web/android/build/
 *.apk
 .claude/
 backend/tts_cache/
+node_modules/

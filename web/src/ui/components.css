@@ -92,6 +92,7 @@
 /* ---------- Sheet (modal) ---------- */
 .scrim { position: fixed; inset: 0; background: var(--scrim); backdrop-filter: blur(4px); display: grid; place-items: end center; z-index: 50; animation: fade 0.2s; }
 @media (min-width: 720px) { .scrim { place-items: center; } }
+.curved .scrim { padding-inline: var(--curve); }
 .sheet {
   width: min(560px, 100%); max-height: 88dvh; overflow: auto; background: var(--surface-solid); border-radius: var(--r-xl) var(--r-xl) 0 0;
   padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); box-shadow: var(--shadow-lift); animation: rise var(--t-med) var(--ease); overscroll-behavior: contain;

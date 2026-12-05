@@ -42,8 +42,11 @@ export const logActivity = (a: ActivityItem) => saveActivity([a, ...activity()])
 export const attachPayment = (check_id: string, payment_id: string, amount: number) =>
   saveActivity(activity().map((a) => (a.check_id === check_id ? { ...a, payment_id, amount } : a)));
 
-export function Settings({ lang, setLang, scale, setScale, contact, me }:
-  { lang: Lang; setLang: (l: Lang) => void; scale: string; setScale: (s: string) => void; contact: string; me: Me | null }) {
+export type Look = "obsidian" | "silver";
+const LOOKS: [Look, string][] = [["obsidian", "Obsidian Black"], ["silver", "Platinum Silver"]];
+
+export function Settings({ lang, setLang, scale, setScale, look, setLook, contact, me }:
+  { lang: Lang; setLang: (l: Lang) => void; scale: string; setScale: (s: string) => void; look: Look; setLook: (l: Look) => void; contact: string; me: Me | null }) {
   return (
     <div className="screen stage-in">
       <h2 className="display d-md">{t(lang, "profile")}</h2>
@@ -53,6 +56,17 @@ export function Settings({ lang, setLang, scale, setScale, contact, me }:
             : <a className="btn sm ink" href="#/login">Sign in</a>}
       </div>
       <div className="card tight stack">
+        <h3 className="section-title">Appearance</h3>
+        <div className="look-grid" role="radiogroup" aria-label="Appearance">
+          {LOOKS.map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={look === k} className="look" onClick={() => setLook(k)}>
+              <span className={`look-view ${k === "silver" ? "silver" : ""}`} aria-hidden="true"><i /></span><b>{l}</b>
+            </button>
+          ))}
+        </div>
+        <p className="tiny faint">Same glass, two rooms. Saved on this phone.</p>
+      </div>
+      <div className="card tight stack">
         <h3 className="section-title">Language</h3>
         <Segmented label="Language" value={lang} onChange={setLang} options={[["en", "English"], ["kn", "ಕನ್ನಡ"], ["hi", "हिंदी"]]} />
         <p className="tiny faint">Tulu is planned next.</p>
@@ -60,7 +74,6 @@ export function Settings({ lang, setLang, scale, setScale, contact, me }:
       <div className="card tight stack">
         <h3 className="section-title">Text size</h3>
         <Segmented label="Text size" value={scale} onChange={setScale} options={[["1", "A"], ["1.15", "A+"], ["1.3", "A++"]]} />
-        <p className="tiny faint">Light and dark follow your phone's setting automatically.</p>
       </div>
       {(isApp() || server()) && <ServerField />}
       <div className="card tight stack">

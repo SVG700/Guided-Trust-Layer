@@ -10,7 +10,7 @@ import HomeTab from "./HomeTab";
 import { t } from "./i18n";
 import { CHAPTERS, QRS, SCENARIOS, type Scenario, type Sensors } from "./scenarios";
 import Signal, { type CheckCtx, type Checked } from "./Signal";
-import { attachPayment, logActivity, Nearby, Settings } from "./Tabs";
+import { attachPayment, logActivity, type Look, Nearby, Settings } from "./Tabs";
 import "./customer.css";
 
 type Tab = "home" | "history" | "shops" | "profile";
@@ -21,6 +21,7 @@ const NO_SENSORS: Sensors = { call_active: false, screen_share: false, qr_from_i
 export default function CustomerApp({ me }: { me: Me | null }) {
   const [lang, setLang] = useState<Lang>(me?.lang ?? "en");
   const [scale, setScale] = useState(localStorage.getItem("gtl.scale") ?? "1");
+  const [look, setLook] = useState<Look>(localStorage.getItem("gtl.look") === "silver" ? "silver" : "obsidian");
   const [tab, setTab] = useState<Tab>("home");
   const [dir, setDir] = useState<Directory | null>(cachedDirectory());
   const [offline, setOffline] = useState(false);
@@ -45,6 +46,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   const [scene, setScene] = useState<Scenario | null>(null);
 
   useEffect(() => { document.documentElement.style.setProperty("--text-scale", scale); localStorage.setItem("gtl.scale", scale); }, [scale]);
+  useEffect(() => { localStorage.setItem("gtl.look", look); }, [look]);
   useEffect(() => {
     signed<Directory>("/directory?region=mlr-demo")
       .then((d) => { setDir(d); if (d.sigOk !== false) cacheDirectory(d); })
@@ -155,7 +157,8 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   return (
     <div className="phone-stage">
       <div className="phone">
-        <div className="phone-screen">
+        <div className={`phone-screen glass ${look === "silver" ? "silver" : ""}`}>
+          <div className="room" aria-hidden="true" />
           {flow ?? (envelope ? <EnvelopeView id={envelope.id} lang={lang} onClose={() => setEnvelope(null)} /> : (
             <>
               <header className="app-bar">
@@ -170,7 +173,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                                             onOpen={(id) => setEnvelope({ id, fresh: false })} onAll={() => setTab("history")} />}
                 {tab === "history" && <History lang={lang} onOpen={(id) => setEnvelope({ id, fresh: false })} />}
                 {tab === "shops" && <Nearby dir={dir} lang={lang} offline={offline} />}
-                {tab === "profile" && <Settings me={me} lang={lang} setLang={setLang} scale={scale} setScale={setScale} contact={me?.trusted_contact ?? "Not set"} />}
+                {tab === "profile" && <Settings me={me} lang={lang} setLang={setLang} scale={scale} setScale={setScale} look={look} setLook={setLook} contact={me?.trusted_contact ?? "Not set"} />}
               </div>
               <nav className="tabbar" aria-label="Payer app">
                 <TabBtn k="home" icon={Icons.home} {...{ tab, setTab, lang }} />

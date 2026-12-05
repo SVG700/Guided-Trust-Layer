@@ -120,7 +120,7 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
         <BranchQR key={d.check_id} checkId={d.check_id} />
       </div>
       <div className="stage-foot">
-        {!d.report && !risky && <button className="btn block" onClick={() => setReporting(true)}>{t(lang, "report")}</button>}
+        {!d.report && !risky && <button className="btn report block" onClick={() => setReporting(true)}><span className="g-ic" aria-hidden="true">!</span>{t(lang, "report")}</button>}
         <div className="row">
           <button className="btn grow" onClick={() => openEvidence(d.check_id)}>{Icons.file}Evidence</button>
           <button className="btn ink grow" onClick={onClose}>{t(lang, "done")}</button>
@@ -181,7 +181,7 @@ function Report({ id, amount, onSent }: { id: string; amount: number; onSent: ()
   );
 
   return (
-    <div className="stack-lg">
+    <div className="stack-lg report-form">
       <p className="small muted">We'll send the sealed envelope for this {rupees(amount)} payment: UTR, payee UPI ID, time, the warning we showed, and the evidence pack.</p>
       <div className="stack" role="radiogroup" aria-label="What happened?">
         {REASONS.map(([k, l]) => <button key={k} role="radio" aria-checked={reason === k} className="choice" onClick={() => setReason(k)} disabled={step >= 0}>{l}</button>)}
@@ -189,7 +189,7 @@ function Report({ id, amount, onSent }: { id: string; amount: number; onSent: ()
       <label className="field">Anything else? (optional)<textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. caller said he was from the bank" disabled={step >= 0} /></label>
       {step >= 0 && <ol className="layers">{SEND.map((l, i) => <li key={l} className={i < step ? "done" : i === step ? "now" : ""}><span className="dot" /><span>{l}</span></li>)}</ol>}
       {err && <p className="notice bad" role="alert">{err}</p>}
-      <button className="btn danger lg block" disabled={step >= 0} onClick={send}>{step >= 0 ? "Sending…" : "Send to bank + cybercrime"}</button>
+      <button className="btn report lg block" disabled={step >= 0} onClick={send}>{step >= 0 ? "Sending…" : "Send to bank + cybercrime"}</button>
     </div>
   );
 }

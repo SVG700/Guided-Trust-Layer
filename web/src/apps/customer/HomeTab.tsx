@@ -33,7 +33,7 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
         <label className="upi-field">
           <span className="sr-only">Pay to a UPI ID</span>
           <span className="at" aria-hidden="true">@</span>
-          <input value={id} onChange={(e) => { setId(e.target.value); setIdErr(""); }} placeholder="Pay to UPI ID, e.g. name@okaxis"
+          <input value={id} onChange={(e) => { setId(e.target.value); setIdErr(""); }} placeholder="UPI ID, e.g. name@okaxis"
                  inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
                  aria-invalid={!!idErr} aria-describedby={idErr ? "upi-id-err" : undefined} />
           <button className="btn ink sm" disabled={!id.trim()}>Check</button>
@@ -55,7 +55,10 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
       </div>
 
       <section className="card tight rise" style={{ ["--d" as any]: 3 }}>
-        <div className="section-head"><h3>Protected this week</h3><p className="small faint">{items.length} checks · {warned} warnings</p></div>
+        <div className="row between" style={{ alignItems: "flex-start" }}>
+          <div><h3 className="eyebrow">Protected this week</h3><p className="protect-n num">{items.length}<small>check{items.length === 1 ? "" : "s"}</small></p></div>
+          <Tag value={warned ? "CAUTION" : "VERIFIED"}>{warned} warning{warned === 1 ? "" : "s"}</Tag>
+        </div>
         <div className="mini-bars" role="img" aria-label={`Checks per day: ${perDay.join(", ")}`}>
           {perDay.map((n, i) => (
             <div key={i} className={`mb ${i === 6 ? "hi" : ""}`}>

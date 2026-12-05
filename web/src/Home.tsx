@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import scenes from "../../seed/scenes.json";
-import { login, logout, type Me } from "./lib/api";
+import { isApp, login, logout, type Me } from "./lib/api";
 import { Icons } from "./ui/Shell";
 import { Card, ErrorNote, Mark } from "./ui/kit";
 
@@ -25,9 +25,16 @@ export default function Home({ user, want, onLogin }: { user: Me | null; want?: 
 
   async function go(username: string, password: string) {
     setErr(null); setBusy(true);
-    try { onLogin(await login(username, password)); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+    try {
+      const u = await login(username, password);
+      if (app && u.role !== "customer") { await logout(); throw new Error("This app is for payers. Shop, issuer and bank accounts open on the web."); }
+      onLogin(u);
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
-  const wanted = PARTS.flatMap((p) => p.seats).find((s) => s.role === want);
+  // The Android app shows only the payer seat; the other consoles are web-only.
+  const app = isApp();
+  const parts = app ? PARTS.filter((p) => p.key === "pay") : PARTS;
+  const wanted = parts.flatMap((p) => p.seats).find((s) => s.role === want);
 
   return (
     <main style={{ maxWidth: 1180, margin: "0 auto", padding: "32px 20px 60px" }} className="stack-lg">
@@ -42,20 +49,20 @@ export default function Home({ user, want, onLogin }: { user: Me | null; want?: 
         <h1 className="display" style={{ fontSize: "clamp(2.8rem, 6vw, 5rem)", maxWidth: "16ch" }}>Know who you're paying, before you pay.</h1>
         <p className="muted" style={{ maxWidth: "56ch" }}>UPI shows you a name. We show you who vouches for that payee, at this counter, for what you meant
           to pay, in your language, before you type the PIN.</p>
-        <div className="row wrap">
+        {!app && <div className="row wrap">
           <a className="btn lg" href="#/stage">Open the live demo</a>
           <span className="small muted">All four apps side by side, one backend, simulated money.</span>
-        </div>
+        </div>}
       </Card>
 
       {wanted && <p className="notice warn small">The {wanted.title.toLowerCase()} needs its own account. Open it below.</p>}
       <ErrorNote error={err} />
 
-      <section className="grid-3" style={{ alignItems: "stretch" }}>
-        {PARTS.map((p, i) => (
+      <section className={app ? "stack" : "grid-3"} style={{ alignItems: "stretch" }}>
+        {parts.map((p, i) => (
           <Card key={p.key} className="stack-lg">
             <div className="stack" style={{ gap: 6 }}>
-              <span className="row small faint" style={{ gap: 8 }}>{p.icon}{i + 1} of 3</span>
+              {!app && <span className="row small faint" style={{ gap: 8 }}>{p.icon}{i + 1} of 3</span>}
               <h2 className="display d-lg">{p.name}</h2>
               <p className="small muted">{p.line}</p>
             </div>

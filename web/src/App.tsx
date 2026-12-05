@@ -36,8 +36,9 @@ export default function App() {
   if (sandbox) return <><SandboxApp uri={sandbox.uri} /><Toaster /></>;
   if (user === undefined) return null;
 
-  const role = (["merchant", "issuer", "bank"] as const).find((r) => hash.startsWith(`#/${r}`));
-  if (hash.startsWith("#/stage")) return <Stage />;
+  // The Android app is the payer app only: shop, issuer and bank consoles and the stage view stay on the web.
+  const role = isApp() ? undefined : (["merchant", "issuer", "bank"] as const).find((r) => hash.startsWith(`#/${r}`));
+  if (hash.startsWith("#/stage") && !isApp()) return <Stage />;
   // A stage pane signs itself in as that role's demo user, so the projector view needs no clicks.
   if (role && pane() && user?.role !== role && !autoFailed) {
     if (!signingIn) {

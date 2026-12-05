@@ -16,6 +16,8 @@ import { isApp } from "./lib/api";
 const wide = matchMedia("(min-width: 1000px)");
 const mode = () => document.documentElement.classList.toggle("device", (isApp() || !wide.matches) && !location.hash.startsWith("#/stage"));
 mode();
+// Curved-edge phones (OnePlus 8 Pro and similar) report no inset for the bend, so the Android app keeps a side gutter.
+document.documentElement.classList.toggle("curved", isApp());
 wide.addEventListener("change", mode);
 addEventListener("hashchange", mode);
 
