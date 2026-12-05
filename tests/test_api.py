@@ -838,9 +838,12 @@ def test_bank_link_simulated_aa_consent_ledger_screenshot_and_stop_sharing():
     assert sum(l["today"]["by_app"].values()) == l["today"]["total_paise"]
     assert [x["ref"] for x in led()["credits"]] == refs  # re-fetching adds nothing twice
     # the screenshot check now finds a customer who paid straight from their UPI app, without our check
-    d = direct[0]
-    s = c.post("/api/merchant/screenshot-check", headers=h, json={"amount_paise": d["amount_paise"], "within_minutes": 240}).json()["result"]
-    assert s["found"] and s["source"] in ("bank", "provider")
+    # (the simulated bank books payments in shop hours only, 7 am to 10 pm India time: at night none is recent enough)
+    from datetime import datetime, timedelta, timezone
+    recent = [x for x in direct if datetime.fromisoformat(x["at"].rstrip("Z")) > datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=235)]
+    if recent:
+        s = c.post("/api/merchant/screenshot-check", headers=h, json={"amount_paise": recent[0]["amount_paise"], "within_minutes": 240}).json()["result"]
+        assert s["found"] and s["source"] in ("bank", "provider")
     # merchant only; stop sharing deletes every imported line and is audited
     assert c.get("/api/merchant/ledger", headers=login("bankadmin")).status_code == 403
     out = c.delete("/api/merchant/bank-link", headers=h).json()
@@ -867,3 +870,29 @@ def test_natural_voice_reads_only_the_servers_line_and_is_off_without_a_key(monk
     mine = chk("genuine_tiffin", headers=login("asha"))
     assert c.get(f"/api/checks/{mine['check_id']}/voice.mp3", headers=login("lakshmi")).status_code == 403
     assert c.get(f"/api/checks/{mine['check_id']}/voice.mp3", headers=login("asha")).status_code == 200
+
+
+def test_10h_each_device_keeps_its_own_key(no_key_cooling):
+    """Setting up a second device (a laptop passkey after the phone) must not switch off the first."""
+    me, ravi_h = login("asha"), login("ravi")
+    phone = Phone(ravi_h)  # Android Keystore key
+    laptop = Phone(ravi_h, kind="webauthn")  # then a passkey on a laptop
+    status = c.get("/api/approver-keys/me", headers=ravi_h).json()
+    assert status["devices"] >= 2 and {"webauthn", "android_keystore"} <= set(status["kinds"])
+
+    def locked():
+        r = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})
+        c.post(f"/api/locks/{r['lock']['lock_id']}/call-state", headers=me, json={"call_active": False})
+        return r["lock"]["lock_id"]
+
+    lid = locked()
+    ch = c.post(f"/api/approvals/{lid}/challenge", headers=ravi_h, json={"decision": "approve"}).json()
+    assert {k["kind"] for k in ch["keys"]} >= {"webauthn", "android_keystore"}
+    assert phone.approve(lid).status_code == 200  # the phone still works after the laptop was set up
+    lid = locked()
+    p = laptop.proof(lid) | {"credential_id": "cred-webauthn"}
+    assert c.post(f"/api/approvals/{lid}", headers=ravi_h, json={"decision": "approve", "proof": p}).status_code == 200
+    lid = locked()
+    again = Phone(ravi_h)  # the same phone set up again replaces only its own old key
+    assert phone.approve(lid).json()["error"]["code"] == "PROOF_REJECTED"
+    assert again.approve(lid).status_code == 200

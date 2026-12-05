@@ -4,7 +4,16 @@ import { registerPlugin } from "@capacitor/core";
 import { call, type LockInfo, type Me } from "./api";
 import { canSenseCalls } from "./callctx";
 
-export interface KeyStatus { enrolled: boolean; kind?: string; credential_id?: string; usable?: boolean; usable_at?: string }
+export interface KeyStatus { enrolled: boolean; kind?: string; credential_id?: string; usable?: boolean; usable_at?: string;
+  devices?: number; kinds?: string[]; credential_ids?: string[] }
+type KeyRef = { kind: string; credential_id: string };
+
+// Keystore aliases this phone made. Each phone gets its own alias, so a second phone never replaces the first.
+const ALIASES = "gtl.approver.aliases";
+const myAliases = (): string[] => { try { return JSON.parse(localStorage.getItem(ALIASES) ?? "[]"); } catch { return []; } };
+/** Whether this phone or browser holds one of the person's keys (a browser cannot tell for passkeys: true when any exists). */
+export const keyOnThisDevice = (k: KeyStatus | null | undefined) => !!k?.enrolled &&
+  (native() ? (k.credential_ids ?? [k.credential_id ?? ""]).some((c) => myAliases().includes(c)) : (k.kinds ?? [k.kind]).includes("webauthn"));
 
 const Native = registerPlugin<{
   enroll(o: { alias: string }): Promise<{ publicKey: string }>;
@@ -23,8 +32,9 @@ export const canUseKeys = () => native() || !!window.PublicKeyCredential;
 export async function enrolKey(me: Me): Promise<KeyStatus> {
   const b = await call<{ challenge: string; user_handle: string; username: string; display_name: string }>("/approver-keys/begin", {});
   if (native()) {
-    const alias = `gtl.approver.${me.id}`;
+    const alias = `gtl.approver.${me.id}.${b.challenge.slice(0, 8)}`;  // unique per phone
     const r = await Native.enroll({ alias });
+    localStorage.setItem(ALIASES, JSON.stringify([...myAliases().filter((a) => a !== alias), alias]));
     return call("/approver-keys", { kind: "android_keystore", credential_id: alias, public_key: r.publicKey });
   }
   const cred = await navigator.credentials.create({ publicKey: {
@@ -44,19 +54,34 @@ export async function enrolKey(me: Me): Promise<KeyStatus> {
 
 /** Sign the server's one-time challenge for this decision (after fingerprint or face) and send it. Yes and stop both need it. */
 export async function decideWithKey(lockId: string, decision: "approve" | "decline", note: string, label: string): Promise<LockInfo & { callback_code?: string }> {
-  const ch = await call<{ challenge: string; key: { kind: string; credential_id: string } }>(`/approvals/${lockId}/challenge`, { decision });
+  const ch = await call<{ challenge: string; key: KeyRef; keys?: KeyRef[] }>(`/approvals/${lockId}/challenge`, { decision });
+  const keys = ch.keys ?? [ch.key];  // every device the person set up; this one signs with its own
+  const title = decision === "approve" ? "Approve this payment" : "Stop this payment";
   let proof: Record<string, string>;
-  if (ch.key.kind === "android_keystore") {
-    if (!native()) throw new Error("Your approval key is on your phone: decide there");
-    proof = await Native.sign({ alias: ch.key.credential_id, challenge: ch.challenge, title: decision === "approve" ? "Approve this payment" : "Stop this payment", subtitle: label });
+  if (native()) {
+    const mine = keys.filter((k) => k.kind === "android_keystore");
+    const alias = mine.find((k) => myAliases().includes(k.credential_id))?.credential_id
+      ?? mine.find((k) => k.credential_id.split(".").length === 3)?.credential_id;  // set up before per-phone aliases
+    if (!alias) throw new Error("This phone is not set up for fingerprint approval yet: tap \"Set up on this phone\" first");
+    proof = { ...(await Native.sign({ alias, challenge: ch.challenge, title, subtitle: label })), credential_id: alias };
   } else {
-    const a = await navigator.credentials.get({ publicKey: {
-      challenge: unb64u(ch.challenge), rpId: location.hostname, userVerification: "required", timeout: 60_000,
-      allowCredentials: [{ type: "public-key", id: unb64u(ch.key.credential_id) }],
-    } }) as PublicKeyCredential | null;
+    const ids = keys.filter((k) => k.kind === "webauthn");
+    if (!ids.length) throw new Error("Your approval key is on your phone: decide there, or set up this device too");
+    let a: PublicKeyCredential | null;
+    try {
+      a = await navigator.credentials.get({ publicKey: {
+        challenge: unb64u(ch.challenge), rpId: location.hostname, userVerification: "required", timeout: 60_000,
+        allowCredentials: ids.map((k) => ({ type: "public-key" as const, id: unb64u(k.credential_id) })),
+      } }) as PublicKeyCredential | null;
+    } catch (e) {
+      if ((e as Error).name === "NotAllowedError")
+        throw new Error("Fingerprint not completed. Nothing was decided. If this browser was never set up, tap \"Set up on this phone\" first");
+      throw e;
+    }
     if (!a) throw new Error("Not approved");
     const r = a.response as AuthenticatorAssertionResponse;
-    proof = { client_data_json: b64u(r.clientDataJSON), authenticator_data: b64u(r.authenticatorData), signature: b64u(r.signature) };
+    proof = { client_data_json: b64u(r.clientDataJSON), authenticator_data: b64u(r.authenticatorData), signature: b64u(r.signature),
+              credential_id: b64u(a.rawId) };
   }
   return call(`/approvals/${lockId}`, { decision, note, proof });
 }

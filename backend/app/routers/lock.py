@@ -208,16 +208,30 @@ def my_approvals(db: DB = Depends(get_db), user: User | None = Depends(current_u
     return {"approvals": out, "key": key_status(db, user)}
 
 
+MAX_KEYS = 5  # devices one trusted person may approve from (phone, laptop passkey, a new phone ...)
+
+
+def active_keys(db: DB, user: User) -> list[ApproverKey]:
+    """Every device the trusted person set up, newest first. Setting up a second device does not switch off the first."""
+    return db.query(ApproverKey).filter_by(user_id=user.id, active=True).order_by(ApproverKey.created_at.desc()).all()
+
+
 def active_key(db: DB, user: User) -> ApproverKey | None:
-    return db.query(ApproverKey).filter_by(user_id=user.id, active=True).order_by(ApproverKey.created_at.desc()).first()
+    keys = active_keys(db, user)
+    return keys[0] if keys else None
+
+
+def _usable_at(k: ApproverKey):
+    return k.created_at + timedelta(seconds=config.APPROVER_KEY_COOLING_S)
 
 
 def key_status(db: DB, user: User) -> dict:
-    k = active_key(db, user)
-    if not k:
+    keys = active_keys(db, user)
+    if not keys:
         return {"enrolled": False}
-    usable = k.created_at + timedelta(seconds=config.APPROVER_KEY_COOLING_S)
-    return {"enrolled": True, "key_id": k.id, "kind": k.kind, "credential_id": k.credential_id,
+    k, usable = keys[0], min(_usable_at(x) for x in keys)
+    return {"enrolled": True, "key_id": k.id, "kind": k.kind, "credential_id": k.credential_id, "devices": len(keys),
+            "kinds": sorted({x.kind for x in keys}), "credential_ids": [x.credential_id for x in keys],
             "created_at": k.created_at.isoformat() + "Z", "usable_at": usable.isoformat() + "Z", "usable": now() >= usable}
 
 
@@ -252,7 +266,8 @@ class EnrolIn(Strict):
 
 @router.post("/approver-keys")
 def enrol(req: EnrolIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
-    """Register the fingerprint/face-locked key of this phone. Replaces any older key, and starts the cooling-off."""
+    """Register the fingerprint/face-locked key of this device, with its own cooling-off. Other devices keep working;
+    setting up the same device again (same credential id) replaces only that device's key."""
     if not user:
         raise HTTPException(401, "sign in")
     nonce, exp = _enrol.pop(user.id, (b"", 0.0))
@@ -263,8 +278,9 @@ def enrol(req: EnrolIn, db: DB = Depends(get_db), user: User | None = Depends(cu
         proof.check_enrolment(req.kind, req.model_dump(), nonce)
     except proof.ProofError as e:
         raise HTTPException(422, str(e))
-    for old in db.query(ApproverKey).filter_by(user_id=user.id, active=True):
-        old.active = False
+    for i, old in enumerate(active_keys(db, user)):
+        if old.credential_id == req.credential_id or i >= MAX_KEYS - 1:  # same device again, or the oldest past the cap
+            old.active = False
     k = ApproverKey(user_id=user.id, kind=req.kind, credential_id=req.credential_id, public_key=req.public_key)
     db.add(k)
     db.flush()
@@ -284,13 +300,14 @@ def _contact_lock(db: DB, lock_id: str, user: User | None) -> CallLock:
     return lk
 
 
-def _usable_key(db: DB, user: User) -> ApproverKey:
-    k = active_key(db, user)
-    if not k:
+def _usable_keys(db: DB, user: User) -> list[ApproverKey]:
+    keys = active_keys(db, user)
+    if not keys:
         raise HTTPException(409, "NO_APPROVER_KEY: set up fingerprint approval first")
-    if (now() - k.created_at).total_seconds() < config.APPROVER_KEY_COOLING_S:
+    usable = [k for k in keys if now() >= _usable_at(k)]
+    if not usable:
         raise HTTPException(409, f"KEY_TOO_NEW: usable from {key_status(db, user)['usable_at']}")
-    return k
+    return usable
 
 
 class ChallengeIn(Strict):
@@ -305,20 +322,22 @@ def approval_challenge(lock_id: str, req: ChallengeIn | None = None, db: DB = De
     lk = _contact_lock(db, lock_id, user)
     if decision == "approve" and lk.status == "on_call":
         raise HTTPException(409, "STILL_ON_CALL: they must hang up before you can say yes")
-    k = _usable_key(db, user)
+    keys = _usable_keys(db, user)
     a = lk.approval or LockApproval(lock_id=lk.id)
     db.add(a)
     a.nonce, a.challenge_expires = proof.b64u(secrets.token_bytes(16)), now() + timedelta(seconds=config.CHALLENGE_TTL_S)
     stmt = proof.statement(lk.id, lk.check.amount_paise, lk.check.parsed["pa"], a.nonce, decision)
     db.commit()
     return {"challenge": proof.b64u(proof.challenge(stmt)), "statement": stmt, "expires_at": a.challenge_expires.isoformat() + "Z",
-            "key": {"kind": k.kind, "credential_id": k.credential_id}}
+            "key": {"kind": keys[0].kind, "credential_id": keys[0].credential_id},  # newest: what older apps sign with
+            "keys": [{"kind": k.kind, "credential_id": k.credential_id} for k in keys]}
 
 
 class ProofIn(Strict):
     client_data_json: str | None = Field(None, max_length=4000)
     authenticator_data: str | None = Field(None, max_length=4000)
     signature: str = Field(max_length=400)
+    credential_id: str | None = Field(None, max_length=400)  # which of the person's devices signed; older apps leave it out
 
 
 class DecideIn(Strict):
@@ -335,7 +354,7 @@ def decide_approval(lock_id: str, req: DecideIn, db: DB = Depends(get_db), user:
         raise HTTPException(409, "STILL_ON_CALL: they must hang up before you can say yes")
     if not req.proof:
         raise HTTPException(409, "PROOF_REQUIRED: confirm with your fingerprint or face")
-    k, a = _usable_key(db, user), lk.approval
+    keys, a = _usable_keys(db, user), lk.approval
     if not a or not a.nonce or now() > a.challenge_expires:
         raise HTTPException(409, "CHALLENGE_EXPIRED: try again")
     # the decision is inside the signed statement, so a fingerprint for "stop" cannot be used to say yes
@@ -343,14 +362,23 @@ def decide_approval(lock_id: str, req: DecideIn, db: DB = Depends(get_db), user:
     # one use, pass or fail, spent in one UPDATE: the same proof sent twice at once cannot pass twice
     if not db.query(LockApproval).filter_by(lock_id=lk.id, nonce=a.nonce).update({"nonce": None}):
         raise HTTPException(409, "CHALLENGE_EXPIRED: try again")
-    try:
-        k.sign_count = proof.verify(k.kind, k.public_key, k.sign_count, req.proof.model_dump(), proof.challenge(stmt))
-    except proof.ProofError as e:
-        audit.record(db, user.id, "lock.approval_rejected", lk.id, {"reason": str(e), "key_id": k.id, "decision": req.decision})
+    p = req.proof.model_dump(exclude={"credential_id"})
+    tried = [k for k in keys if k.credential_id == req.proof.credential_id] or keys  # unnamed: any of their devices
+    k, err = None, None
+    for cand in tried:
+        try:
+            cand.sign_count = proof.verify(cand.kind, cand.public_key, cand.sign_count, p, proof.challenge(stmt))
+            k = cand
+            break
+        except proof.ProofError as e:
+            err = err or e
+    if not k:
+        audit.record(db, user.id, "lock.approval_rejected", lk.id, {"reason": str(err), "key_ids": [x.id for x in tried],
+                                                                     "decision": req.decision})
         db.commit()
-        raise HTTPException(403, f"PROOF_REJECTED: {e}")
+        raise HTTPException(403, f"PROOF_REJECTED: {err}")
     a.key_id = k.id
-    a.proof = {"kind": k.kind, "key_id": k.id, "statement": stmt, **req.proof.model_dump(), "verified_at": now().isoformat() + "Z"}
+    a.proof = {"kind": k.kind, "key_id": k.id, "statement": stmt, **p, "verified_at": now().isoformat() + "Z"}
     if req.decision == "approve":
         a.callback_code = f"{secrets.randbelow(10_000):04d}"
         extra = {"callback_code": a.callback_code}
