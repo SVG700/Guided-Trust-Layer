@@ -13,19 +13,21 @@ import { CHAPTERS, QRS, SCENARIOS, type Scenario, type Sensors } from "./scenari
 import { Approvals } from "./Lock";
 import Signal, { type CheckCtx, type Checked } from "./Signal";
 import { attachPayment, logActivity, type Look, Nearby, Settings } from "./Tabs";
+import VoiceNav from "./VoiceNav";
 import "./customer.css";
 
 type Tab = "home" | "history" | "shops" | "profile";
 // One payment, layer by layer: capture (scan/tap) → intent → verify → signal → hand-off to the UPI app → envelope.
 type Stage = "scan" | "tap" | "intent" | "verify" | "signal" | "handoff" | "receipt";
 const NO_SENSORS: Sensors = { call_active: false, screen_share: false, qr_from_image: false, collect_request: false,
-                              voip_call: false, call_ended_2_min_ago: false, payer_said_an_officer_asked: false };
+                              voip_call: false, call_ended_2_min_ago: false, payer_said_an_officer_asked: false, remote_access_app: false };
 
 /** Call state for the check: the Android app reads the phone's audio mode; on the web the demo panel stands in. */
 async function callContext(s: Sensors) {
   const live = await readCall();
-  if (live) return { call_active: live.call_active, screen_share: live.screen_share, call_kind: live.call_kind, recent_call_s: live.recent_call_s };
-  return { call_active: s.call_active, screen_share: s.screen_share,
+  if (live) return { call_active: live.call_active, screen_share: live.screen_share, call_kind: live.call_kind,
+                     recent_call_s: live.recent_call_s, remote_access: live.remote_access };
+  return { call_active: s.call_active, screen_share: s.screen_share, remote_access: !!s.remote_access_app,
            call_kind: s.call_active || s.call_ended_2_min_ago ? (s.voip_call ? "voip" : "cellular") : null,
            recent_call_s: s.call_ended_2_min_ago && !s.call_active ? 120 : null };
 }
@@ -77,7 +79,8 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     const cont = regular ? continuity(pa, pn, o.cat) : { known_payee_changed: false, previous_merchant_id: null, previous_vpa: null };
     // Where am I? The demo panel decides in scenes and the browser; the phone app asks GPS. Coordinates never leave the phone.
     const here = outlet || (!scene && isApp() ? await outletHere(dir?.outlets ?? []) : "");
-    setCtx({ outletId: here, previousVpa: cont.previous_vpa, trustedContact: me?.trusted_contact ?? "your trusted person" });
+    setCtx({ outletId: here, previousVpa: cont.previous_vpa, trustedContact: me?.trusted_contact ?? "your trusted person",
+             demoCall: { call_active: sensors.call_active, screen_share: sensors.screen_share } });
     if (o.offline) return offlineCheck(pa, pn, paise, here, dir, o.lang);
     try {
       const r = await signed<Checked>("/checks", {
@@ -173,6 +176,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
       <div className="phone">
         <div className={`phone-screen glass ${look === "silver" ? "silver" : ""}`}>
           <div className="room" aria-hidden="true" />
+          <VoiceNav lang={lang} />
           {flow ?? (envelope ? <EnvelopeView id={envelope.id} lang={lang} onClose={() => setEnvelope(null)} /> : (
             <>
               <header className="app-bar">

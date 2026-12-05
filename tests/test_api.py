@@ -85,7 +85,7 @@ def test_09_first_time_payee_large():
 
 
 def test_10_coached_payment_hold_enforced():
-    r = chk("street_chai", amount_paise=300000, context={"call_active": True, "first_time_payee": True}, lang="kn")
+    r = chk("street_chai", amount_paise=600000, context={"call_active": True, "first_time_payee": True}, lang="kn")
     assert sig(r) == ("CAUTION", "R2") and r["text"]["headline"] == "ಎಚ್ಚರಿಕೆ" and r["hold_until"]
     p = c.post(f"/api/checks/{r['check_id']}/approve", json={"amount_paise": r["amount_paise"]})
     assert p.status_code == 409 and p.json()["error"]["code"] == "HOLD_ACTIVE"
@@ -146,7 +146,7 @@ def no_key_cooling(monkeypatch):
 
 def test_10b_call_lock_released_only_by_trusted_person(no_key_cooling):
     me, meera_h = login("lakshmi"), login("meera")
-    r = chk("senior_call", me, context={"call_active": True, "first_time_payee": True}, lang="kn")
+    r = chk("senior_call", me, context={"call_active": True, "first_time_payee": True, "authority_claim": True}, lang="kn")
     assert sig(r) == ("STOP_ADVISED", "R2a") and r["lock"]["status"] == "on_call"
     assert "Meera" in r["text"]["line"]
     lid, approve = r["lock"]["lock_id"], lambda **k: c.post(f"/api/checks/{r['check_id']}/approve", headers=me,
@@ -202,10 +202,10 @@ def test_10b2_passkey_approval_and_guessing(no_key_cooling):
 def test_10b3_new_key_cannot_approve_for_a_day():
     me, ravi_h = login("asha"), login("ravi")
     Phone(ravi_h)  # e.g. someone who stole Ravi's password enrols their own fingerprint
-    r = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip"})
+    r = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})
     c.post(f"/api/locks/{r['lock']['lock_id']}/call-state", headers=me, json={"call_active": False})
     assert c.post(f"/api/approvals/{r['lock']['lock_id']}/challenge", headers=ravi_h).json()["error"]["code"] == "KEY_TOO_NEW"
-    newer = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip"})  # a new check replaces the old lock
+    newer = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})  # replaces the old lock
     assert c.get(f"/api/locks/{r['lock']['lock_id']}", headers=me).json()["status"] == "expired"
     assert newer["lock"]["status"] == "on_call"
 
@@ -228,10 +228,50 @@ def test_10c_call_lock_declined_and_no_contact_cooling(no_key_cooling):
     p = c.post(f"/api/checks/{r['check_id']}/approve", headers=me, json={"amount_paise": r["amount_paise"]})
     assert p.json()["error"]["code"] == "LOCK_DECLINED"
     # anonymous payer: nobody to ask, so a long cooling-off after the call ends
-    r = chk("cbi_safe_account", context={"call_active": True, "call_kind": "voip"})
-    assert r["lock"]["contact"] is None and "NO_ACCOUNT" in r["signal"]["reasons"] and "minutes" in r["text"]["line"]
+    r = chk("cbi_safe_account", context={"call_active": True, "call_kind": "voip", "authority_claim": True, "first_time_payee": True})
+    assert r["lock"]["contact"] is None and "NO_ACCOUNT" in r["signal"]["reasons"] and "24 hours" in r["text"]["line"]
     s = c.post(f"/api/locks/{r['lock']['lock_id']}/call-state", json={"call_active": False}).json()
     assert s["status"] == "cooling" and s["release_at"] and not s["released"]
+
+
+def _backdate(model, row_id, **delta):
+    from datetime import timedelta
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        row = db.get(model, row_id)
+        row.created_at -= timedelta(**delta)
+        db.commit()
+
+
+def test_10e_stayed_on_the_call_then_marked_for_72_hours():
+    from app.models import Check
+    me = login("asha")
+    on_call = {"call_active": True, "first_time_payee": True}
+    r = chk("senior_call", me, context=on_call)  # Rs 25,000 to a new account on a call: a pause, not a lock
+    assert sig(r) == ("CAUTION", "R2") and "HANG_UP_OR_LOCK" in r["signal"]["reasons"] and r["lock"] is None
+    _backdate(Check, r["check_id"], seconds=40)  # the 30-second pause has passed
+    p = c.post(f"/api/checks/{r['check_id']}/approve", headers=me, json={"amount_paise": r["amount_paise"], "call_active": True})
+    assert p.json()["error"]["code"] == "STILL_ON_CALL"
+    again = chk("senior_call", me, context=on_call)  # still on the same call, tries again: G4
+    assert sig(again) == ("STOP_ADVISED", "R2a") and "STAYED_ON_CALL" in again["signal"]["reasons"] and again["lock"]
+    later = chk("senior_call", me)  # hung up, paying "later" as the caller said: the account is still marked
+    assert sig(later) == ("CAUTION", "R2") and "PAYEE_FIRST_SEEN_ON_CALL" in later["signal"]["reasons"]
+    small = chk("street_chai", me, amount_paise=600000, context=on_call)  # under Rs 10,000: pay after the pause
+    assert sig(small) == ("CAUTION", "R2") and "HANG_UP_OR_LOCK" not in small["signal"]["reasons"]
+
+
+def test_10f_established_account_never_locks():
+    from app.models import Payment
+    me = login("meera")
+    first = chk("street_chai", me, amount_paise=15_000_00)  # paid off any call...
+    p = c.post(f"/api/checks/{first['check_id']}/approve", headers=me, json={"amount_paise": first["amount_paise"]})
+    assert p.status_code == 200, p.text
+    _backdate(Payment, p.json()["result"]["payment_id"], days=2)  # ...more than a day ago
+    scary = {"call_active": True, "first_time_payee": True, "authority_claim": True}
+    r = chk("street_chai", me, amount_paise=20_000_00, context=scary)  # the phone's "first time" claim is overruled
+    assert r["signal"]["action"] not in ("LOCK_OFF_CALL", "HOLD_ASK_SOMEONE"), r["signal"]
+    stranger = chk("street_chai", amount_paise=20_000_00, context=scary)  # same payment by someone with no history
+    assert sig(stranger) == ("STOP_ADVISED", "R2a")
 
 
 def test_10d_amount_required_before_approval():

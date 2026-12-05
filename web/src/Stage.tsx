@@ -17,9 +17,10 @@ const CUE: Record<number, [string, number?]> = {
   1: ["Payer: VERIFIED, and the name of the association that vouches for this shop. Try it: Issuer → Anna's Tiffin → Revoke, then run it again.", 2],
   2: ["Payer: CAUTION, this QR is not registered at this counter. Shop owner: warned in the same minute.", 0],
   21: ["Payer: NOT CONFIRMED, nobody knows this UPI ID. Now Bank → Intelligence → Push, and run it again: STOP before the PIN."],
-  10: ["Payer: Kannada screen and voice. ₹25,000 to a new payee during a call: locked, with no Pay button. Hang up, then Ravi decides.", 1],
+  10: ["Payer: Kannada screen and voice. ₹25,000 to a new payee during a call: a 30-second pause that says hang up first. Pay while still on the call and it locks.", 1],
   22: ["Payer: STOP, locked. Tap 'I have hung up'. Trusted person: Ravi approves with his fingerprint (passkey), then reads Asha a 4-digit code on a call. Only then does Pay appear.", 1],
-  23: ["'Hang up and pay now': the call ended 2 minutes ago, and the lock still holds.", 1],
+  23: ["'Hang up and pay now', ₹8,000: the call ended 2 minutes ago, so a pause. Under ₹10,000 it never locks.", 1],
+  24: ["The caller asks Asha to share her screen: a new account, ₹25,000, screen shared on a live call. Locked until Ravi decides.", 1],
   4: ["Payer: STOP ADVISED. Its issuer withdrew this shop, so every payment app sees it on the next scan."],
   13: ["Shop owner: the plate alert lands within seconds.", 0],
   14: ["Shop owner → Money in → check the screenshot's amount: no credit found.", 0],
@@ -75,8 +76,8 @@ export default function Stage() {
 // Call lock only: Asha's phone and her trusted person Ravi's phone, side by side (#/lock-demo).
 const LOCK_SCENES: [number, string, string][] = [
   [22, "'CBI officer' on WhatsApp video", "Locked. Tap 'I have hung up'. Ravi approves with his fingerprint, then reads Asha the 4-digit code he sees. She types it: only then does Pay appear."],
-  [10, "Coached senior (ಕನ್ನಡ)", "₹25,000 to a new payee during a call, in Kannada. Same lock, same steps."],
-  [23, "Call ended 2 minutes ago", "'Hang up and pay now': the call just ended, and the lock still holds."],
+  [24, "Screen shared on the call", "The caller asks Asha to share her screen. New account, ₹25,000, screen shared on a live call: locked until Ravi decides."],
+  [10, "Coached senior (ಕನ್ನಡ)", "₹25,000 to a new account on a call: only a 30-second pause that says hang up first. Wait, then tap Pay while still on the call: now it locks."],
 ];
 export function LockStage() {
   const phone = useRef<HTMLIFrameElement>(null);

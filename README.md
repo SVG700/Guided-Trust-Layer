@@ -25,7 +25,7 @@ UPI shows you a name. Guided Trust Layer shows you <b>who vouches for that payee
 - [Architecture](#architecture)
 - [Repository layout](#repository-layout)
 - [Research: digital-arrest scams](#research-digital-arrest-scams)
-- [Run](#run) · [Android app](#android-app-apk-for-the-judges) · [Call lock](#digital-arrest-call-lock) · [23 demo scenarios](#the-23-demo-scenarios) · [Deploy](#deploy-online)
+- [Run](#run) · [Android app](#android-app-apk-for-the-judges) · [Call lock](#digital-arrest-call-lock) · [24 demo scenarios](#the-24-demo-scenarios) · [Deploy](#deploy-online)
 
 ---
 
@@ -261,12 +261,16 @@ Between demo runs: the stage view's **Reset demo** button (or `backend/.venv/bin
 
 Banking apps warn during a call, but the warning can be tapped past while the "officer" is still talking. This lock has no button on the payer's phone.
 
-**When it fires (rule R2a, `backend/app/engine.py`).** The payer is on a call, sharing the screen, or hung up less than 10 minutes ago. On top of that, one of these holds:
-- they said an officer, bank, police, CBI, RBI or court asked for the payment;
-- it is a first payment to this account *and* well above what they usually pay;
-- the call is a WhatsApp-style internet (VoIP) call, or the screen is being shared, and the payment is new or large.
+**When it fires (rule R2a, `backend/app/engine.py`).** Built for precision: a call alone never locks. A lock needs all four of:
+- **call context:** on a call, sharing the screen, a call that ended under 30 minutes ago, or a payee first entered during a call in the last 72 hours (so "hang up, wait, then pay" doesn't escape it);
+- **a new account:** not an established payee. The server decides this from history, not the phone: a payment made off any call more than a day ago, or an issuer-verified shop, makes a payee established. Tranches paid during a scam never count;
+- **₹10,000 or more;**
+- **one scam pattern:**
+  1. the payer confirms twice (tap, then "Yes") that police, CBI, RBI, customs, a court or a bank asked for this, and the payee is not a government account;
+  2. the screen is shared or recorded, or a remote-control app (AnyDesk, TeamViewer...) was installed in the last 24 hours, during a live call;
+  3. a pause told them to hang up, and they tried again while still on the call.
 
-Lighter cases (new payee *or* a large amount on a normal call) still get the 30-second hold (R2).
+Everything else that looks like coaching gets the 30-second pause (R2): a new account on a call with more than ₹5,000, an internet call, screen sharing or an officer claim. After the pause they can pay, except that ₹10,000 or more while still on the call locks (pattern 3). Each pattern is meant to be proven at 95% precision in shadow mode before it locks for real: see `reports/High precision scam lock engine.md`.
 
 **What happens.** STOP, read aloud in English, Hindi or Kannada: no police, CBI or RBI officer asks for money on a call, and "digital arrest" does not exist. There is no "Pay anyway". The lock opens only when all three of these are proven:
 
@@ -280,11 +284,11 @@ Lighter cases (new payee *or* a large amount on a normal call) still get the 30-
 
 Saying **stop** needs the same fingerprint, so someone who stole the trusted person's login cannot answer for them either way. Stop works even while the payer is still on the call. The decision is inside the signed statement (`gtl-approve|…` or `gtl-decline|…`), so a fingerprint given to stop can never be reused to say yes.
 
-With no trusted person, the lock lifts 30 minutes after the call ends (`GTL_LOCK_COOLING_S`). A newer check by the same payer replaces their older open lock. Every step goes into the tamper-evident audit log, and the approval proof (statement, signature, key) goes into the signed payment envelope (`call_lock.approval_proof`), so a bank or the 1930 helpline can see who released the lock and for which exact payment.
+With no trusted person, the lock lifts 24 hours after the call ends (`GTL_LOCK_COOLING_S`): minutes are easy for a scammer to wait out. A newer check by the same payer replaces their older open lock. Every step goes into the tamper-evident audit log, and the approval proof (statement, signature, key) goes into the signed payment envelope (`call_lock.approval_proof`), so a bank or the 1930 helpline can see who released the lock and for which exact payment.
 
 | Piece | Where |
 |---|---|
-| Rule and tests | `backend/app/engine.py` (R2a), `tests/test_engine.py` T05–T06, T19–T26 |
+| Rule and tests | `backend/app/engine.py` (R2a), `tests/test_engine.py` T05–T06, T19–T26, L01–L10 |
 | Lock, call state, approvals API | `backend/app/routers/lock.py`: `GET /api/locks/{id}`, `POST /api/locks/{id}/call-state`, `POST /api/locks/{id}/callback`, `GET /api/approvals`, `POST /api/approvals/{id}/challenge`, `POST /api/approvals/{id}`, `POST /api/approver-keys/begin`, `POST /api/approver-keys` |
 | Fingerprint proof check | `backend/app/services/approval_proof.py` (passkey and Android Keystore signatures), `web/src/lib/approverKey.ts`, `web/android/.../ApproverKeyPlugin.java` |
 | Enforcement | `backend/app/services/payments.py` (`CALL_ACTIVE`, `LOCK_ACTIVE`, `LOCK_DECLINED`, `AMOUNT_REQUIRED`) |
@@ -299,7 +303,7 @@ Limits of the prototype:
 
 ---
 
-## The 23 demo scenarios
+## The 24 demo scenarios
 
 On the payer app, the panel to the right of the phone runs each one for real through the API.
 
@@ -314,7 +318,7 @@ On the payer app, the panel to the right of the phone runs each one for real thr
 | 7 | QR asks more than you meant | Caution: amount |
 | 8 | Payee is not what you came for | Caution: category |
 | 9 | First payment to a new person | Not confirmed, extra confirm |
-| 10 | On a call, someone coaching you (Kannada) | ₹25,000 to a new payee on a call: locked until the call ends and the trusted person approves |
+| 10 | On a call, someone coaching you (Kannada) | ₹25,000 to a new account on a call: a 30-second pause that says hang up first. Pay while still on the call and it locks |
 | 11 | "Scan to receive" money | Caution: you are SENDING |
 | 12 | Regular payee, new account | Caution hold: previous vs new account side by side |
 | 13 | Shop owner plate alert | Shop owner app: alert |
@@ -327,7 +331,8 @@ On the payer app, the panel to the right of the phone runs each one for real thr
 | 20 | No internet at the shop | Offline check against the saved, signed shop list |
 | 21 | Bank flags a mule account | Not confirmed; after the bank pushes its risk feed (Intelligence), Stop advised |
 | 22 | "CBI officer" on a WhatsApp video call | Locked: hang up, Ravi (Trusted person tab) approves with his fingerprint, he reads Asha a code, she types it |
-| 23 | "Hang up and pay now", 2 minutes later | Still locked: a call that ended under 10 minutes ago counts |
+| 23 | "Hang up and pay now", 2 minutes later | A pause: the call just ended. ₹8,000 is under ₹10,000, so it never locks |
+| 24 | Caller asks you to share your screen | Locked: new account, ₹25,000, screen shared on a live call |
 
 Every check and payment is recorded with its evidence pack and audit trail (bank trust desk → Shop files: one file per shop with its checks, payments, owner and status; Network → Audit log).
 

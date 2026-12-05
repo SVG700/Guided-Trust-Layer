@@ -43,7 +43,8 @@ class ContextIn(Strict):
     typical_amount_paise: int = Field(50_000, gt=0)
     call_kind: Literal["cellular", "voip"] | None = None  # from the phone's audio mode: metadata only, never audio
     recent_call_s: int | None = Field(None, ge=0, le=86_400)  # seconds since the last call ended
-    authority_claim: bool = False  # the payer said police / CBI / RBI / court asked for this
+    authority_claim: bool = False  # the payer confirmed twice that police / CBI / RBI / court asked for this
+    remote_access: bool = False  # a remote-control app installed in the last 24 hours (Android package check)
 
 
 class SiteIn(Strict):  # two booleans computed on the phone; location never reaches the server
@@ -98,6 +99,8 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
         and m.id == req.continuity.previous_merchant_id
     category = (m.category if m else None) or q.category
     risk = intel.flagged(db, q.pa)  # bank intelligence feed (e.g. mule accounts): STOP before the PIN
+    hist = call_lock.payee_history(db, user, q.pa, req.context.call_active, req.context.first_time_payee,
+                                   lk.status == "active" and lk.identity_level >= 2)
 
     d = decide(DecisionInput(
         identity_level=lk.identity_level, presence_level=lk.presence_level, revoked=lk.status == "revoked",
@@ -105,7 +108,7 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
         qr_registered_here=req.site.qr_registered_here, payee_category=category, amount_paise=amount,
         intent=intent, call_active=req.context.call_active, screen_share=req.context.screen_share,
         qr_from_image=req.context.qr_from_image or req.channel not in ("scan", "tap", "typed"),  # tap = NFC tag at the counter
-        first_time_payee=req.context.first_time_payee, collect_request=req.context.collect_request,
+        collect_request=req.context.collect_request, remote_access=req.context.remote_access, **hist,
         receive_lure=q.receive_lure, typical_amount_paise=req.context.typical_amount_paise,
         known_payee_changed=changed, change_confirmed_by_issuer=confirmed,
         msid_mismatch="MSID_MISMATCH" in lk.reasons, call_kind=req.context.call_kind,
@@ -132,7 +135,7 @@ def check(req: CheckIn, db: DB = Depends(get_db), user: User | None = Depends(cu
                                               "revoked_reason": lk.credential.revoked_reason}}
     text = texts.render(d.state, d.action, reasons, req.lang, name, issuer and issuer.name, amount, intent, category,
                         elsewhere=lk.outlet.names.get(req.lang, lk.outlet.names["en"]) if elsewhere else None,
-                        contact=contact and contact.display_name, cooling_mins=config.LOCK_COOLING_S // 60)
+                        contact=contact and contact.display_name, cooling_hours=config.LOCK_COOLING_S // 3600)
     if no_contact:
         reasons.append(no_contact)
     signal = {"state": d.state, "action": d.action, "rule_id": d.rule_id, "reasons": reasons}

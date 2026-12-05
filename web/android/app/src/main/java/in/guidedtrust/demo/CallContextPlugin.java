@@ -2,6 +2,7 @@ package in.guidedtrust.demo;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.os.Build;
 import android.view.WindowManager;
@@ -22,6 +23,11 @@ import java.util.function.Consumer;
 @CapacitorPlugin(name = "CallContext")
 public class CallContextPlugin extends Plugin {
     private static final String PREFS = "gtl.callctx", LAST_END = "last_call_ended_at";
+    // Remote-control apps scammers ask victims to install. Listed in the manifest's <queries>, so no QUERY_ALL_PACKAGES.
+    // shortcut: a fixed starter list; refresh it from the server's threat feed before real use.
+    private static final String[] REMOTE_APPS = {"com.anydesk.anydeskandroid", "com.teamviewer.quicksupport.market",
+            "com.teamviewer.teamviewer.market.mobile", "com.carriez.flutter_hbb", "com.rustdesk.rustdesk", "com.sand.airdroid"};
+    private static final long DAY_MS = 24L * 60 * 60 * 1000;
     private AudioManager audio;
     private int lastMode = AudioManager.MODE_NORMAL;
     private Boolean recording = null; // null: this Android version cannot tell
@@ -79,6 +85,20 @@ public class CallContextPlugin extends Plugin {
         return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /** True if a remote-control app was installed in the last 24 hours: only the yes/no leaves the phone. */
+    private boolean remoteAppInstalledToday() {
+        PackageManager pm = getContext().getPackageManager();
+        long since = System.currentTimeMillis() - DAY_MS;
+        for (String pkg : REMOTE_APPS) {
+            try {
+                if (pm.getPackageInfo(pkg, 0).firstInstallTime >= since) return true;
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // not installed
+            }
+        }
+        return false;
+    }
+
     private JSObject snapshot() {
         int mode = audio.getMode();
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) { // no listener before Android 12: notice the change on read
@@ -92,6 +112,7 @@ public class CallContextPlugin extends Plugin {
         o.put("callKind", k);
         o.put("lastCallEndedAt", end > 0 ? end : null);
         o.put("screenRecording", recording);
+        o.put("remoteAccess", remoteAppInstalledToday());
         o.put("source", "audio_mode");
         return o;
     }

@@ -2,17 +2,20 @@
 import { registerPlugin } from "@capacitor/core";
 import { isApp } from "./api";
 
-interface Raw { callActive: boolean; callKind: "cellular" | "voip" | null; lastCallEndedAt: number | null; screenRecording: boolean | null }
+interface Raw { callActive: boolean; callKind: "cellular" | "voip" | null; lastCallEndedAt: number | null; screenRecording: boolean | null; remoteAccess?: boolean }
 const CallContext = registerPlugin<{
   get(): Promise<Raw>;
   addListener(e: "callState", f: (r: Raw) => void): Promise<{ remove(): Promise<void> }>;
 }>("CallContext");
 
 /** The check's context fields, or null on the web (the demo panel stands in there). */
-export interface CallCtx { call_active: boolean; call_kind: "cellular" | "voip" | null; recent_call_s: number | null; screen_share: boolean }
+export interface CallCtx {
+  call_active: boolean; call_kind: "cellular" | "voip" | null; recent_call_s: number | null; screen_share: boolean;
+  remote_access: boolean;  // AnyDesk, TeamViewer and the like installed in the last 24 hours
+}
 
 const toCtx = (r: Raw): CallCtx => ({
-  call_active: r.callActive, call_kind: r.callKind, screen_share: !!r.screenRecording,
+  call_active: r.callActive, call_kind: r.callKind, screen_share: !!r.screenRecording, remote_access: !!r.remoteAccess,
   recent_call_s: r.lastCallEndedAt ? Math.max(0, Math.round((Date.now() - r.lastCallEndedAt) / 1000)) : null,
 });
 

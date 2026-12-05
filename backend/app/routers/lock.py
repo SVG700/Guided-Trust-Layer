@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session as DB
 
 from .. import audit, config
 from ..db import get_db
-from ..models import ApproverKey, CallLock, Check, LockApproval, TrustedLink, User, now
+from ..engine import RECENT_CALL_S
+from ..models import ApproverKey, CallLock, Check, LockApproval, Payment, TrustedLink, User, now
 from ..services import approval_proof as proof
 from ..schemas import Strict
 from ..security import current_user
@@ -34,6 +35,34 @@ def contact_for(db: DB, user: User | None) -> tuple[User | None, str | None]:
     if (now() - link.set_at).total_seconds() < config.CONTACT_CHANGE_S:
         return None, "TRUSTED_PERSON_TOO_NEW"  # a scammer on the line cannot install themselves as the approver
     return db.get(User, link.contact_user_id), None
+
+
+def _tainted(c: Check) -> bool:
+    """This check happened during or just after a call (or was paused or locked for one)."""
+    x, r = c.inputs.get("context") or {}, (c.inputs.get("context") or {}).get("recent_call_s")
+    return bool(x.get("call_active") or x.get("screen_share") or (r is not None and r <= RECENT_CALL_S)
+                or c.signal.get("rule_id") in ("R2", "R2a"))
+
+
+def payee_history(db: DB, user: User | None, vpa: str, call_active: bool, client_first_time: bool,
+                  verified_merchant: bool) -> dict:
+    """What the server knows about this payer and payee; the phone's own claims are not trusted for these."""
+    if not user:  # anonymous: no history to go on
+        return dict(first_time_payee=client_first_time and not verified_merchant, payee_vetted=verified_merchant,
+                    payee_marked=False, ignored_hang_up=False)
+    t = now()
+    # Established: a payment made off any call over a day ago. Tranches paid during a scam never count.
+    vetted = verified_merchant or any(
+        p.created_at <= t - timedelta(days=1) and not _tainted(p.check)
+        for p in db.query(Payment).filter(Payment.user_id == user.id, Payment.vpa == vpa))
+    # shortcut: filters the payer's last 72 hours of checks in Python; index the payee VPA for real volume.
+    recent = [c for c in db.query(Check).filter(Check.user_id == user.id, Check.created_at >= t - timedelta(hours=72))
+              if c.parsed.get("pa") == vpa]
+    last = max(recent, key=lambda c: c.created_at, default=None)  # the latest try at this payee was a big pause
+    ignored = call_active and last is not None and last.signal.get("rule_id") == "R2" \
+        and "HANG_UP_OR_LOCK" in last.signal.get("reasons", []) and 30 <= (t - last.created_at).total_seconds() <= RECENT_CALL_S
+    return dict(first_time_payee=not vetted, payee_vetted=vetted,
+                payee_marked=not vetted and any(_tainted(c) for c in recent), ignored_hang_up=ignored)
 
 
 def open_lock(db: DB, check: Check, user: User | None, contact: User | None, on_call: bool) -> CallLock:

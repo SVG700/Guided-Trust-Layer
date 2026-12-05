@@ -9,7 +9,10 @@ import { t } from "./i18n";
 import { CallLockPanel } from "./Lock";
 
 export type Checked = CheckResult & { sigOk: boolean | null; offline?: boolean };
-export interface CheckCtx { outletId: string; previousVpa: string | null; trustedContact: string }
+export interface CheckCtx {
+  outletId: string; previousVpa: string | null; trustedContact: string;
+  demoCall?: { call_active: boolean; screen_share: boolean };  // web demo: the simulated call, where no phone reports one
+}
 
 const SIGN = { absent: "No UPI signature on this QR", present_format_valid: "UPI signature present (not checkable by apps like this)",
                present_malformed: "UPI signature is malformed" } as const;
@@ -49,12 +52,16 @@ export default function Signal({ res, ctx, lang, onBack, onApproved, onRecheck }
       const paise = res.amount_paise ?? Math.round(parseFloat(amount) * 100);
       if (!paise || paise <= 0) throw new Error("Enter the amount you mean to pay");
       if (res.amount_paise == null) return onRecheck(String(paise / 100));  // the rules must see the amount (a high one can lock)
-      const live = await readCall();  // a call lock needs the phone off the call at this moment
+      // A lock needs the phone off the call now; a big pause too. (The web demo's "I have hung up" only ends a lock's call.)
+      const live = (await readCall()) ?? (res.lock ? null : ctx.demoCall);
       const p = await signed("/checks/" + res.check_id + "/approve",
         { amount_paise: paise, hold_outcome: res.hold_until ? (holdOutcome ?? "waited") : null,
           call_active: live?.call_active ?? false, screen_share: live?.screen_share ?? false });
       onApproved(p);
-    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+    } catch (e: any) {
+      if (e?.code === "STILL_ON_CALL") return onRecheck(String((res.amount_paise ?? 0) / 100));  // checking again on the call locks it
+      setErr(e.message);
+    } finally { setBusy(false); }
   }
 
   const changed = signal.rule_id === "R1b" || signal.reasons.includes("CHANGE_CONFIRMED_BY_ISSUER");

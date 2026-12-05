@@ -36,10 +36,16 @@ class DecisionInput:
     msid_mismatch: bool = False  # QR names a store id that this VPA is not registered to
     call_kind: str | None = None  # "cellular" | "voip": from the phone's audio mode, metadata only, never audio
     recent_call_s: int | None = None  # seconds since the last call ended; scammers say "hang up and pay"
-    authority_claim: bool = False  # the payer said police / CBI / RBI / court / customs asked for this payment
+    authority_claim: bool = False  # the payer confirmed (twice) that police / CBI / RBI / court / customs asked for this
+    remote_access: bool = False  # a remote-control app (AnyDesk, TeamViewer...) installed in the last 24 hours
+    payee_vetted: bool = False  # server: paid before, or first checked off any call over 24 hours ago: never locked
+    payee_marked: bool = False  # server: this payee was first entered during a call in the last 72 hours
+    ignored_hang_up: bool = False  # server: a pause told them to hang up; still on a call, they tried again
 
 
-RECENT_CALL_S = 600  # a call that ended under 10 minutes ago still counts as coaching
+RECENT_CALL_S = 1800  # a call that ended under 30 minutes ago still counts as coaching
+LOCK_FLOOR = 10_000_00  # a lock needs at least this much going to a new account
+GOV_CATEGORIES = {"government"}  # real fees and fines: "an officer asked" is true there, so never a lock
 
 
 @dataclass(frozen=True)
@@ -64,7 +70,7 @@ def decide(i: DecisionInput) -> Decision:
         cat_mismatch = bool(i.intent.category and i.payee_category and i.intent.category != i.payee_category)
         amt_mismatch = bool(i.intent.max_amount_paise and amt > i.intent.max_amount_paise)
     mismatch = cat_mismatch or amt_mismatch
-    risky = coaching or recent or high or i.qr_from_image
+    risky = coaching or recent or i.payee_marked or high or i.qr_from_image
 
     # Evidence reasons, shown in the evidence pack; the UI picks one headline.
     ev = []
@@ -73,6 +79,9 @@ def decide(i: DecisionInput) -> Decision:
     if (i.call_active or recent) and i.call_kind == "voip": ev.append("CALL_VOIP")
     if recent and not i.call_active: ev.append("CALL_RECENTLY_ENDED")
     if i.authority_claim: ev.append("AUTHORITY_CLAIM")
+    if i.remote_access: ev.append("REMOTE_ACCESS_APP")
+    if i.payee_marked and not (i.call_active or recent): ev.append("PAYEE_FIRST_SEEN_ON_CALL")
+    if i.ignored_hang_up: ev.append("STAYED_ON_CALL")
     if i.first_time_payee: ev.append("FIRST_TIME_PAYEE")
     if high: ev.append("HIGH_AMOUNT")
     if i.qr_from_image: ev.append("QR_FROM_IMAGE")
@@ -84,17 +93,20 @@ def decide(i: DecisionInput) -> Decision:
 
     if i.revoked or i.partner_flag:
         return out("STOP_ADVISED", "ADVISE_STOP", "R1", "REVOKED" if i.revoked else "PARTNER_FLAG")
-    # R2a digital-arrest lock: a pattern no genuine payment has. Not overridable: released only off the call,
-    # by the payer's trusted person (or a long cooling-off). Milder coaching stays the R2 30-second hold.
-    on_call = coaching or recent
-    new_or_high = i.first_time_payee or high
-    if on_call and (i.authority_claim or (i.first_time_payee and high)
-                    or ((i.screen_share or i.call_kind == "voip") and new_or_high)):
+    # R2a digital-arrest lock: built for precision, so a call alone never locks. It takes call context, a new
+    # account, at least LOCK_FLOOR, and one pattern genuine payers almost never show (each gate to be proven at
+    # >= 95% precision in shadow mode before it locks for real). Released only off the call, by the trusted person.
+    on_call = coaching or recent or i.payee_marked
+    new = i.first_time_payee and not i.payee_vetted
+    officer = i.authority_claim and i.payee_category not in GOV_CATEGORIES  # G1
+    screen_control = i.call_active and (i.screen_share or i.remote_access)  # G2
+    if on_call and new and amt >= LOCK_FLOOR and (officer or screen_control or i.ignored_hang_up):  # G4 last
         return out("STOP_ADVISED", "LOCK_OFF_CALL", "R2a", "CALL_LOCK")
     if i.known_payee_changed and not i.change_confirmed_by_issuer:
         return out("CAUTION", "HOLD_CONFIRM_CHANGE", "R1b", "PAYEE_ACCOUNT_CHANGED")
-    if on_call and new_or_high:
-        return out("CAUTION", "HOLD_ASK_SOMEONE", "R2")
+    # R2 pause: 30 seconds and "hang up first"; the payer may still pay. Big ones lock if they stay on the call (G4).
+    if on_call and new and (high or i.call_kind == "voip" or i.screen_share or i.remote_access or i.authority_claim):
+        return out("CAUTION", "HOLD_ASK_SOMEONE", "R2", *(["HANG_UP_OR_LOCK"] if amt >= LOCK_FLOOR else []))
     if (i.at_enrolled_outlet and not i.qr_registered_here) or i.msid_mismatch:
         return out("CAUTION", "CONFIRM_PLACE", "R3", "MSID_MISMATCH" if i.msid_mismatch else "QR_NOT_REGISTERED_HERE")
     if mismatch:

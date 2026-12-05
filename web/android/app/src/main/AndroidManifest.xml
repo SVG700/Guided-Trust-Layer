@@ -74,11 +74,28 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <!-- Voice control: the phone's speech recogniser hears one command at a time. Asked for when voice control is turned on. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- Lets the hand-off find installed UPI apps (GPay, PhonePe, Paytm, BHIM) for upi://pay links. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="upi" />
         </intent>
+        <!-- Android 11+: see the phone's speech recogniser and text-to-speech engine. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Remote-control apps (a scam sign when freshly installed during a call). Only these, never all apps. -->
+        <package android:name="com.anydesk.anydeskandroid" />
+        <package android:name="com.teamviewer.quicksupport.market" />
+        <package android:name="com.teamviewer.teamviewer.market.mobile" />
+        <package android:name="com.carriez.flutter_hbb" />
+        <package android:name="com.rustdesk.rustdesk" />
+        <package android:name="com.sand.airdroid" />
     </queries>
 </manifest>

@@ -22,7 +22,7 @@ for _p in ("postgres://", "postgresql://"):  # Supabase/Render hand out plain UR
 SESSION_HOURS = int(os.getenv("GTL_SESSION_HOURS", "12"))
 ENVELOPE_TTL_S = 300
 HOLD_S = 30
-LOCK_COOLING_S = int(os.getenv("GTL_LOCK_COOLING_S", "1800"))  # call lock with no trusted person: wait this long after hanging up
+LOCK_COOLING_S = int(os.getenv("GTL_LOCK_COOLING_S", "86400"))  # call lock with no trusted person: a day after hanging up (a scammer can wait out minutes)
 CONTACT_CHANGE_S = 24 * 3600
 # A newly enrolled approval key (or a replaced one) cannot release locks for this long: someone who stole the trusted
 # person's password cannot enrol their own fingerprint and approve. The live demo sets 0 so a key enrolled on stage works.

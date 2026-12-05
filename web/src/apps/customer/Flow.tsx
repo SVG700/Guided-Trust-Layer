@@ -153,6 +153,7 @@ export function IntentStage({ lang, qr, cat, setCat, amt, setAmt, authority, set
   const fixed = qrParam(qr, "am");
   const [heard, setHeard] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [asking, setAsking] = useState(false);  // the officer claim is asked twice: tap (or words heard), then Yes
   useEffect(() => { if (fixed) setAmt(fixed); }, [fixed, setAmt]);
 
   async function voice() {
@@ -162,7 +163,7 @@ export function IntentStage({ lang, qr, cat, setCat, amt, setAmt, authority, set
       const r = await call("/intent", { text });
       setHeard(text);
       if (r.category) setCat(r.category);
-      if (r.authority) setAuthority(true);  // "the CBI officer said...": the call lock needs to know
+      if (r.authority && !authority) setAsking(true);  // "the CBI officer said...": ask, since "court fee" is genuine too
       if (r.max_amount_paise && !fixed) setAmt(String(r.max_amount_paise / 100));
     } catch (e: any) { setHeard(e.message); } finally { setListening(false); }
   }
@@ -189,7 +190,16 @@ export function IntentStage({ lang, qr, cat, setCat, amt, setAmt, authority, set
           <div className="chips">
             {CATEGORIES.map(([k, l]) => <button key={k} className="chip" aria-pressed={cat === k} onClick={() => setCat(cat === k ? null : k)}>{l[lang]}</button>)}
           </div>
-          <button className="chip" aria-pressed={authority} onClick={() => setAuthority(!authority)}>{t(lang, "officerAsked")}</button>
+          <button className="chip" aria-pressed={authority} onClick={() => authority ? setAuthority(false) : setAsking(true)}>{t(lang, "officerAsked")}</button>
+          {asking && (
+            <div className="notice warn stack" role="group" aria-label={t(lang, "officerAsked")}>
+              <p className="small">{t(lang, "officerQ")}</p>
+              <div className="row">
+                <button className="btn sm ink" onClick={() => { setAuthority(true); setAsking(false); }}>{t(lang, "officerYes")}</button>
+                <button className="btn sm" onClick={() => { setAuthority(false); setAsking(false); }}>{t(lang, "officerNo")}</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
       <div className="stage-foot">

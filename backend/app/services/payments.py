@@ -44,6 +44,8 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
         raise HTTPException(409, "AMOUNT_REQUIRED: check again with the amount")
     if amount_paise != check.amount_paise:
         raise HTTPException(409, "CHANGE_VOIDS_APPROVAL: amount differs from what was checked")
+    if on_call and "HANG_UP_OR_LOCK" in check.signal["reasons"]:  # G4: the pause said hang up; checking again locks it
+        raise HTTPException(409, "STILL_ON_CALL: hang up first. Paying while still on this call locks the payment")
     if check.signal["action"].startswith("HOLD") and (t - check.created_at).total_seconds() < HOLD_S:
         raise HTTPException(409, "HOLD_ACTIVE: wait for the cooling-off to finish")
     if amount_paise <= 0:

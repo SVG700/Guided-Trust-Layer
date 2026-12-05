@@ -160,6 +160,9 @@ function why(a: LockInfo) {
     c.call_kind === "voip" ? "on a WhatsApp-style internet call" : r.includes("COACHING_CALL") && "on a phone call",
     r.includes("CALL_RECENTLY_ENDED") && "a call had just ended",
     r.includes("COACHING_SCREEN_SHARE") && "their screen was being shared",
+    r.includes("REMOTE_ACCESS_APP") && "a remote-control app was just installed",
+    r.includes("STAYED_ON_CALL") && "they were told to hang up and tried again on the same call",
+    r.includes("PAYEE_FIRST_SEEN_ON_CALL") && "this account was first given to them during a call",
     r.includes("FIRST_TIME_PAYEE") && "first payment to this account",
     r.includes("HIGH_AMOUNT") && "much more than they usually pay",
   ].filter(Boolean);

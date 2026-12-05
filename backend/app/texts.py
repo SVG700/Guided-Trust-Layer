@@ -46,12 +46,15 @@ LINE = {
     "call_new_payee": {"en": "You are on a call and paying someone new. Take a moment. Banks never ask for payment or PIN on a call.",
                        "kn": "ನೀವು ಕರೆಯಲ್ಲಿದ್ದೀರಿ, ಹೊಸಬರಿಗೆ ಪಾವತಿಸುತ್ತಿದ್ದೀರಿ. ಸ್ವಲ್ಪ ಸಮಯ ತೆಗೆದುಕೊಳ್ಳಿ. ಬ್ಯಾಂಕ್ ಕರೆಯಲ್ಲಿ ಹಣ ಅಥವಾ PIN ಕೇಳುವುದಿಲ್ಲ.",
                        "hi": "आप कॉल पर हैं और किसी नए को भुगतान कर रहे हैं। थोड़ा रुकिए। बैंक कॉल पर कभी पैसे या PIN नहीं माँगता।"},
+    "call_new_payee_big": {"en": "You are on a call and sending a large amount to a new account. Hang up first. If you pay while still on this call, the payment locks until your trusted person checks it.",
+                           "kn": "ನೀವು ಕರೆಯಲ್ಲಿದ್ದೀರಿ, ಹೊಸ ಖಾತೆಗೆ ದೊಡ್ಡ ಮೊತ್ತ ಕಳುಹಿಸುತ್ತಿದ್ದೀರಿ. ಮೊದಲು ಕರೆ ಕಡಿತಗೊಳಿಸಿ. ಕರೆಯಲ್ಲಿದ್ದುಕೊಂಡೇ ಪಾವತಿಸಿದರೆ, ನಿಮ್ಮ ನಂಬಿಕೆಯ ವ್ಯಕ್ತಿ ನೋಡುವವರೆಗೆ ಈ ಪಾವತಿ ತಡೆಹಿಡಿಯಲಾಗುತ್ತದೆ.",
+                           "hi": "आप कॉल पर हैं और किसी नए खाते में बड़ी रकम भेज रहे हैं। पहले कॉल काटिए। अगर कॉल पर रहते हुए भुगतान करेंगे, तो यह भुगतान आपके भरोसेमंद व्यक्ति के देखने तक रुक जाएगा।"},
     "call_lock": {"en": "Stop. No police, CBI, RBI or court officer ever asks for money on a call. 'Digital arrest' does not exist. Hang up. This payment stays locked until {contact} says it is OK.",
                   "kn": "ನಿಲ್ಲಿ. ಪೊಲೀಸ್, CBI, RBI ಅಥವಾ ನ್ಯಾಯಾಲಯದ ಯಾವ ಅಧಿಕಾರಿಯೂ ಕರೆಯಲ್ಲಿ ಹಣ ಕೇಳುವುದಿಲ್ಲ. 'ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್' ಎಂಬುದೇ ಇಲ್ಲ. ಕರೆ ಕಡಿತಗೊಳಿಸಿ. {contact} ಸರಿ ಎನ್ನುವವರೆಗೆ ಈ ಪಾವತಿ ತಡೆಹಿಡಿಯಲಾಗಿದೆ.",
                   "hi": "रुकिए। पुलिस, CBI, RBI या कोर्ट का कोई अधिकारी कॉल पर कभी पैसे नहीं माँगता। 'डिजिटल अरेस्ट' जैसा कुछ नहीं होता। कॉल काटिए। यह भुगतान तब तक रुका है जब तक {contact} हाँ नहीं कहते।"},
-    "call_lock_wait": {"en": "Stop. No police, CBI, RBI or court officer ever asks for money on a call. 'Digital arrest' does not exist. Hang up. This payment stays locked for {mins} minutes after the call ends.",
-                       "kn": "ನಿಲ್ಲಿ. ಪೊಲೀಸ್, CBI, RBI ಅಥವಾ ನ್ಯಾಯಾಲಯದ ಯಾವ ಅಧಿಕಾರಿಯೂ ಕರೆಯಲ್ಲಿ ಹಣ ಕೇಳುವುದಿಲ್ಲ. 'ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್' ಎಂಬುದೇ ಇಲ್ಲ. ಕರೆ ಕಡಿತಗೊಳಿಸಿ. ಕರೆ ಮುಗಿದ ನಂತರ {mins} ನಿಮಿಷ ಈ ಪಾವತಿ ತಡೆಹಿಡಿಯಲಾಗಿದೆ.",
-                       "hi": "रुकिए। पुलिस, CBI, RBI या कोर्ट का कोई अधिकारी कॉल पर कभी पैसे नहीं माँगता। 'डिजिटल अरेस्ट' जैसा कुछ नहीं होता। कॉल काटिए। कॉल खत्म होने के बाद {mins} मिनट तक यह भुगतान रुका रहेगा।"},
+    "call_lock_wait": {"en": "Stop. No police, CBI, RBI or court officer ever asks for money on a call. 'Digital arrest' does not exist. Hang up. This payment stays locked for {hours} hours after the call ends.",
+                       "kn": "ನಿಲ್ಲಿ. ಪೊಲೀಸ್, CBI, RBI ಅಥವಾ ನ್ಯಾಯಾಲಯದ ಯಾವ ಅಧಿಕಾರಿಯೂ ಕರೆಯಲ್ಲಿ ಹಣ ಕೇಳುವುದಿಲ್ಲ. 'ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್' ಎಂಬುದೇ ಇಲ್ಲ. ಕರೆ ಕಡಿತಗೊಳಿಸಿ. ಕರೆ ಮುಗಿದ ನಂತರ {hours} ಗಂಟೆ ಈ ಪಾವತಿ ತಡೆಹಿಡಿಯಲಾಗಿದೆ.",
+                       "hi": "रुकिए। पुलिस, CBI, RBI या कोर्ट का कोई अधिकारी कॉल पर कभी पैसे नहीं माँगता। 'डिजिटल अरेस्ट' जैसा कुछ नहीं होता। कॉल काटिए। कॉल खत्म होने के बाद {hours} घंटे तक यह भुगतान रुका रहेगा।"},
     "account_changed": {"en": "This is not the account you usually pay. Please check with them directly first.",
                         "kn": "ನೀವು ಸಾಮಾನ್ಯವಾಗಿ ಪಾವತಿಸುವ ಖಾತೆ ಇದಲ್ಲ. ಮೊದಲು ಅವರನ್ನೇ ನೇರವಾಗಿ ಕೇಳಿ.",
                         "hi": "यह वह खाता नहीं है जिसमें आप आमतौर पर भुगतान करते हैं। पहले उनसे सीधे पूछ लें।"},
@@ -79,7 +82,7 @@ def rupees(paise: int | None) -> str:
 
 
 def render(state, action, reasons, lang, payee_name, issuer_name, amount_paise, intent, payee_category, elsewhere=None,
-           contact=None, cooling_mins=30):
+           contact=None, cooling_hours=24):
     lang = lang if lang in ("en", "kn", "hi") else "en"
     cat = lambda c: CATEGORY.get(c, {}).get(lang, c or "")
     if action == "ADVISE_STOP":
@@ -89,7 +92,7 @@ def render(state, action, reasons, lang, payee_name, issuer_name, amount_paise, 
     elif action == "LOCK_OFF_CALL":
         key = "call_lock" if contact else "call_lock_wait"
     elif action == "HOLD_ASK_SOMEONE":
-        key = "call_new_payee"
+        key = "call_new_payee_big" if "HANG_UP_OR_LOCK" in reasons else "call_new_payee"
     elif action == "CONFIRM_PLACE":
         key = "msid_mismatch" if "MSID_MISMATCH" in reasons else "wrong_place_elsewhere" if elsewhere else "wrong_place"
     elif action == "DIRECTION_WARN":
@@ -104,7 +107,7 @@ def render(state, action, reasons, lang, payee_name, issuer_name, amount_paise, 
     line = LINE[key][lang].format(
         issuer=issuer_name or "", elsewhere=elsewhere or "", payee=payee_name or "", amt=rupees(amount_paise), category=cat(payee_category),
         intent=cat(intent.category) if intent else "", said=rupees(intent.max_amount_paise) if intent else "",
-        contact=contact or "", mins=cooling_mins)
+        contact=contact or "", hours=cooling_hours)
     direction = DIRECTION[lang].format(amt=rupees(amount_paise)) if amount_paise else DIRECTION_ANY[lang]
     voice = " ".join(x for x in (payee_name and key != "retired" and f"{payee_name}.", line, "" if key == "receive_trick" else direction + ".") if x)
     return {"lang": lang, "headline": STATE[state][lang], "line": line, "direction": direction, "voice_line": voice}
