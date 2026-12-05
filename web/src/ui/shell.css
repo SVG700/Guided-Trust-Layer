@@ -72,3 +72,4 @@ html.device.page { -webkit-user-select: text; user-select: text; }
 .stage-side .row { gap: 6px; flex-wrap: wrap; }
 .stage-cue { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 8px 14px; border-radius: 14px; background: var(--surface-solid); box-shadow: var(--shadow); font-size: 0.95rem; }
 .stage-cue b { font-family: var(--font-display); font-weight: 400; color: var(--ink-3); }
+.lock-grid { grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: center; gap: clamp(12px, 3vw, 48px); }

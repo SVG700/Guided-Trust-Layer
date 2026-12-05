@@ -8,7 +8,7 @@ import BankApp from "./apps/bank/BankApp";
 import IssuerApp from "./apps/issuer/IssuerApp";
 import MerchantApp from "./apps/merchant/MerchantApp";
 import SandboxApp from "./apps/sandbox/SandboxApp";
-import Stage from "./Stage";
+import Stage, { LockStage } from "./Stage";
 import scenes from "../../seed/scenes.json";
 
 // Sandbox UPI is the same bundle: the Android app's second launcher activity, or #/sandbox?pay=<upi link> in a browser.
@@ -41,6 +41,7 @@ export default function App() {
   // The Android app is the payer app only: shop, issuer and bank consoles and the stage view stay on the web.
   const role = isApp() ? undefined : (["merchant", "issuer", "bank"] as const).find((r) => hash.startsWith(`#/${r}`));
   if (hash.startsWith("#/stage") && !isApp()) return <Stage />;
+  if (hash.startsWith("#/lock-demo") && !isApp()) return <LockStage />;
   // A stage pane signs itself in as that role's demo user, so the projector view needs no clicks.
   const paneUser = role ? DEMO_USER[role] : !isApp() ? PANE_PAYER[pane() ?? ""] : undefined;
   if (paneUser && pane() && (role ? user?.role !== role : user?.username !== paneUser) && !autoFailed) {

@@ -71,3 +71,31 @@ export default function Stage() {
     </div>
   );
 }
+
+// Call lock only: Asha's phone and her trusted person Ravi's phone, side by side (#/lock-demo).
+const LOCK_SCENES: [number, string, string][] = [
+  [22, "'CBI officer' on WhatsApp video", "Locked. Tap 'I have hung up'. Ravi approves with his fingerprint, then reads Asha the 4-digit code he sees. She types it: only then does Pay appear."],
+  [10, "Coached senior (ಕನ್ನಡ)", "₹25,000 to a new payee during a call, in Kannada. Same lock, same steps."],
+  [23, "Call ended 2 minutes ago", "'Hang up and pay now': the call just ended, and the lock still holds."],
+];
+export function LockStage() {
+  const phone = useRef<HTMLIFrameElement>(null);
+  const [n, setN] = useState(22);
+  const play = (k: number) => { setN(k); phone.current?.contentWindow?.postMessage({ type: "gtl.play", n: k }, location.origin); };
+  return (
+    <div className="stage-view">
+      <header className="stage-bar">
+        <div className="row"><Mark size={26} /><b>Digital-arrest call lock</b><span className="tag plain">live · simulated money</span></div>
+        <div className="row wrap" role="group" aria-label="Lock scenarios">
+          {LOCK_SCENES.map(([k, l]) => <button key={k} className={`btn sm ${n === k ? "ink" : ""}`} onClick={() => play(k)}>{l}</button>)}
+        </div>
+      </header>
+      <p className="stage-cue" aria-live="polite">{LOCK_SCENES.find(([k]) => k === n)?.[2]}</p>
+      <div className="stage-grid lock-grid">
+        <section className="stage-phone"><p className="stage-label">Asha's phone (payer)</p><iframe ref={phone} title="Asha's phone" src="/?pane=payer#/" allow="autoplay" /></section>
+        <section className="stage-phone"><p className="stage-label">Ravi's phone (her trusted person)</p><iframe title="Ravi's phone" src="/?pane=ravi#/" allow="publickey-credentials-get *; publickey-credentials-create *" /></section>
+      </div>
+      <Toaster />
+    </div>
+  );
+}
