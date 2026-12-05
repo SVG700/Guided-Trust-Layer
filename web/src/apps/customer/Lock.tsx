@@ -88,7 +88,13 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
   async function act(f: () => Promise<unknown>) {
     setErr(""); setBusy(true);
     try { await f(); setNote(""); setList(await call("/approvals")); }
-    catch (e: any) { setErr(e.name === "NotAllowedError" ? "Fingerprint cancelled or timed out. Nothing was approved." : e.message); }
+    catch (e: any) {
+      console.warn("approval key:", e?.name, e?.message);
+      setErr(e?.name === "NotAllowedError"
+        ? "No fingerprint was given, or this device has no approval key yet. Nothing was approved. If you set it up on another device, tap 'Set up on a new phone'."
+        : e?.name === "NotSupportedError" || e?.name === "SecurityError" ? `This browser cannot use your fingerprint here (${e.name}). Open the page in Chrome or Safari.`
+        : e?.message ?? String(e));
+    }
     finally { setBusy(false); }
   }
   const decline = (id: string) => act(() => call(`/approvals/${id}`, { decision: "decline", note }));
@@ -108,6 +114,7 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
               Police, CBI and RBI never ask for money on a call; "digital arrest" does not exist.</p>}
             {a.status === "waiting_contact" && (
               <div className="stack" style={{ marginTop: 10 }}>
+                {err && <p className="notice bad" role="alert">{err}</p>}
                 <p className="notice warn">Call {name} yourself before you decide. Approve only if you know this payment.</p>
                 <label className="field">Note for them (optional)
                   <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
@@ -135,7 +142,7 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
           </section>
         );
       })}
-      {err && <p className="notice bad" role="alert">{err}</p>}
+      {err && !list.approvals.some((a) => a.status === "waiting_contact") && <p className="notice bad" role="alert">{err}</p>}
     </div>
   );
 }
