@@ -163,7 +163,8 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
   const decide = (a: LockInfo, d: "approve" | "decline") =>
     act(() => decideWithKey(a.lock_id, d, note, `${rupees(a.amount_paise)} → ${a.payee.display_name ?? a.payee.vpa}`))
       // after a yes, bring the card with the call-back code into view (older cards can push it off screen)
-      .then(() => setTimeout(() => document.getElementById(`approval-${a.lock_id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 200));
+      .then(() => setTimeout(() => (document.querySelector(`#approval-${a.lock_id} .callback`) ?? document.getElementById(`approval-${a.lock_id}`))
+        ?.scrollIntoView({ block: "center", behavior: "smooth" }), 200));
   // Both answers need the fingerprint key: without one, the only button is setting it up.
   const keyGate = !keyOnThisDevice(key) ? (canUseKeys()
       ? <button className="btn block" disabled={busy} onClick={() => act(() => enrolKey(me))}>{Icons.shield}{t(lang, "setupFp")}</button>

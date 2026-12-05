@@ -73,7 +73,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   useEffect(() => {
     cachedDirectory().then((d) => setDir((now) => now ?? d));
     call<{ result: Directory; sig: string }>("/directory?region=mlr-demo")
-      .then(async (raw) => { const sigOk = await verifySigned(raw); setDir({ ...raw.result, sigOk }); if (sigOk !== false) cacheDirectory(raw); })
+      .then(async (raw) => { const sigOk = await verifySigned(raw); if (sigOk === false) return; setDir({ ...raw.result, sigOk }); cacheDirectory(raw); })
       .catch(() => {});  // keep the saved list
     const off = () => setOffline(true), on = () => setOffline(false);
     addEventListener("offline", off); addEventListener("online", on);
@@ -271,7 +271,9 @@ function TabBtn({ k, icon, tab, setTab, lang }: { k: Tab; icon: React.ReactNode;
 }
 
 /** Offline check (scenario 20): only the saved, signed shop list. No revocation news, so never stronger than "listed". */
-function offlineCheck(pa: string, pn: string | null, paise: number | null, outletId: string, dir: Directory | null, lang: Lang): Checked {
+function offlineCheck(pa: string, pn: string | null, paise: number | null, outletId: string, saved: Directory | null, lang: Lang): Checked {
+  // Only a list this phone verified and that has not expired may say "listed"; anything else knows nothing.
+  const dir = saved?.sigOk === true && Date.parse(saved.expires_at) > Date.now() ? saved : null;
   const hit = dir?.outlets.find((o) => o.registered_pa.includes(pa));
   const here = !!hit && (!outletId || hit.outlet_id === outletId);
   const name = hit ? hit.names[lang] ?? hit.names.en : pn ?? pa;

@@ -27,7 +27,7 @@ export default function Signal({ res, ctx, lang, onBack, onApproved, onRecheck }
 }) {
   const { signal, payee, parsed } = res;
   const state = shownState(signal.state, res.sigOk), downgraded = state !== signal.state;
-  const text = downgraded ? { ...res.text, headline: t(lang, "notConfirmedHead"), line: t(lang, res.sigOk === false ? "sigBad" : "sigUnchecked") } : res.text;
+  const text = downgraded ? { ...res.text, headline: t(lang, "notConfirmedHead"), line: res.sigOk === false ? "" : t(lang, "sigUnchecked") } : res.text;
   const warn = signal.state === "CAUTION" || signal.state === "STOP_ADVISED";
   // The hold counts from when this phone got the verdict: the server's length, never the server's clock against ours.
   const [got] = useState(Date.now);
@@ -88,11 +88,11 @@ export default function Signal({ res, ctx, lang, onBack, onApproved, onRecheck }
         <TrustBadge state={state} />
         <p className="headline">{text.headline}</p>
         <p className="payee">{payee.display_name ?? parsed.pn ?? parsed.pa}</p>
-        <p className="line">{text.line}</p>
+        {text.line && <p className="line">{text.line}</p>}
         {res.amount_paise != null && <p className="display d-md num">{rupees(res.amount_paise)}</p>}
         <div className="row wrap" style={{ justifyContent: "center" }}>
           {!downgraded && <button className="btn sm" onClick={say}>{Icons.speaker}{t(lang, "replay")}</button>}
-          {payee.found && !res.offline && <button className="btn sm" onClick={() => setSheet("vouch")}>{Icons.shield}{t(lang, "whoVouches")}</button>}
+          {payee.found && !res.offline && !downgraded && <button className="btn sm" onClick={() => setSheet("vouch")}>{Icons.shield}{t(lang, "whoVouches")}</button>}
         </div>
         {voiced === "none" && <p className="tiny faint">{t(lang, "noVoice")}</p>}
         {voiced === "blocked" && <p className="tiny faint">{t(lang, "tapReplay")}</p>}

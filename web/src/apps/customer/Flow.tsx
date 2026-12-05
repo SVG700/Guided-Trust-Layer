@@ -291,8 +291,9 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
   const link = p.upi_deeplink;
   const [envOk, setEnvOk] = useState<boolean | null | undefined>(undefined);  // undefined: still checking
   useEffect(() => { verifySigned({ result: e, sig: p.envelope_sig }).then(setEnvOk); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // Changed on the way (or not from our server): refuse to open it. null = this browser cannot check Ed25519; the server still binds the link.
-  const safe = p.sigOk !== false && envOk !== false && linkMatches(link, e);
+  // Open only what this phone checked: a changed, missing or uncheckable seal (or a link that differs from the envelope) never opens.
+  const safe = p.sigOk === true && envOk === true && linkMatches(link, e);
+  const bad = envOk !== undefined && !safe;  // while the seal is being checked, say "opening" but open nothing
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const left = useRef(false);  // this screen already handed over: never report twice
@@ -316,7 +317,7 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
     if (envOk === undefined) return;
     const id = setTimeout(() => {
       setReady(true);
-      if (auto) return go(auto);
+      if (auto) return safe ? go(auto) : undefined;
       if (/Android/i.test(navigator.userAgent) && safe) openUpi(); // real phone: the system shows its UPI app chooser
     }, calm() ? 0 : 1100);
     return () => clearTimeout(id);
@@ -354,10 +355,10 @@ export function HandoffStage({ lang, p, auto, onOutcome }: {
           <div className="wire"><span className="pulse" /></div>
           <div className="node upi"><span className="upi-mark">UPI</span><span className="tiny">{t(lang, "yourApp")}</span></div>
         </div>
-        <h2 className="display d-md">{t(lang, safe ? "opening" : "linkBadTitle")}</h2>
+        <h2 className="display d-md">{t(lang, bad ? "linkBadTitle" : "opening")}</h2>
         <p className="display d-lg num">{rupees(e.amount_paise)}</p>
         <p className="muted">{t(lang, "to")} {e.payee.display_name ?? e.payee.vpa}</p>
-        {safe ? <div className="lock-row"><span>{Icons.shield}</span>{t(lang, "lockedRow")}</div>
+        {!bad ? <div className="lock-row"><span>{Icons.shield}</span>{t(lang, "lockedRow")}</div>
           : <p className="notice bad" role="alert">{t(lang, "linkBad")}</p>}
       </div>
       <div className={`stage-foot ${ready ? "" : "hide"}`}>
