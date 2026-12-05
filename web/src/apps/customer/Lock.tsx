@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { call, type Lang, type LockInfo, type Me } from "../../lib/api";
-import { approveWithKey, canUseKeys, enrolKey, type KeyStatus } from "../../lib/approverKey";
+import { canUseKeys, decideWithKey, enrolKey, type KeyStatus } from "../../lib/approverKey";
 import { canSenseCalls, watchCall } from "../../lib/callctx";
 import { rupees, when } from "../../lib/format";
 import { Icons } from "../../ui/Shell";
@@ -91,14 +91,20 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
     catch (e: any) {
       console.warn("approval key:", e?.name, e?.message);
       setErr(e?.name === "NotAllowedError"
-        ? "No fingerprint was given, or this device has no approval key yet. Nothing was approved. If you set it up on another device, tap 'Set up on a new phone'."
+        ? "No fingerprint was given, or this device has no approval key yet. Nothing was decided. If you set it up on another device, tap 'Set up on a new phone'."
         : e?.name === "NotSupportedError" || e?.name === "SecurityError" ? `This browser cannot use your fingerprint here (${e.name}). Open the page in Chrome or Safari.`
         : e?.message ?? String(e));
     }
     finally { setBusy(false); }
   }
-  const decline = (id: string) => act(() => call(`/approvals/${id}`, { decision: "decline", note }));
-  const approve = (a: LockInfo) => act(() => approveWithKey(a.lock_id, note, `${rupees(a.amount_paise)} to ${a.payee.display_name ?? a.payee.vpa}`));
+  const decide = (a: LockInfo, d: "approve" | "decline") =>
+    act(() => decideWithKey(a.lock_id, d, note, `${rupees(a.amount_paise)} to ${a.payee.display_name ?? a.payee.vpa}`));
+  // Both answers need the fingerprint key: without one, the only button is setting it up.
+  const keyGate = !key?.enrolled ? (canUseKeys()
+      ? <button className="btn block" disabled={busy} onClick={() => act(() => enrolKey(me))}>{Icons.shield}Set up fingerprint approval on this phone</button>
+      : <p className="notice">This browser cannot hold a fingerprint key. Decide from your phone.</p>)
+    : !key.usable ? <p className="notice">Your new fingerprint key works from {when(key.usable_at!)}. This 24-hour wait stops someone who stole your password from deciding.</p>
+    : null;
   return (
     <div className="stack" style={{ marginBottom: 16 }}>
       {list.approvals.map((a) => {
@@ -112,18 +118,17 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
             <p className="tiny muted" style={{ marginTop: 6 }}>{why(a)}</p>
             {a.status === "on_call" && <p className="notice bad" style={{ marginTop: 10 }}>{name} is still on the call. Call them yourself now.
               Police, CBI and RBI never ask for money on a call; "digital arrest" does not exist.</p>}
-            {a.status === "waiting_contact" && (
+            {open && (
               <div className="stack" style={{ marginTop: 10 }}>
                 {err && <p className="notice bad" role="alert">{err}</p>}
-                <p className="notice warn">Call {name} yourself before you decide. Approve only if you know this payment.</p>
+                {a.status === "waiting_contact" && <p className="notice warn">Call {name} yourself before you decide. Approve only if you know this payment.</p>}
                 <label className="field">Note for them (optional)
                   <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
-                <button className="btn ink block" disabled={busy} onClick={() => decline(a.lock_id)}>Stop this payment</button>
-                {!key?.enrolled ? (canUseKeys()
-                  ? <button className="btn block" disabled={busy} onClick={() => act(() => enrolKey(me))}>{Icons.shield}Set up fingerprint approval on this phone</button>
-                  : <p className="notice">This browser cannot hold a fingerprint key. Approve from your phone.</p>)
-                  : !key.usable ? <p className="notice">Your new fingerprint key works from {when(key.usable_at!)}. This 24-hour wait stops someone who stole your password from approving.</p>
-                  : <button className="btn block" disabled={busy} onClick={() => approve(a)}>{Icons.shield}I checked. Approve with fingerprint</button>}
+                {keyGate ?? <>
+                  <button className="btn ink block" disabled={busy} onClick={() => decide(a, "decline")}>{Icons.shield}Stop this payment with fingerprint</button>
+                  {a.status === "waiting_contact" &&
+                    <button className="btn block" disabled={busy} onClick={() => decide(a, "approve")}>{Icons.shield}I checked. Approve with fingerprint</button>}
+                </>}
                 {key?.enrolled && canUseKeys() && (
                   <button className="btn sm ghost" disabled={busy} onClick={() => act(() => enrolKey(me))}>
                     Set up on a new phone <span className="tiny faint">· replaces the old key, 24-hour wait</span></button>)}
@@ -136,13 +141,14 @@ export function Approvals({ me, lang }: { me: Me | null; lang: Lang }) {
                 <p className="tiny faint">Only you can see this code. Never send it by message.</p>
               </div>
             )}
-            {a.approved_with && !a.callback_code && <p className="tiny muted" style={{ marginTop: 6 }}>Approved with your {a.approved_with === "webauthn" ? "passkey" : "phone's fingerprint key"}.</p>}
-            {a.status === "on_call" && <button className="btn ink block" style={{ marginTop: 10 }} disabled={busy} onClick={() => decline(a.lock_id)}>Stop this payment</button>}
+            {a.approved_with && !a.callback_code && <p className="tiny muted" style={{ marginTop: 6 }}>
+              {a.status === "declined" ? "Stopped" : "Approved"} with your {a.approved_with === "webauthn" ? "passkey" : "phone's fingerprint key"}.
+              {a.status === "declined" && ` If ${name} checks this payment again, a new request comes here.`}</p>}
             <p className="tiny faint" style={{ marginTop: 8 }}>{when(a.created_at)}</p>
           </section>
         );
       })}
-      {err && !list.approvals.some((a) => a.status === "waiting_contact") && <p className="notice bad" role="alert">{err}</p>}
+      {err && !list.approvals.some((a) => a.status === "waiting_contact" || a.status === "on_call") && <p className="notice bad" role="alert">{err}</p>}
     </div>
   );
 }

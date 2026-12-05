@@ -278,7 +278,7 @@ Lighter cases (new payee *or* a large amount on a normal call) still get the 30-
    - **Keys need time.** A new or replaced key can't approve for 24 hours, so someone who steals Ravi's password can't enrol their own fingerprint. The demo sets this to 0 with `GTL_APPROVER_KEY_COOLING_S`.
 3. **They actually spoke.** After approving, Ravi's screen shows a 4-digit code that only he sees. He calls Asha and reads it out, and she types it to unlock. Five wrong codes close the lock.
 
-Saying **stop** needs no proof: it can never lose money.
+Saying **stop** needs the same fingerprint, so someone who stole the trusted person's login cannot answer for them either way. Stop works even while the payer is still on the call. The decision is inside the signed statement (`gtl-approve|…` or `gtl-decline|…`), so a fingerprint given to stop can never be reused to say yes.
 
 With no trusted person, the lock lifts 30 minutes after the call ends (`GTL_LOCK_COOLING_S`). A newer check by the same payer replaces their older open lock. Every step goes into the tamper-evident audit log, and the approval proof (statement, signature, key) goes into the signed payment envelope (`call_lock.approval_proof`), so a bank or the 1930 helpline can see who released the lock and for which exact payment.
 

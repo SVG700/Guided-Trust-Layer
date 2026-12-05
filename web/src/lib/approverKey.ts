@@ -42,13 +42,13 @@ export async function enrolKey(me: Me): Promise<KeyStatus> {
                                   client_data_json: b64u(res.clientDataJSON), authenticator_data: b64u(res.getAuthenticatorData()) });
 }
 
-/** Sign the server's one-time challenge for this lock (after fingerprint or face) and send the approval. */
-export async function approveWithKey(lockId: string, note: string, label: string): Promise<LockInfo & { callback_code: string }> {
-  const ch = await call<{ challenge: string; key: { kind: string; credential_id: string } }>(`/approvals/${lockId}/challenge`, {});
+/** Sign the server's one-time challenge for this decision (after fingerprint or face) and send it. Yes and stop both need it. */
+export async function decideWithKey(lockId: string, decision: "approve" | "decline", note: string, label: string): Promise<LockInfo & { callback_code?: string }> {
+  const ch = await call<{ challenge: string; key: { kind: string; credential_id: string } }>(`/approvals/${lockId}/challenge`, { decision });
   let proof: Record<string, string>;
   if (ch.key.kind === "android_keystore") {
-    if (!native()) throw new Error("Your approval key is on your phone: approve there");
-    proof = await Native.sign({ alias: ch.key.credential_id, challenge: ch.challenge, title: "Approve this payment", subtitle: label });
+    if (!native()) throw new Error("Your approval key is on your phone: decide there");
+    proof = await Native.sign({ alias: ch.key.credential_id, challenge: ch.challenge, title: decision === "approve" ? "Approve this payment" : "Stop this payment", subtitle: label });
   } else {
     const a = await navigator.credentials.get({ publicKey: {
       challenge: unb64u(ch.challenge), rpId: location.hostname, userVerification: "required", timeout: 60_000,
@@ -58,5 +58,5 @@ export async function approveWithKey(lockId: string, note: string, label: string
     const r = a.response as AuthenticatorAssertionResponse;
     proof = { client_data_json: b64u(r.clientDataJSON), authenticator_data: b64u(r.authenticatorData), signature: b64u(r.signature) };
   }
-  return call(`/approvals/${lockId}`, { decision: "approve", note, proof });
+  return call(`/approvals/${lockId}`, { decision, note, proof });
 }

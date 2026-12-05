@@ -225,17 +225,23 @@ def _usable_key(db: DB, user: User) -> ApproverKey:
     return k
 
 
+class ChallengeIn(Strict):
+    decision: Literal["approve", "decline"] = "approve"
+
+
 @router.post("/approvals/{lock_id}/challenge")
-def approval_challenge(lock_id: str, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
-    """A one-time challenge naming this lock, amount and payee, for the trusted person's phone to sign."""
+def approval_challenge(lock_id: str, req: ChallengeIn | None = None, db: DB = Depends(get_db),
+                       user: User | None = Depends(current_user)):
+    """A one-time challenge naming the decision, lock, amount and payee, for the trusted person's phone to sign."""
+    decision = (req or ChallengeIn()).decision
     lk = _contact_lock(db, lock_id, user)
-    if lk.status == "on_call":
+    if decision == "approve" and lk.status == "on_call":
         raise HTTPException(409, "STILL_ON_CALL: they must hang up before you can say yes")
     k = _usable_key(db, user)
     a = lk.approval or LockApproval(lock_id=lk.id)
     db.add(a)
     a.nonce, a.challenge_expires = proof.b64u(secrets.token_bytes(16)), now() + timedelta(seconds=config.CHALLENGE_TTL_S)
-    stmt = proof.statement(lk.id, lk.check.amount_paise, lk.check.parsed["pa"], a.nonce)
+    stmt = proof.statement(lk.id, lk.check.amount_paise, lk.check.parsed["pa"], a.nonce, decision)
     db.commit()
     return {"challenge": proof.b64u(proof.challenge(stmt)), "statement": stmt, "expires_at": a.challenge_expires.isoformat() + "Z",
             "key": {"kind": k.kind, "credential_id": k.credential_id}}
@@ -250,31 +256,32 @@ class ProofIn(Strict):
 class DecideIn(Strict):
     decision: Literal["approve", "decline"]
     note: str = Field("", max_length=200)
-    proof: ProofIn | None = None  # required to approve; saying stop needs no proof (it cannot lose money)
+    proof: ProofIn | None = None  # yes and stop both need the trusted person's fingerprint: a stolen login can do neither
 
 
 @router.post("/approvals/{lock_id}")
 def decide_approval(lock_id: str, req: DecideIn, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
     lk = _contact_lock(db, lock_id, user)
     extra = {}
+    if req.decision == "approve" and lk.status == "on_call":
+        raise HTTPException(409, "STILL_ON_CALL: they must hang up before you can say yes")
+    if not req.proof:
+        raise HTTPException(409, "PROOF_REQUIRED: confirm with your fingerprint or face")
+    k, a = _usable_key(db, user), lk.approval
+    if not a or not a.nonce or now() > a.challenge_expires:
+        raise HTTPException(409, "CHALLENGE_EXPIRED: try again")
+    # the decision is inside the signed statement, so a fingerprint for "stop" cannot be used to say yes
+    stmt = proof.statement(lk.id, lk.check.amount_paise, lk.check.parsed["pa"], a.nonce, req.decision)
+    a.nonce = None  # one use, pass or fail
+    try:
+        k.sign_count = proof.verify(k.kind, k.public_key, k.sign_count, req.proof.model_dump(), proof.challenge(stmt))
+    except proof.ProofError as e:
+        audit.record(db, user.id, "lock.approval_rejected", lk.id, {"reason": str(e), "key_id": k.id, "decision": req.decision})
+        db.commit()
+        raise HTTPException(403, f"PROOF_REJECTED: {e}")
+    a.key_id = k.id
+    a.proof = {"kind": k.kind, "key_id": k.id, "statement": stmt, **req.proof.model_dump(), "verified_at": now().isoformat() + "Z"}
     if req.decision == "approve":
-        if lk.status == "on_call":
-            raise HTTPException(409, "STILL_ON_CALL: they must hang up before you can say yes")
-        if not req.proof:
-            raise HTTPException(409, "PROOF_REQUIRED: approve with your fingerprint or face")
-        k, a = _usable_key(db, user), lk.approval
-        if not a or not a.nonce or now() > a.challenge_expires:
-            raise HTTPException(409, "CHALLENGE_EXPIRED: try again")
-        stmt = proof.statement(lk.id, lk.check.amount_paise, lk.check.parsed["pa"], a.nonce)
-        a.nonce = None  # one use, pass or fail
-        try:
-            k.sign_count = proof.verify(k.kind, k.public_key, k.sign_count, req.proof.model_dump(), proof.challenge(stmt))
-        except proof.ProofError as e:
-            audit.record(db, user.id, "lock.approval_rejected", lk.id, {"reason": str(e), "key_id": k.id})
-            db.commit()
-            raise HTTPException(403, f"PROOF_REJECTED: {e}")
-        a.key_id = k.id
-        a.proof = {"kind": k.kind, "key_id": k.id, "statement": stmt, **req.proof.model_dump(), "verified_at": now().isoformat() + "Z"}
         a.callback_code = f"{secrets.randbelow(10_000):04d}"
         extra = {"callback_code": a.callback_code}
     lk.status = "approved" if req.decision == "approve" else "declined"

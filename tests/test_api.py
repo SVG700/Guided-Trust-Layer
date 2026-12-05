@@ -123,15 +123,19 @@ class Phone:
         from cryptography.hazmat.primitives.asymmetric import ec
         return self.key.sign(msg, ec.ECDSA(hashes.SHA256()))
 
-    def proof(self, lock_id, **kw):
+    def proof(self, lock_id, decision="approve", **kw):
         from app.services.approval_proof import b64u, unb64u
-        ch = c.post(f"/api/approvals/{lock_id}/challenge", headers=self.h)
+        ch = c.post(f"/api/approvals/{lock_id}/challenge", headers=self.h, json={"decision": decision})
         assert ch.status_code == 200, ch.text
         ch = ch.json()["challenge"]
         return self._webauthn(ch, "webauthn.get", **kw) if self.kind == "webauthn" else {"signature": b64u(self._sign(unb64u(ch)))}
 
     def approve(self, lock_id, proof=None, **kw):
-        return c.post(f"/api/approvals/{lock_id}", headers=self.h, json={"decision": "approve", "proof": proof or self.proof(lock_id, **kw)})
+        return self.decide(lock_id, "approve", proof, **kw)
+
+    def decide(self, lock_id, decision, proof=None, **kw):
+        return c.post(f"/api/approvals/{lock_id}", headers=self.h,
+                      json={"decision": decision, "proof": proof or self.proof(lock_id, decision, **kw)})
 
 
 @pytest.fixture
@@ -206,12 +210,21 @@ def test_10b3_new_key_cannot_approve_for_a_day():
     assert newer["lock"]["status"] == "on_call"
 
 
-def test_10c_call_lock_declined_and_no_contact_cooling():
+def test_10c_call_lock_declined_and_no_contact_cooling(no_key_cooling):
     me, ravi = login("asha"), login("ravi")
+    phone, code = Phone(ravi), (lambda resp: resp.json()["error"]["code"])
     r = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})
     lid = r["lock"]["lock_id"]
-    c.post(f"/api/locks/{lid}/call-state", headers=me, json={"call_active": False})
-    assert c.post(f"/api/approvals/{lid}", headers=ravi, json={"decision": "decline"}).json()["status"] == "declined"
+    # stop needs the fingerprint too, and works while the call is still going
+    assert code(c.post(f"/api/approvals/{lid}", headers=ravi, json={"decision": "decline"})) == "PROOF_REQUIRED"
+    stop_sig = phone.proof(lid, "decline")
+    state = lambda on: c.post(f"/api/locks/{lid}/call-state", headers=me, json={"call_active": on}).json()["status"]
+    assert state(False) == "waiting_contact"
+    assert code(phone.approve(lid, proof=stop_sig)) == "PROOF_REJECTED"  # a fingerprint given to stop cannot say yes
+    assert state(True) == "on_call"  # the scammer calls back
+    assert phone.decide(lid, "decline").json()["status"] == "declined"
+    lock = c.get(f"/api/locks/{lid}", headers=me).json()
+    assert lock["approved_with"] == "android_keystore" and not lock["needs_code"]
     p = c.post(f"/api/checks/{r['check_id']}/approve", headers=me, json={"amount_paise": r["amount_paise"]})
     assert p.json()["error"]["code"] == "LOCK_DECLINED"
     # anonymous payer: nobody to ask, so a long cooling-off after the call ends

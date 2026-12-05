@@ -31,8 +31,8 @@ def unb64u(s: str) -> bytes:
         raise ProofError("MALFORMED_PROOF")
 
 
-def statement(lock_id: str, amount_paise: int | None, vpa: str, nonce: str) -> str:
-    return f"gtl-approve|{lock_id}|{amount_paise or 0}|{vpa}|{nonce}"
+def statement(lock_id: str, amount_paise: int | None, vpa: str, nonce: str, decision: str = "approve") -> str:
+    return f"gtl-{decision}|{lock_id}|{amount_paise or 0}|{vpa}|{nonce}"
 
 
 def challenge(stmt: str) -> bytes:
