@@ -27,7 +27,9 @@ export function IntelView() {
       d.reload();
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
-  async function clear(f: Flag) { await call(`/bank/risk-flags/${f.id}/clear`, {}); toast(`Cleared ${f.vpa}`); d.reload(); }
+  async function clear(f: Flag) {
+    try { await call(`/bank/risk-flags/${f.id}/clear`, {}); toast(`Cleared ${f.vpa}`); d.reload(); } catch (e: any) { toast(e.message); }
+  }
   const flags = d.data?.flags ?? [];
   const sig = d.data?.dpip;
   return (

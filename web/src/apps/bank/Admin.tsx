@@ -25,8 +25,8 @@ export function AuditView() {
           <tbody>{rows.map((e) => (
             <tr key={e.seq} className={a.data!.broken_at === e.seq ? "selected" : ""}>
               <td className="num">#{e.seq}</td>
-              <td className="small" title={e.at}>{when(e.at)}</td>
-              <td className="mono">{e.actor}</td>
+              <td className="small" title={e.at} style={{ whiteSpace: "nowrap" }}>{when(e.at)}</td>
+              <td className="mono" style={{ whiteSpace: "nowrap" }}>{e.actor}</td>
               <td>{e.action}{Object.keys(e.detail ?? {}).length > 0 && <div className="tiny faint">{fmtDetail(e.detail)}</div>}</td>
               <td className="mono">{e.object_id ?? "—"}</td>
               <td className="bk-hash" title={e.hash}>{short(e.hash)}</td>

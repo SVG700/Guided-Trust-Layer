@@ -30,7 +30,7 @@ function groupShops(checks: CheckRow[], merchants: Merchant[]): Shop[] {
   for (const c of checks) by.set(fileKey(c), [...(by.get(fileKey(c)) ?? []), c]);
   return [...by].map(([key, cs]) => {
     const m = merchants.find((x) => x.id === key);
-    const paid = cs.filter((c) => c.payment?.psp_status === "success");
+    const paid = cs.filter((c) => ["success", "exception"].includes(c.payment?.psp_status ?? "")); // exception: money moved, not as approved
     return {
       key, checks: cs, registered: !!m, issuer: m?.issuer ?? null, flagged: !!m?.partner_flag,
       // The name the payer saw: the registry's, else the name written in the QR, else the UPI ID itself.
@@ -38,7 +38,7 @@ function groupShops(checks: CheckRow[], merchants: Merchant[]): Shop[] {
       vpas: [...new Set([...(m?.vpas ?? []), ...cs.map((c) => c.vpa)])],
       warnings: cs.filter((c) => c.state === "CAUTION").length, stops: cs.filter((c) => c.state === "STOP_ADVISED").length,
       paid: paid.length, paidPaise: paid.reduce((s, c) => s + (c.amount_paise ?? 0), 0),
-      problems: cs.filter((c) => PROBLEM.has(c.payment?.recon_status ?? "")).length,
+      problems: cs.filter((c) => PROBLEM.has(c.payment?.recon_status ?? "") || c.payment?.psp_status === "exception").length,
       last: cs[0].at, latest: cs[0].state,
     };
   });
@@ -121,7 +121,7 @@ function FileView({ shop, meta, staff, back, onSaved, sel, setSel, mode, setMode
               <Stat value={shop.checks.length} label="Checks" hint={`last ${ago(shop.last)}`} />
               <Stat value={shop.warnings + shop.stops} label="Warnings" hint={`${shop.stops} stop advised`} />
               <Stat value={rupees(shop.paidPaise)} label="Paid" hint={`${shop.paid} payment${shop.paid === 1 ? "" : "s"}`} />
-              <Stat value={shop.problems} label="Payment problems" hint="partial, mismatch or reversed" />
+              <Stat value={shop.problems} label="Payment problems" hint="partial, mismatch, reversed or not as approved" />
             </div>
           </div>
         </Card>

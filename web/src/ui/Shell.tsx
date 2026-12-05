@@ -41,17 +41,20 @@ export function DashShell({ me, product, nav, current, onNav, title, subtitle, a
 }
 
 /** One broken section shows a note instead of blanking the whole console; moving to another section clears it. */
-class Guard extends Component<{ children: ReactNode }, { err: Error | null }> {
+export class Guard extends Component<{ children: ReactNode; whole?: boolean }, { err: Error | null }> {
   state = { err: null as Error | null };
   static getDerivedStateFromError(err: Error) { return { err }; }
   render() {
-    return this.state.err
-      ? <p className="notice bad" role="alert">This section hit an error ({this.state.err.message}). Pick another section, or reload the page.</p>
-      : this.props.children;
+    if (!this.state.err) return this.props.children;
+    // whole: the app itself crashed (App.tsx), so there is no other section to pick; offer a reload instead of a blank page.
+    return this.props.whole
+      ? <div className="notice bad" role="alert" style={{ margin: 24 }}>Something went wrong on this screen ({this.state.err.message}).{" "}
+          <button className="btn sm" onClick={() => location.reload()}>Reload</button></div>
+      : <p className="notice bad" role="alert">This section hit an error ({this.state.err.message}). Pick another section, or reload the page.</p>;
   }
 }
 
-export const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+export const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).filter((c) => c && /\p{L}/u.test(c)).slice(0, 2).join("").toUpperCase();
 
 // Small line icons (1.6px stroke, 24 grid). Drawn for this app.
 const I = (d: ReactNode) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;

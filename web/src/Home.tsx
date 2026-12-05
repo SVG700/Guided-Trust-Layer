@@ -4,6 +4,9 @@ import { isApp, login, logout, type Me } from "./lib/api";
 import { Icons } from "./ui/Shell";
 import { Card, ErrorNote, Mark } from "./ui/kit";
 
+// One-tap demo sign-in ("Open as …" and the stage panes). A public build sets VITE_GTL_DEMO_LOGIN=0 to turn it off.
+export const DEMO_LOGIN = import.meta.env.VITE_GTL_DEMO_LOGIN !== "0";
+
 // The product in three parts: the payer checks (Pay), local bodies vouch for shops (Vouch), banks act on what they see (Protect).
 type Seat = { role: string; title: string; user: string; who: string; about: string };
 const PARTS: { key: string; name: string; line: string; icon: ReactNode; seats: Seat[] }[] = [
@@ -49,7 +52,7 @@ export default function Home({ user, want, onLogin }: { user: Me | null; want?: 
         <h1 className="display" style={{ fontSize: "clamp(2.8rem, 6vw, 5rem)", maxWidth: "16ch" }}>Know who you're paying, before you pay.</h1>
         <p className="muted" style={{ maxWidth: "56ch" }}>UPI shows you a name. We show you who vouches for that payee, at this counter, for what you meant
           to pay, in your language, before you type the PIN.</p>
-        {!app && <div className="row wrap">
+        {!app && DEMO_LOGIN && <div className="row wrap">
           <a className="btn lg" href="#/stage">Open the live demo</a>
           <span className="small muted">All four apps side by side, one backend, simulated money.</span>
         </div>}
@@ -72,7 +75,7 @@ export default function Home({ user, want, onLogin }: { user: Me | null; want?: 
                 <p className="small muted">{s.about}</p>
                 <div className="row wrap">
                   {user?.role === s.role ? <a className="btn ink sm" href={s.role === "customer" ? "#/" : `#/${s.role}`}>Open</a>
-                    : <button className="btn ink sm" disabled={busy} onClick={() => go(s.user, scenes.demo_password)}>Open as {s.who}</button>}
+                    : DEMO_LOGIN && <button className="btn ink sm" disabled={busy} onClick={() => go(s.user, scenes.demo_password)}>Open as {s.who}</button>}
                   {s.role === "customer" && !user && <a className="btn sm" href="#/">Without signing in</a>}
                 </div>
               </div>
@@ -81,7 +84,7 @@ export default function Home({ user, want, onLogin }: { user: Me | null; want?: 
         ))}
       </section>
 
-      <details className="card tight">
+      <details className="card tight" open={!DEMO_LOGIN}>
         <summary className="small"><b>Sign in with a username</b> <span className="faint">· demo accounts use the seeded test password</span></summary>
         <form className="stack" style={{ marginTop: 14, maxWidth: 420 }} onSubmit={(e) => { e.preventDefault(); go(form.username, form.password); }}>
           <label className="field">Username<input autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></label>

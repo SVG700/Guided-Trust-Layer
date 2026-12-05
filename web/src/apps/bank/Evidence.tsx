@@ -124,6 +124,8 @@ function Envelope({ pay }: { pay: any }) {
       <dt>Hold outcome</dt><dd>{pay.hold_outcome ? title(pay.hold_outcome) : "—"}</dd>
       <dt>Envelope sig</dt><dd>{pay.envelope_sig_valid ? "valid (server key srv-1)" : "INVALID"}</dd>
       <dt>Status</dt><dd className="row"><Status v={pay.psp_status} /><Status v={pay.recon_status} /></dd>
+      {/* What the payer's phone reported: a claim, never proof; only the signed gateway event moves the money status. */}
+      {pay.payer_status && <><dt>Payer's phone said</dt><dd>{title(pay.payer_status)} <span className="tiny faint">(not proof)</span></dd></>}
     </dl>
   );
 }

@@ -21,7 +21,7 @@ const CUE: Record<number, [string, number?]> = {
   22: ["Payer: STOP, locked. Tap 'I have hung up'. Trusted person: Ravi approves with his fingerprint (passkey), then reads Asha a 4-digit code on a call. Only then does Pay appear.", 1],
   23: ["'Hang up and pay now', ₹8,000: the call ended 2 minutes ago, so a pause. Under ₹10,000 it never locks.", 1],
   24: ["The caller asks Asha to share her screen: a new account, ₹25,000, screen shared on a live call. Locked until Ravi decides.", 1],
-  4: ["Payer: STOP ADVISED. Its issuer withdrew this shop, so every payment app sees it on the next scan."],
+  4: ["Payer: STOP ADVISED. Its issuer withdrew this shop, so every payment app sees it on the next scan.", 2],
   13: ["Shop owner: the plate alert lands within seconds.", 0],
   14: ["Shop owner → Money in → check the screenshot's amount: no credit found.", 0],
 };
@@ -32,8 +32,8 @@ export default function Stage() {
   const [side, setSide] = useState(0);
   // Undo the live moments (bank risk flags, a revoked shop) so the next run starts clean. Uses the bank pane's sign-in.
   async function reset() {
-    const r = await fetch(apiUrl("/bank/demo-reset"), { method: "POST", headers: { Authorization: `Bearer ${sessionStorage.getItem("gtl.token.bank")}` } });
-    const d = r.ok ? await r.json() : null;
+    const d = await fetch(apiUrl("/bank/demo-reset"), { method: "POST", headers: { Authorization: `Bearer ${sessionStorage.getItem("gtl.token.bank")}` } })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
     toast(d ? `Demo reset: ${d.cleared_flags} risk flag(s) cleared, ${d.closed_alerts} shop alert(s) closed, ${d.reissued.length} shop(s) re-issued` : "Reset failed: is the bank pane signed in?");
     if (d) play(n);
   }
@@ -41,7 +41,8 @@ export default function Stage() {
     setN(k); if (CUE[k]?.[1] !== undefined) setSide(CUE[k][1]!);
     phone.current?.contentWindow?.postMessage({ type: "gtl.play", n: k }, location.origin);
   };
-  const cue = CUE[n]?.[0] ?? SCENARIOS.find((s) => s.n === n)?.expect;
+  const expect = SCENARIOS.find((s) => s.n === n)?.expect;
+  const cue = CUE[n]?.[0] ?? (expect && `Payer should see: ${expect}.`);
   return (
     <div className="stage-view">
       <header className="stage-bar">

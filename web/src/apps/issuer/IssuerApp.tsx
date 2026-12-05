@@ -9,7 +9,7 @@ import "./issuer.css";
 interface IssuerMe {
   issuer: { id: string; name: string; kind: string; accredited: boolean; about: string | null; contact: string | null; region: string | null; public_key_b64: string };
   stats: { merchants: number; outlets: number; active_credentials: number; revoked_credentials: number; pending_changes: number; open_reports: number };
-  reports: { id: string; outlet_id: string; reason: string; hour: number; status: string }[];
+  reports: { id: string; outlet_id: string; reason: string; hour: string; status: string }[];
   revalidation_requests: { outlet_id: string; at: string; note: string | null }[];
 }
 interface ChangeReq { id: string; merchant: string; merchant_id: string; old_vpa: string; new_vpa: string; reason: string | null; status: string; requested_at: string }
@@ -51,7 +51,8 @@ export default function IssuerApp({ me }: { me: Me }) {
       title={heads[page][0]} subtitle={heads[page][1]}
       actions={<>
         <button className="btn ghost sm" onClick={() => setSheet("org")}>Register a new organisation</button>
-        <button className="btn ink" disabled={!can} onClick={() => setSheet("merchant")}>+ Register merchant</button>
+        {!(page === "merchants" && !current) && /* the merchant list has its own */
+          <button className="btn ink" disabled={!can} onClick={() => setSheet("merchant")}>+ Register merchant</button>}
       </>}>
       <div className="stack-lg iss-page">
       {info.data && !can && (
@@ -127,7 +128,7 @@ function Overview({ d, merchants, pending, outletName, onGo }: {
             <div className="stack">{d.reports.map((r) => (
               <div key={r.id} className="iss-row">
                 <div className="grow"><div style={{ fontWeight: 600 }}>{outletName(r.outlet_id)}</div>
-                  <div className="small muted">{title(r.reason)} · around {String(r.hour).padStart(2, "0")}:00</div></div>
+                  <div className="small muted">{title(r.reason)} · around {when(r.hour)}</div></div>
                 <Tag value={r.status} />
               </div>))}</div>)}
         </Card>

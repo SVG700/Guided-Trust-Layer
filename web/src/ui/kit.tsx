@@ -28,12 +28,14 @@ const TONE: Record<string, string> = {
   active: "ok", VERIFIED: "ok", MATCHED: "ok", approved: "ok", OK: "ok", success: "ok", accredited: "ok", reviewed: "ok",
   CAUTION: "warn", pending: "warn", PENDING: "warn", PARTIAL: "warn", stale: "warn", ALERT: "warn", open: "warn", superseded: "plain",
   STOP_ADVISED: "bad", revoked: "bad", MISMATCH: "bad", REVERSED: "bad", FAILED: "bad", rejected: "bad", suspended: "bad", failure: "bad",
-  tamper_reported: "bad", retired: "plain", reversed: "bad", failed: "bad", approved_by_user: "plain",
+  tamper_reported: "bad", retired: "plain", reversed: "bad", failed: "bad", approved_by_user: "plain", exception: "bad",
 };
+// The gateway said success, but not as approved: the wrong account, a part amount, or too late.
+const LABEL: Record<string, [string, string]> = { exception: ["needs review", "Paid, but not as approved: wrong account, part amount or too late"] };
 // A status the server hasn't filled yet (e.g. no reconciliation until the bank reports) arrives as null.
 export function Tag({ value, children }: { value: string | null | undefined; children?: ReactNode }) {
   if (!value) return <span className="tag plain">{children ?? "awaiting"}</span>;
-  return <span className={`tag ${TONE[value] ?? ""}`}>{children ?? value.replaceAll("_", " ").toLowerCase()}</span>;
+  return <span className={`tag ${TONE[value] ?? ""}`} title={LABEL[value]?.[1]}>{children ?? LABEL[value]?.[0] ?? value.replaceAll("_", " ").toLowerCase()}</span>;
 }
 
 export function Bars({ data, highlight }: { data: [string, number][]; highlight?: string }) {
@@ -71,8 +73,18 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   );
 }
 
+/** Server errors arrive as "CODE: detail"; people see the detail as a sentence, and a few bare codes in words. */
+const WORDS: Record<string, string> = {
+  "request body too large": "That is too much to send at once. Shorten it and try again.",
+  "too many requests": "Too many requests in the last minute. Wait a moment and try again.",
+};
+export const plain = (m: string) => {
+  const d = m.replace(/^[A-Z][A-Z_]+:\s*/, "");
+  const w = WORDS[d] ?? d;
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
 let pushToast: (m: string) => void = () => {};
-export const toast = (m: string) => pushToast(m);
+export const toast = (m: string) => pushToast(plain(m));
 export function Toaster() {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
@@ -87,17 +99,26 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = [], pollMs?: 
   const [error, setError] = useState<string | null>(null);
   const [n, setN] = useState(0);
   useEffect(() => {
-    let live = true;
-    const run = () => fn().then((d) => live && (setData(d), setError(null))).catch((e) => live && setError(e.message));
+    let live = true, busy = false, last = 0;
+    const run = () => {
+      busy = true; last = Date.now();
+      fn().then((d) => live && (setData(d), setError(null))).catch((e) => live && setError(plain(e.message))).finally(() => { busy = false; });
+    };
+    // Polls skip a tick while the last reply is pending, while the tab is hidden, or while this page is a hidden stage
+    // pane (an iframe under display:none has no width); showing it again refreshes at once.
+    const shown = () => !document.hidden && innerWidth > 0;
+    const tick = () => { if (!busy && shown()) run(); };
+    const wake = () => { if (Date.now() - last > 1500) tick(); };
     run();
-    const t = pollMs ? setInterval(run, pollMs) : undefined;
-    return () => { live = false; clearInterval(t); };
+    const t = pollMs ? setInterval(tick, pollMs) : undefined;
+    if (pollMs) { addEventListener("visibilitychange", wake); addEventListener("resize", wake); }
+    return () => { live = false; clearInterval(t); removeEventListener("visibilitychange", wake); removeEventListener("resize", wake); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, n]);
   return { data, error, reload: () => setN((x) => x + 1) };
 }
 
-export const ErrorNote = ({ error }: { error: string | null }) => (error ? <p className="notice bad" role="alert">{error}</p> : null);
+export const ErrorNote = ({ error }: { error: string | null }) => (error ? <p className="notice bad" role="alert">{plain(error)}</p> : null);
 
 // Shape + glyph + colour per state, so it still reads in greyscale (02-experience §3).
 const SHIELD = "M60 8 L104 24 V58 C104 86 84 104 60 112 C36 104 16 86 16 58 V24 Z";

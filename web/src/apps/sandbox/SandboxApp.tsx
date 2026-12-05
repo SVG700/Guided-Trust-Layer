@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { apiUrl, isApp } from "../../lib/api";
 import { rupees, when } from "../../lib/format";
 import { finishSandbox } from "../../lib/upi";
-import { Segmented } from "../../ui/kit";
+import { Segmented, toast } from "../../ui/kit";
 import "./sandbox.css";
 
 const KEY = "sbx.token";
@@ -14,11 +14,18 @@ interface Link { pa: string; pn: string; am: string; tr: string }
 type Outcome = "success" | "failure" | "pending";
 
 async function sbx<T>(path: string, body?: unknown): Promise<T> {
-  const r = await fetch(apiUrl("/sandbox" + path), {
-    method: body === undefined ? "GET" : "POST",
-    headers: { "Content-Type": "application/json", "X-Sandbox-Token": localStorage.getItem(KEY) ?? "" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch(() => { throw new Error("Can't reach the server. Check the Wi-Fi and the server address in Guided Trust → Profile."); });
+  // Same cold-start rule as lib/api call(): a sleeping server answers 503 with a non-JSON page and never ran the request.
+  const deadline = Date.now() + 90_000;
+  let r: Response;
+  for (;;) {
+    r = await fetch(apiUrl("/sandbox" + path), {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "Content-Type": "application/json", "X-Sandbox-Token": localStorage.getItem(KEY) ?? "" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch(() => { throw new Error("Can't reach the server. Check the Wi-Fi and the server address in Guided Trust → Profile."); });
+    if (r.status !== 503 || (r.headers.get("content-type") ?? "").includes("json") || Date.now() > deadline) break;
+    await new Promise((ok) => setTimeout(ok, 3000));
+  }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(String(d.error?.detail ?? "request failed").replace(/^[A-Z_]+: /, "")), { status: r.status });
   return d;
@@ -120,7 +127,7 @@ function Home({ acct, onPay, onChange }: { acct: Account; onPay: (l: Link) => vo
       </form>
       <div className="stack" style={{ gap: 8 }}>
         <div className="row between"><h3 className="section-title">History</h3>
-          <button className="btn ghost sm" onClick={() => sbx<Account>("/topup", { amount_paise: 5_000_00 }).then(onChange)}>Add ₹5,000 demo money</button></div>
+          <button className="btn ghost sm" onClick={() => sbx<Account>("/topup", { amount_paise: 5_000_00 }).then(onChange).catch((e) => toast(e.message))}>Add ₹5,000 demo money</button></div>
         {acct.txns.length === 0 ? <p className="empty">No payments yet.</p> : acct.txns.map((t) => (
           <div key={t.id} className="shop">
             <div className={`ic sbx-${t.status}`}>{t.status === "success" ? "✓" : t.status === "failed" ? "✕" : "…"}</div>

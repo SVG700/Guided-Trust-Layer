@@ -154,7 +154,7 @@ export function EventList({ events, empty }: { events: AuditEv[]; empty: string 
       <thead><tr><th>When</th><th>Action</th><th>Details</th><th>Record</th></tr></thead>
       <tbody>{events.map((e) => (
         <tr key={e.seq}>
-          <td className="small num" title={when(e.at)}>{ago(e.at)}</td>
+          <td className="small num iss-nowrap" title={when(e.at)}>{ago(e.at)}</td>
           <td style={{ fontWeight: 600 }}>{title(e.action.replace(".", " "))}</td>
           <td className="small muted">{describe(e.detail)}</td>
           <td className="tiny faint mono iss-nowrap" title={`hash ${e.hash}`}>#{e.seq} · {e.hash.slice(0, 8)}</td>
@@ -165,8 +165,11 @@ export function EventList({ events, empty }: { events: AuditEv[]; empty: string 
 
 function describe(d: Record<string, unknown>) {
   if (d.old && d.new) return <><span className="mono iss-nowrap">{String(d.old)}</span> → <span className="mono iss-nowrap">{String(d.new)}</span></>;
-  const parts = Object.entries(d).filter(([, v]) => v != null && v !== "")
-    .map(([k, v]) => `${k === "level" ? "I" + v : k === "plate" ? "plate #" + v : k === "vpa" || k === "name" || k === "reason" ? v : `${k}: ${v}`}`);
+  // Nested values (a bank file's before/after) read as "status watching, owner Risk desk"; codes read as words.
+  const val = (v: unknown): string => typeof v === "object" && v ? Object.entries(v).filter(([, x]) => x != null && x !== "").map(([a, x]) => `${a} ${val(x)}`).join(", ")
+    : /^[A-Z][A-Z_]+$/.test(String(v)) ? title(String(v)).replace(/^Qr\b/, "QR") : String(v);
+  const parts = Object.entries(d).filter(([, v]) => v != null && v !== "" && val(v) !== "")
+    .map(([k, v]) => `${k === "level" ? "I" + v : k === "plate" ? "plate #" + v : k === "vpa" || k === "name" || k === "reason" ? val(v) : `${k}: ${val(v)}`}`);
   return parts.join(" · ") || "—";
 }
 

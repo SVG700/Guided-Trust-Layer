@@ -1,4 +1,4 @@
-import { token, type TrustState } from "../../lib/api";
+import { apiUrl, token, type TrustState } from "../../lib/api";
 import { title } from "../../lib/format";
 import { Tag, toast } from "../../ui/kit";
 
@@ -30,12 +30,15 @@ export const Status = ({ v }: { v: string | null | undefined }) => (v ? <Tag val
 export const short = (h: string) => h.slice(0, 8) + "…";
 
 /** Opens the printable pack with the session token (a plain link could not carry it). */
+// noopener: the pack's window gets no handle on this page or a copy of its session token.
 export async function openPrintable(checkId: string) {
-  const w = window.open("", "_blank"); // open synchronously so popup blockers allow it
-  const r = await fetch(`/api/evidence/${checkId}.html`, { headers: token() ? { Authorization: `Bearer ${token()}` } : {} });
-  if (!r.ok) { w?.close(); return toast("Could not open the evidence pack"); }
-  const url = URL.createObjectURL(new Blob([await r.text()], { type: "text/html" }));
-  if (w) w.location.href = url; else window.open(url, "_blank");
+  try {
+    const r = await fetch(apiUrl(`/evidence/${checkId}.html`), { headers: token() ? { Authorization: `Bearer ${token()}` } : {} });
+    if (!r.ok) throw new Error();
+    const url = URL.createObjectURL(new Blob([await r.text()], { type: "text/html" }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch { toast("Could not open the evidence pack. Check the connection and try again."); }
 }
 
 export function download(name: string, data: unknown) {

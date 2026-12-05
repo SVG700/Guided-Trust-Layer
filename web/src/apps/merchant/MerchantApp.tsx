@@ -378,7 +378,8 @@ function Screenshot({ linked }: { linked: boolean }) {
 /* ---------- Account change ---------- */
 function AccountChange({ d, onDone }: { d: MeData; onDone: () => void }) {
   const active = [...new Set(d.plates.flatMap((p) => p.destinations.filter((x) => x.status === "active").map((x) => x.vpa)))];
-  const [old, setOld] = useState(active[0] ?? "");
+  const [pick, setOld] = useState(active[0] ?? "");
+  const old = active.includes(pick) ? pick : active[0] ?? ""; // after an approved change the old pick is retired
   const [next, setNext] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
