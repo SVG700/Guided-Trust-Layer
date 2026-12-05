@@ -12,13 +12,21 @@ export function canonical(v: unknown): string {
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 let keyPromise: Promise<CryptoKey> | undefined;
 
-/** true / false, or null when this browser has no Ed25519 WebCrypto (show "could not check here"). */
-export async function verifySigned({ result, sig }: { result: unknown; sig: string }): Promise<boolean | null> {
+/** true / false, or null only when this browser has no Ed25519 WebCrypto (show "could not check here").
+ *  A missing, garbled or wrong signature is false: the result must not be trusted. */
+export async function verifySigned({ result, sig }: { result: unknown; sig: unknown }): Promise<boolean | null> {
+  let key: CryptoKey;
   try {
     keyPromise ??= crypto.subtle.importKey("raw", b64(SERVER_PUBLIC_KEY_B64), { name: "Ed25519" }, false, ["verify"]);
-    return await crypto.subtle.verify({ name: "Ed25519" }, await keyPromise, b64(sig), new TextEncoder().encode(canonical(result)));
+    key = await keyPromise;
   } catch {
     keyPromise = undefined;
     return null;
+  }
+  try {
+    if (typeof sig !== "string" || !sig) return false;
+    return await crypto.subtle.verify({ name: "Ed25519" }, key, b64(sig), new TextEncoder().encode(canonical(result)));
+  } catch {
+    return false;
   }
 }

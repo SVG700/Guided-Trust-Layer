@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { call, isApp, pane, signed, type Lang, type LockInfo, type Me } from "../../lib/api";
+import { Component, type ReactNode, useEffect, useState } from "react";
+import { ApiError, call, isApp, pane, signed, type Lang, type LockInfo, type Me } from "../../lib/api";
+import { verifySigned } from "../../lib/sig";
 import { rupees } from "../../lib/format";
 import { cacheDirectory, cachedDirectory, continuity, outletHere, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
@@ -12,9 +13,8 @@ import HomeTab from "./HomeTab";
 import { t } from "./i18n";
 import { CHAPTERS, QRS, SCENARIOS, type Scenario, type Sensors } from "./scenarios";
 import { ApprovalPopup, Approvals, CallLockPanel, MyLocks, useApprovals } from "./Lock";
-import Signal, { type CheckCtx, type Checked } from "./Signal";
+import Signal, { shownState, type CheckCtx, type Checked } from "./Signal";
 import { attachPayment, logActivity, type Look, Nearby, Settings } from "./Tabs";
-import VoiceNav from "./VoiceNav";
 import "./customer.css";
 
 type Tab = "home" | "history" | "shops" | "profile";
@@ -44,8 +44,9 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     setStage(null); setTab("home");
     setTimeout(() => document.getElementById(`approval-${lockId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
-  const [dir, setDir] = useState<Directory | null>(cachedDirectory());
-  const [offline, setOffline] = useState(false);
+  const [dir, setDir] = useState<Directory | null>(null);
+  // Offline only when the phone says so (or the demo switch): one failed request must not lock payments until a reload.
+  const [offline, setOffline] = useState(!navigator.onLine);
 
   // the payment being made
   const [stage, setStage] = useState<Stage | null>(null);
@@ -70,9 +71,13 @@ export default function CustomerApp({ me }: { me: Me | null }) {
   useEffect(() => { document.documentElement.style.setProperty("--text-scale", scale); localStorage.setItem("gtl.scale", scale); }, [scale]);
   useEffect(() => { localStorage.setItem("gtl.look", look); }, [look]);
   useEffect(() => {
-    signed<Directory>("/directory?region=mlr-demo")
-      .then((d) => { setDir(d); if (d.sigOk !== false) cacheDirectory(d); })
-      .catch(() => setOffline(true));
+    cachedDirectory().then((d) => setDir((now) => now ?? d));
+    call<{ result: Directory; sig: string }>("/directory?region=mlr-demo")
+      .then(async (raw) => { const sigOk = await verifySigned(raw); setDir({ ...raw.result, sigOk }); if (sigOk !== false) cacheDirectory(raw); })
+      .catch(() => {});  // keep the saved list
+    const off = () => setOffline(true), on = () => setOffline(false);
+    addEventListener("offline", off); addEventListener("online", on);
+    return () => { removeEventListener("offline", off); removeEventListener("online", on); };
   }, []);
 
   function home() { setStage(null); setRes(null); setPaid(null); setJob(null); setEnvelope(null); setScene(null); }
@@ -86,7 +91,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     const cont = regular ? continuity(pa, pn, o.cat) : { known_payee_changed: false, previous_merchant_id: null, previous_vpa: null };
     // Where am I? The demo panel decides in scenes and the browser; the phone app asks GPS. Coordinates never leave the phone.
     const here = outlet || (!scene && isApp() ? await outletHere(dir?.outlets ?? []) : "");
-    setCtx({ outletId: here, previousVpa: cont.previous_vpa, trustedContact: me?.trusted_contact ?? "your trusted person",
+    setCtx({ outletId: here, previousVpa: cont.previous_vpa, trustedContact: me?.trusted_contact ?? t(o.lang, "yourTrusted"),
              demoCall: { call_active: sensors.call_active, screen_share: sensors.screen_share } });
     if (o.offline) return offlineCheck(pa, pn, paise, here, dir, o.lang);
     try {
@@ -97,10 +102,11 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                    ...await callContext(sensors), authority_claim: authority || !!sensors.payer_said_an_officer_asked },
         site: site(dir?.outlets ?? [], here, pa), continuity: cont,
       });
-      logActivity({ check_id: r.check_id, at: r.issued_at, name: r.payee.display_name ?? pn ?? pa, state: r.signal.state, amount: r.amount_paise });
+      logActivity({ check_id: r.check_id, at: r.issued_at, name: r.payee.display_name ?? pn ?? pa, state: shownState(r.signal.state, r.sigOk), amount: r.amount_paise });
       return r;
     } catch (e) {
-      if (e instanceof TypeError) { setOffline(true); throw new Error(e.message + " Or switch on the offline check (saved shop list)."); }
+      // No server: this one check falls back to the saved, signed shop list (never stronger than "listed", and no paying).
+      if (e instanceof TypeError && dir) return offlineCheck(pa, pn, paise, here, dir, o.lang);
       throw e;
     }
   }
@@ -109,9 +115,9 @@ export default function CustomerApp({ me }: { me: Me | null }) {
 
   async function onResult(r: Checked) {
     setRes(r); setStage("signal");
-    if (scene?.then?.startsWith("pay-")) {  // payment-side demo scenes approve straight away
-      const p = await signed<Approved>(`/checks/${r.check_id}/approve`, { amount_paise: r.amount_paise });
-      approved(r, p);
+    if (scene?.then?.startsWith("pay-") && !r.offline && r.sigOk === true) {  // payment-side demo scenes approve straight away
+      const p = await signed<Approved>(`/checks/${r.check_id}/approve`, { amount_paise: r.amount_paise }).catch(() => null);
+      if (p) approved(r, p);  // else the verdict screen stays, with its own Continue button
     }
   }
   const [lockErr, setLockErr] = useState("");
@@ -124,7 +130,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
         call_active: live?.call_active ?? false, screen_share: live?.screen_share ?? false });
       approved({ check_id: myLock.check_id, parsed: { pa: myLock.payee.vpa } } as Checked, p);
       setMyLock(null);
-    } catch (e: any) { setLockErr(e.message); }
+    } catch (e: any) { setLockErr(e instanceof ApiError && e.code === "CHECK_EXPIRED" ? t(lang, "lockExpired") : e.message); }
   }
   function approved(r: Checked, p: Approved) {
     rememberPaid(r.parsed.pa); attachPayment(r.check_id, p.payment_id, p.envelope.amount_paise);
@@ -141,7 +147,8 @@ export default function CustomerApp({ me }: { me: Me | null }) {
     // Real money in the phone app: never invent gateway events. Demo scenes and the browser drive the simulated gateway.
     if (!upi && (scene || !isApp())) {
       const seq = kind === "reversal" ? ["success", "reversal"] : kind === "cancel" ? [] : [kind];
-      for (const k of seq) await call("/psp/simulate", { payment_id: paid.payment_id, kind: k });
+      try { for (const k of seq) await call("/psp/simulate", { payment_id: paid.payment_id, kind: k }); }
+      catch { /* the receipt shows what the gateway really said, and keeps checking */ }
     }
     setEnvelope({ id: paid.payment_id, fresh: true }); setStage("receipt");
   }
@@ -195,10 +202,10 @@ export default function CustomerApp({ me }: { me: Me | null }) {
       <div className="phone">
         <div className={`phone-screen glass ${look === "silver" ? "silver" : ""}`}>
           <div className="room" aria-hidden="true" />
-          <VoiceNav lang={lang} />
+          <Boundary key={`${stage}-${tab}-${!!myLock}-${!!envelope}`} lang={lang} onHome={() => { home(); setMyLock(null); setTab("home"); }}>
           {flow ?? (myLock ? (
             <div className="stage stage-in">
-              <header className="flow-bar"><button className="btn ghost icon-btn" onClick={() => setMyLock(null)} aria-label="Back">←</button>
+              <header className="flow-bar"><button className="btn ghost icon-btn" onClick={() => setMyLock(null)} aria-label={t(lang, "back")}>←</button>
                 <span className="eyebrow">{t(lang, "lockTitle")}</span><span style={{ width: 44 }} /></header>
               <div className="screen">
                 <p className="display d-lg num">{rupees(myLock.amount_paise)}</p>
@@ -213,7 +220,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                 <div className="row brand-mark"><Mark size={28} /><b>Guided Trust Layer</b></div>
                 <div className="row" style={{ gap: 6 }}>
                   {offline && <Tag value="CAUTION">{t(lang, "offline")}</Tag>}
-                  <button className="avatar sm" onClick={() => setTab("profile")} aria-label="Profile">{(me?.display_name ?? "G")[0]}</button>
+                  <button className="avatar sm" onClick={() => setTab("profile")} aria-label={t(lang, "profile")}>{(me?.display_name ?? "G")[0]}</button>
                 </div>
               </header>
               <div className="tab-body" key={tab}>
@@ -223,9 +230,9 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                                             onOpen={(id) => setEnvelope({ id, fresh: false })} onAll={() => setTab("history")} />}
                 {tab === "history" && <History lang={lang} onOpen={(id) => setEnvelope({ id, fresh: false })} />}
                 {tab === "shops" && <Nearby dir={dir} lang={lang} offline={offline} />}
-                {tab === "profile" && <Settings me={me} lang={lang} setLang={setLang} scale={scale} setScale={setScale} look={look} setLook={setLook} contact={me?.trusted_contact ?? "Not set"} />}
+                {tab === "profile" && <Settings me={me} lang={lang} setLang={setLang} scale={scale} setScale={setScale} look={look} setLook={setLook} contact={me?.trusted_contact ?? ""} />}
               </div>
-              <nav className="tabbar" aria-label="Payer app">
+              <nav className="tabbar" aria-label={t(lang, "home")}>
                 <TabBtn k="home" icon={Icons.home} {...{ tab, setTab, lang }} />
                 <TabBtn k="history" icon={Icons.clock} {...{ tab, setTab, lang }} />
                 <button className="fab" onClick={() => start("scan")} aria-label={t(lang, "scanPay")}>{Icons.scan}</button>
@@ -234,13 +241,29 @@ export default function CustomerApp({ me }: { me: Me | null }) {
               </nav>
             </>
           ))}
+          </Boundary>
         </div>
       </div>
 
-      <ApprovalPopup data={approvals} onReview={review} />
+      <ApprovalPopup data={approvals} lang={lang} onReview={review} />
       {pane() !== "ravi" && <DemoPanel {...{ scene, play, outlet, setOutlet, sensors, setSensors, offline, setOffline, regular, setRegular, firstTime, setFirstTime, dir }} />}
     </div>
   );
+}
+
+/** One broken screen shows a way back instead of a blank phone. */
+class Boundary extends Component<{ children: ReactNode; lang: Lang; onHome: () => void }, { err: Error | null }> {
+  state = { err: null as Error | null };
+  static getDerivedStateFromError(err: Error) { return { err }; }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <div className="stage stage-in"><div className="screen">
+        <p className="notice bad" role="alert">{t(this.props.lang, "screenBroke")}</p>
+        <button className="btn ink block" onClick={this.props.onHome}>{t(this.props.lang, "backHome")}</button>
+      </div></div>
+    );
+  }
 }
 
 function TabBtn({ k, icon, tab, setTab, lang }: { k: Tab; icon: React.ReactNode; tab: Tab; setTab: (t: Tab) => void; lang: Lang }) {
@@ -258,11 +281,12 @@ function offlineCheck(pa: string, pn: string | null, paise: number | null, outle
     payee: { found: !!hit, merchant_id: hit?.merchant_id ?? null, display_name: hit ? name : null, category: hit?.category ?? null,
              outlet: null, shared_vpa: false, identity_level: hit?.identity_level ?? 0, presence_level: 0, status: hit ? "active" : "none",
              issuer: null, credential: null },
-    signal: { state: here ? "VERIFIED" : hit ? "CAUTION" : "UNVERIFIED", action: "CONFIRM", rule_id: "OFFLINE", reasons: ["OFFLINE_DIRECTORY"] },
-    text: { headline: here ? "Listed shop" : hit ? "Registered elsewhere" : "Not confirmed",
-            line: here ? `${name} is in your saved list of verified shops${hit?.issuer_name ? `, vouched by ${hit.issuer_name}` : ""}.`
-                 : hit ? `This QR belongs to ${name}, not this place.` : "This QR is not in your saved list.",
-            voice_line: here ? `${name}. Listed shop.` : "Not confirmed. Check with the shop before paying.", direction: "You are SENDING money" },
+    // Listed is the most an offline check can say: it cannot see revocations or bank flags since the list was saved.
+    signal: { state: hit ? "CAUTION" : "UNVERIFIED", action: "CONFIRM", rule_id: "OFFLINE", reasons: ["OFFLINE_DIRECTORY"] },
+    text: { headline: t(lang, here ? "offListed" : hit ? "offElsewhere" : "offUnknown"),
+            line: here ? `${name} · ${t(lang, "offListedLine")}${hit?.issuer_name ? ` (${hit.issuer_name})` : ""}.`
+                 : hit ? `${t(lang, "offElsewhereLine")}: ${name}.` : t(lang, "offUnknownLine"),
+            voice_line: t(lang, here ? "offListed" : hit ? "offElsewhere" : "offUnknown"), direction: t(lang, "sending") },
     hold_until: null, sigOk: dir?.sigOk ?? null, offline: true,
   };
 }

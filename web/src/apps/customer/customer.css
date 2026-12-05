@@ -87,6 +87,7 @@ html.device:has(.glass) body { background: #0A0908; }
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   border: 1px solid; border-color: var(--rim); box-shadow: var(--shadow-lift);
 }
+.glass .screen { grid-template-columns: minmax(0, 1fr); }  /* at 360px a child's min-content width pushed the column past the slab's edge */
 /* 2. Panes set into the slab: a lighter fill and a lit rim, no blur of their own (rows in long lists stay lighter still). */
 .glass :where(.card, .env-card, .payee-chip, .receipt-hero, .hero-tile, .upi-field, .tip, .compare > div) {
   background: var(--inset);
@@ -361,7 +362,7 @@ html.device:has(.glass) body { background: #0A0908; }
 .tap-glyph span:nth-child(2) { animation-delay: 0.9s; }
 .tap-glyph span:nth-child(3) { animation-delay: 1.8s; }
 .greeting { display: grid; gap: 4px; }
-.upi-search { display: grid; gap: 6px; }
+.upi-search { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .upi-field { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 6px 6px 18px; border-radius: var(--r-pill); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
 .upi-field:focus-within { border-color: var(--accent); box-shadow: var(--shadow), 0 0 0 4px rgba(255, 160, 90, 0.22); }
 .upi-field .at { font-weight: 600; color: var(--accent); }
@@ -471,6 +472,8 @@ html.device:has(.glass.silver) body { background: #B9BEC5; }
 .glass.silver:has(.viewfinder) { --orb-a: rgba(255, 255, 255, 0.1); --orb-b: rgba(255, 255, 255, 0.06); --orb-c: rgba(206, 216, 232, 0.06); --orb-d: rgba(255, 214, 176, 0.04); }
 .glass.silver:has(.verify-orb:not(.sealed)) { --orb-a: rgba(255, 255, 255, 0.85); --orb-b: rgba(255, 255, 255, 0.55); --orb-c: rgba(214, 224, 240, 0.5); --orb-d: rgba(255, 220, 186, 0.3); }
 .glass.silver:has(.handoff) { --orb-a: rgba(255, 255, 255, 0.7); --orb-b: rgba(232, 236, 244, 0.4); --orb-c: rgba(255, 255, 255, 0.4); --orb-d: rgba(255, 220, 186, 0.22); }
+/* Daylight shows the niche's shelf lines clearly: a fuller pool keeps them out from behind the headings (BUG-61). */
+.glass.silver :is(.verify, .handoff, .tap-zone) { background: radial-gradient(95% 52% at 50% 50%, var(--pool) 55%, transparent 82%); }
 .glass.silver .dark-stage { background: rgba(12, 12, 13, 0.86); }  /* the camera screen dims the room like a lens cap */
 
 /* ---------- Appearance selector (Profile) ---------- */
@@ -533,7 +536,11 @@ html.device:has(.glass.silver) body { background: #B9BEC5; }
 @media (prefers-reduced-motion: reduce) { .lock-steps li.now span { animation: none; } }
 .approval.open { border: 2px solid var(--stop); }
 .approval .btn { white-space: normal; height: auto; min-height: 44px; }
-.my-lock { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.my-lock { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; background: var(--inset); }
+.my-lock.open { border: 2px solid var(--stop); }
+/* Lock rows and approval cards above Home's slab: inset like the slab, never touching the screen edge. */
+.home-band { margin: 4px 14px 12px; }
+.my-locks .eyebrow svg, .my-lock .tx-ic svg { vertical-align: -3px; }
 .approval-head { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: 100%; cursor: pointer; border-radius: var(--r-md); }
 .approval-head:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 .approval-details { display: grid; gap: 8px; margin: 12px 0 0; padding: 12px; border-radius: var(--r-md); background: color-mix(in srgb, currentColor 5%, transparent); }

@@ -37,16 +37,28 @@ export async function call<T = any>(path: string, body?: unknown, method?: strin
     if (!waking || Date.now() > deadline) break;
     await new Promise((ok) => setTimeout(ok, 3000));
   }
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, data.error?.code ?? "ERROR", data.error?.detail ?? `request failed (${r.status})`);
+  const data = await r.json().catch(() => undefined);
+  // A 200 that is not JSON is a captive portal or a proxy page, not our server: never treat it as an answer.
+  if (r.ok && data === undefined) throw new TypeError("The network answered with a web page instead of the server. Sign in to the Wi-Fi, or switch to mobile data.");
+  const code = data?.error?.code ?? "ERROR";
+  if (!r.ok) throw new ApiError(r.status, code, PLAIN[code] ?? friendly(data?.error?.detail) ?? `Request failed (${r.status}). Try again.`);
   return data;
 }
+
+const PLAIN: Record<string, string> = {
+  BUSY: "The server is busy. Try again in a moment.",
+  TOO_LARGE: "That is too much to send at once. Shorten it and try again.",
+  AMOUNT_REQUIRED: "Check again with the amount: the check must see it before you pay.",
+};
+/** "TOO_SOON: ask again in a minute" → "Ask again in a minute": the code stays on ApiError.code for the program. */
+const friendly = (d: unknown) => typeof d === "string" ? d.replace(/^[A-Z][A-Z_]+:\s*/, "").replace(/^./, (c) => c.toUpperCase()) : undefined;
 
 export type Signed<T> = T & { sigOk: boolean | null };
 
 /** Calls an endpoint that returns {result, sig}; checks the signature in the browser. */
 export async function signed<T = any>(path: string, body?: unknown): Promise<Signed<T>> {
   const data = await call(path, body);
+  if (!data?.result || typeof data.result !== "object") throw new Error("The server sent an incomplete answer. Try again.");
   return { ...data.result, sigOk: await verifySigned(data) };
 }
 

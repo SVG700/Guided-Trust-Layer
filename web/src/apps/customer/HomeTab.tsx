@@ -6,6 +6,7 @@ import { Tag } from "../../ui/kit";
 import { t } from "./i18n";
 import { activity } from "./Tabs";
 
+const LOCALE = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" } as const;
 const UPI_ID = /^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9]{2,64}$/;  // same rule as the server's parser
 
 export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAll }: {
@@ -16,27 +17,29 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
   const items = activity();
   const today = new Date();
   const days = [...Array(7)].map((_, i) => { const d = new Date(today); d.setDate(d.getDate() - 6 + i); return d.toDateString(); });
-  const perDay = days.map((d) => items.filter((a) => new Date(a.at).toDateString() === d).length);
-  const warned = items.filter((a) => a.state === "CAUTION" || a.state === "STOP_ADVISED").length;
+  const week = items.filter((a) => days.includes(new Date(a.at).toDateString()));
+  const perDay = days.map((d) => week.filter((a) => new Date(a.at).toDateString() === d).length);
+  const checks = week.length, warned = week.filter((a) => a.state === "CAUTION" || a.state === "STOP_ADVISED").length;
+  const locale = LOCALE[lang];
   const recent = items.filter((a) => a.payment_id).slice(0, 3);
 
   return (
     <div className="screen home">
       <div className="greeting rise" style={{ ["--d" as any]: 0 }}>
-        <h1 className="display d-lg">{me ? `Hello, ${me.display_name.split(" ")[0]}` : t(lang, "hello")}</h1>
-        <p className="small faint">{today.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
+        <h1 className="display d-lg">{me ? `${t(lang, "hi")}, ${me.display_name.split(" ")[0]}` : t(lang, "hello")}</h1>
+        <p className="small faint">{today.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}</p>
       </div>
 
       <form className="upi-search rise" style={{ ["--d" as any]: 1 }} role="search" noValidate
             onSubmit={(e) => { e.preventDefault(); const v = id.trim().toLowerCase();
-              if (UPI_ID.test(v)) { setIdErr(""); onPayId(v); } else setIdErr("Enter a UPI ID like name@okaxis"); }}>
+              if (UPI_ID.test(v)) { setIdErr(""); onPayId(v); } else setIdErr(t(lang, "upiIdErr")); }}>
         <label className="upi-field">
-          <span className="sr-only">Pay to a UPI ID</span>
+          <span className="sr-only">{t(lang, "payToId")}</span>
           <span className="at" aria-hidden="true">@</span>
-          <input value={id} onChange={(e) => { setId(e.target.value); setIdErr(""); }} placeholder="UPI ID, e.g. name@okaxis"
+          <input value={id} onChange={(e) => { setId(e.target.value); setIdErr(""); }} placeholder={t(lang, "upiIdPh")}
                  inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
                  aria-invalid={!!idErr} aria-describedby={idErr ? "upi-id-err" : undefined} />
-          <button className="btn ink sm" disabled={!id.trim()}>Check</button>
+          <button className="btn ink sm" disabled={!id.trim()}>{t(lang, "checkBtn")}</button>
         </label>
         {idErr && <p id="upi-id-err" className="small field-err" role="alert">{idErr}</p>}
       </form>
@@ -45,33 +48,33 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
         <button className="hero-tile scan" onClick={onScan}>
           <span className="scan-glyph" aria-hidden="true"><i /><i /><i /><i /><b /></span>
           <span className="hero-label">{t(lang, "scanPay")}</span>
-          <span className="tiny">Checked before you pay</span>
+          <span className="tiny">{t(lang, "checkedBefore")}</span>
         </button>
         <button className="hero-tile tap" onClick={onTap}>
           <span className="tap-glyph" aria-hidden="true"><span /><span /><span /></span>
           <span className="hero-label">{t(lang, "tapPay")}</span>
-          <span className="tiny faint">NFC tag</span>
+          <span className="tiny faint">{t(lang, "nfcTag")}</span>
         </button>
       </div>
 
       <section className="card tight rise" style={{ ["--d" as any]: 3 }}>
         <div className="row between" style={{ alignItems: "flex-start" }}>
-          <div><h3 className="eyebrow">Protected this week</h3><p className="protect-n num">{items.length}<small>check{items.length === 1 ? "" : "s"}</small></p></div>
-          <Tag value={warned ? "CAUTION" : "VERIFIED"}>{warned} warning{warned === 1 ? "" : "s"}</Tag>
+          <div><h3 className="eyebrow">{t(lang, "protectedWeek")}</h3><p className="protect-n num">{checks}<small>{t(lang, checks === 1 ? "check1" : "checksN")}</small></p></div>
+          <Tag value={warned ? "CAUTION" : "VERIFIED"}>{warned} {t(lang, warned === 1 ? "warning1" : "warningsN")}</Tag>
         </div>
-        <div className="mini-bars" role="img" aria-label={`Checks per day: ${perDay.join(", ")}`}>
+        <div className="mini-bars" role="img" aria-label={`${t(lang, "perDay")}: ${perDay.join(", ")}`}>
           {perDay.map((n, i) => (
             <div key={i} className={`mb ${i === 6 ? "hi" : ""}`}>
               <span style={{ height: `${Math.max(6, (n / Math.max(1, ...perDay)) * 100)}%`, ["--i" as any]: i }} />
-              <em>{new Date(days[i]).toLocaleDateString("en-IN", { weekday: "narrow" })}</em>
+              <em>{new Date(days[i]).toLocaleDateString(locale, { weekday: "narrow" })}</em>
             </div>
           ))}
         </div>
       </section>
 
       <section className="stack rise" style={{ ["--d" as any]: 4, gap: 8 }}>
-        <div className="row between"><h3 className="section-title">{t(lang, "recent")}</h3>{items.length > 0 && <button className="btn ghost sm" onClick={onAll}>View all</button>}</div>
-        {!recent.length && <p className="tiny faint">Your payment envelopes will appear here.</p>}
+        <div className="row between"><h3 className="section-title">{t(lang, "recent")}</h3>{items.length > 0 && <button className="btn ghost sm" onClick={onAll}>{t(lang, "viewAll")}</button>}</div>
+        {!recent.length && <p className="tiny faint">{t(lang, "envHere")}</p>}
         {recent.map((a) => (
           <button key={a.check_id} className="tx" onClick={() => onOpen(a.payment_id!)}>
             <div className={`tx-ic s-${a.state}`}>{a.name[0]}</div>
