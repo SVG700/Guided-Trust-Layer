@@ -174,6 +174,7 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
       setErr(e?.name === "NotAllowedError" ? t(lang, "fpNone")
         : e?.name === "NotSupportedError" || e?.name === "SecurityError" ? `${t(lang, "fpUnsupported")} (${e.name})`
         : e?.message ?? String(e));
+      refresh().catch(() => {});  // the request may have changed meanwhile (replaced, cancelled): show what is true now
     }
     finally { setBusy(false); }
   }
