@@ -129,7 +129,7 @@ function Overview({ d, merchants, pending, outletName, onGo }: {
             <div className="stack">{d.reports.map((r) => (
               <div key={r.id} className="iss-row">
                 <div className="grow"><div style={{ fontWeight: 600 }}>{outletName(r.outlet_id)}</div>
-                  <div className="small muted">{title(r.reason).replace(/^Qr\b/, "QR")} · around {when(r.hour)}</div></div>
+                  <div className="small muted">{title(r.reason).replace(/^Qr\b/, "QR")} · in the hour from {when(r.hour)}</div></div>
                 <Tag value={r.status} />
               </div>))}</div>)}
         </Card>

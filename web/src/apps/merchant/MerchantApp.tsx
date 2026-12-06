@@ -174,7 +174,7 @@ function Alerts({ d, onDone }: { d: MeData; onDone: () => void }) {
         <Card key={r.id} className="m-alert">
           <div className="row between wrap" style={{ alignItems: "flex-start" }}>
             <div className="stack" style={{ gap: 6 }}>
-              <div className="row"><Tag value="ALERT">Customer warned</Tag><span className="tiny faint">{p.outlet.names.en} · around {when(r.hour)}</span></div>
+              <div className="row"><Tag value="ALERT">Customer warned</Tag><span className="tiny faint">{p.outlet.names.en} · in the hour from {when(r.hour)}</span></div>
               <p>{REASON[r.reason] ?? r.reason}</p>
               <p className="small muted">Look at the QR plate at the counter. If a sticker covers it, remove it and report tampering.</p>
             </div>

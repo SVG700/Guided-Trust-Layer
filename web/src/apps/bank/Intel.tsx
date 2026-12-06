@@ -100,7 +100,7 @@ export function BusinessCard({ b }: { b?: Business }) {
         <div className="row between"><span className="small">Bank pays per check</span><b className="num">{rupees(b.price_check_paise)}</b></div>
         <div className="row between"><span className="small">This demo's checks would bill</span><b className="num">{rupees(b.revenue_paise)}</b></div>
         <div className="row between"><span className="small">Evidence pack vs handling one dispute</span>
-          <b className="num">{rupees(b.price_pack_paise)} vs {rupees(b.dispute_cost_paise)}</b></div>
+          <b className="num" style={{ whiteSpace: "nowrap" }}>{rupees(b.price_pack_paise)} vs {rupees(b.dispute_cost_paise)}</b></div>
         <p className="tiny" style={{ color: "var(--on-tile-2)" }}>Payers and shops pay nothing. Banks and payment apps pay per check (first-time or changed payees only)
           and per evidence pack; issuers subscribe. Pilot target: 500 shops in Mangaluru with one bank.</p>
       </div>
