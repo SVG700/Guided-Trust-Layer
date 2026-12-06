@@ -6,7 +6,7 @@ import { Icons } from "../../ui/Shell";
 import { Tag, TrustBadge } from "../../ui/kit";
 import { readCall } from "../../lib/callctx";
 import { FocusSheet } from "./Flow";
-import { t } from "./i18n";
+import { type Key, t } from "./i18n";
 import { CallLockPanel } from "./Lock";
 
 export type Checked = CheckResult & { sigOk: boolean | null; offline?: boolean };
@@ -151,7 +151,7 @@ export default function Signal({ res, ctx, lang, onBack, onApproved, onRecheck }
       <FocusSheet open={sheet === "ask"} onClose={() => setSheet(null)} title={t(lang, "askSomeone")}>
         <div className="stack">
           <p className="muted">{t(lang, "askSent").replace("{who}", ctx.trustedContact)}</p>
-          <div className="card tight flat"><p className="small">"{payee.display_name ?? parsed.pa} · {rupees(res.amount_paise)} · {text.headline}"</p></div>
+          <div className="card tight flat"><p className="small">"{payee.display_name ?? parsed.pn ?? parsed.pa} · {rupees(res.amount_paise)} · {text.headline}"</p></div>
           <p className="eyebrow">{t(lang, "askWhat")}</p>
           <button className="btn ink block" onClick={() => { setHoldOutcome("asked_stop"); setSheet(null); onBack(); }}>{t(lang, "askStop")}</button>
           <button className="btn block" onClick={() => { setHoldOutcome("asked_ok"); setSheet(null); }}>{t(lang, "askOk")}</button>
@@ -188,6 +188,8 @@ function Vouch({ res, lang }: { res: Checked; lang: Lang }) {
   );
 }
 
+const dest = (s: string, lang: Lang) => ["active", "retired", "revoked"].includes(s) ? t(lang, `ds_${s}` as Key) : s;
+
 function Continuity({ newVpa, previousVpa, confirmed, lang }: { newVpa: string; previousVpa: string | null; confirmed: boolean; lang: Lang }) {
   const [rec, setRec] = useState<{ now: any; before: any } | null>(null);
   useEffect(() => {
@@ -201,9 +203,9 @@ function Continuity({ newVpa, previousVpa, confirmed, lang }: { newVpa: string; 
       <div className="card-head"><h3>{t(lang, "contTitle")}</h3>{confirmed ? <Tag value="approved">{t(lang, "contConfirmed")}</Tag> : <Tag value="CAUTION">{t(lang, "contNot")}</Tag>}</div>
       <div className="compare">
         <div><span className="eyebrow">{t(lang, "before")}</span><span className="mono">{previousVpa ?? "—"}</span>
-          <span className="faint">{before ? `${before.status} · ${t(lang, "since")} ${when(before.since, lang)}` : t(lang, "onRecord")}</span></div>
+          <span className="faint">{before ? `${dest(before.status, lang)} · ${t(lang, "since").replace("{when}", when(before.since, lang))}` : t(lang, "onRecord")}</span></div>
         <div className="now"><span className="eyebrow">{t(lang, "now")}</span><span className="mono">{newVpa}</span>
-          <span className="faint">{now ? `${now.status} · ${t(lang, "since")} ${when(now.since, lang)}${now.credential ? ` · ${t(lang, "vouched")}` : ""}` : t(lang, "noRecord")}</span></div>
+          <span className="faint">{now ? `${dest(now.status, lang)} · ${t(lang, "since").replace("{when}", when(now.since, lang))}${now.credential ? ` · ${t(lang, "vouched")}` : ""}` : t(lang, "noRecord")}</span></div>
       </div>
       {!confirmed && <p className="small muted" style={{ marginTop: 10 }}>{t(lang, "contCall")}</p>}
     </section>

@@ -506,7 +506,9 @@ def trusted_person(db: DB = Depends(get_db), user: User | None = Depends(current
     db.commit()
     link = db.get(TrustedLink, user.id)
     r = _open_request(db, user)
-    return {"active": link and {**_person(db.get(User, link.contact_user_id)), "relation": link.relation,
+    last = db.query(TrustedRequest).filter_by(user_id=user.id).order_by(TrustedRequest.created_at.desc()).first()
+    return {"declined": last and last.status == "declined" and _req_dict(db, last),  # so the payer learns they said no
+            "active": link and {**_person(db.get(User, link.contact_user_id)), "relation": link.relation,
                                 "since": link.set_at.isoformat() + "Z"},
             "change": r and _req_dict(db, r), **asked_of_me(db, user), "key": key_status(db, user),
             "trusted_for": [_person(db.get(User, x.user_id)) for x in db.query(TrustedLink).filter_by(contact_user_id=user.id)]}

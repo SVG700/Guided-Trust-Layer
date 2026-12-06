@@ -25,6 +25,7 @@ def test_t01_name_accept_cancel_and_errors():
     rid = state(meera)["asks"][0]["id"]
     c.post(f"/api/trusted-person/requests/{rid}", headers=meera, json={"accept": False})
     assert state(ravi)["change"] is None and state(ravi)["active"] is None
+    assert state(ravi)["declined"]["contact"]["username"] == "meera"  # he is told she said no
 
 
 def test_t02_new_person_waits_a_day_old_one_keeps_deciding(monkeypatch):

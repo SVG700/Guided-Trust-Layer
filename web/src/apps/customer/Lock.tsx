@@ -52,7 +52,7 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
   const decided = lock.status === "approved" || lock.status === "declined";
   const steps: [string, "done" | "now" | "todo"][] = [
     [t(lang, "lockHangUp"), onCall || (lock.status === "declined" && !lock.call_ended_at) ? (onCall ? "now" : "todo") : "done"],
-    [lock.contact ? (lock.status === "approved" ? `${who} ${t(lang, "stepVerified")}` : byCodes(lock) ? t(lang, "stepCodesStop") : lock.status === "declined" ? `${who} ${t(lang, "saidStop")}`
+    [lock.contact ? (lock.status === "approved" ? `${who} ${t(lang, "stepVerified")}` : byCodes(lock) ? t(lang, "stepCodesStop") : lock.status === "expired" ? t(lang, "apReplaced") : lock.status === "declined" ? `${who} ${t(lang, "saidStop")}`
       : `${t(lang, "lockWait")}: ${who}`) : `${t(lang, "lockCooling")}${lock.release_at ? ` · ${when(lock.release_at, lang)}` : ""}`,
      onCall || lock.status === "declined" ? (onCall ? "todo" : "now") : (lock.contact ? decided : FINAL(lock)) ? "done" : "now"],
     ...(lock.contact ? [[t(lang, "stepCode"), lock.released ? "done" : lock.needs_code ? "now" : "todo"] as [string, "done" | "now" | "todo"]] : []),
@@ -91,7 +91,7 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
       </>}
       {lock.released
         ? <button className="btn block" disabled={busy} onClick={onPay}>{t(lang, "continue")}</button>
-        : lock.status !== "declined" && !lock.needs_code && <p className="tiny faint" style={{ textAlign: "center" }}>{t(lang, "lockNoButton")}</p>}
+        : lock.status !== "declined" && lock.status !== "expired" && !lock.needs_code && <p className="tiny faint" style={{ textAlign: "center" }}>{t(lang, "lockNoButton")}</p>}
     </div>
   );
 }
@@ -343,7 +343,7 @@ function why(a: LockInfo, lang: Lang) {
   return bits.join(", ") || "—";
 }
 
-type TrustedState = { active: (Person & { relation: string | null; since: string }) | null; change: TrustedReq | null;
+type TrustedState = { declined?: TrustedReq | false | null; active: (Person & { relation: string | null; since: string }) | null; change: TrustedReq | null;
   trusted_for: Person[]; key: KeyStatus };
 const TP_ERR: Record<string, Key> = { NO_SUCH_PERSON: "tpNoSuch", NOT_YOURSELF: "tpSelf", ALREADY_TRUSTED: "tpAlready" };
 
@@ -367,6 +367,7 @@ export function TrustedPersonCard({ me, lang }: { me: Me | null; lang: Lang }) {
       <h3 className="section-title">{t(lang, "trustedPerson")}</h3>
       {!me ? <p className="small">{t(lang, "trustedSignIn")}</p> : <>
         <p style={{ fontWeight: 600 }}>{s ? cur?.display_name ?? t(lang, "notSet") : "…"}</p>
+        {!ch && s?.declined && <p className="notice bad">{t(lang, "tpDeclined").replace("{name}", s.declined.contact.display_name)}</p>}
         {ch && (
           <div className="notice warn stack tp-change" style={{ gap: 8 }}>
             <p className="small">{ch.status === "pending" ? t(lang, "tpPending").replace("{name}", ch.contact.display_name)

@@ -156,6 +156,14 @@ try {
     await gone(lakshmi, null, "ಒಪ್ಪಿಕೊಂಡಿದ್ದೀರಿ", 10000);
     if ((await api(meera, null, "/trusted-person")).change !== null) throw new Error("change still open");
   });
+  await step("meera asks again, lakshmi says no: meera is told so", async () => {
+    await type(meera, null, "#trusted-person input", "lakshmi");
+    await click(meera, null, "Ask them");
+    await see(meera, null, "Waiting for Lakshmi (senior) to accept");
+    await click(lakshmi, null, "ನೋಡಿ ನಿರ್ಧರಿಸಿ", { scope: ".sheet" });
+    await click(lakshmi, null, "ನಿರಾಕರಿಸಿ", { exact: true });
+    await see(meera, null, "Lakshmi (senior) said no. Choose someone else.", 10000);
+  });
 
   // ---- 2. Locked on a 'CBI' call: hang up, stop, reopen, approve, call-back code, pay ----
   const demo = await device("/#/lock-demo", "lock-demo");  // Asha's phone and Ravi's phone (device 1) side by side

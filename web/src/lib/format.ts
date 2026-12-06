@@ -1,5 +1,5 @@
 export const rupees = (paise: number | null | undefined) =>
-  paise == null ? "—" : "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  paise == null ? "—" : "₹" + (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 });
 /** Date and time in the reader's language ("kn", "hi"; default English). */
 export const when = (iso: string | null | undefined, lang = "en") =>
   iso ? new Date(iso).toLocaleString(`${lang}-IN`, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
