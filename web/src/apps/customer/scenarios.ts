@@ -23,7 +23,7 @@ export const SCENARIOS: Scenario[] = [
   { n: 6, title: "QR registered at another shop", expect: "Caution · registered elsewhere", qr: "freshveg", outlet: "out_tiffin", category: "food", rupees: 90 },
   { n: 7, title: "QR asks more than you meant", expect: "Caution · amount", qr: "tiffin_5000", category: "food", rupees: 500 },
   { n: 8, title: "Payee is not what you came for", expect: "Caution · category", qr: "gadget", category: "parking", rupees: 50 },
-  { n: 9, title: "First payment to a new person", expect: "Not confirmed · extra confirm", qr: "new_person", category: "person", sensors: { first_time_payee: true } },
+  { n: 9, title: "First payment to a new person", expect: "Not confirmed · check the name", qr: "new_person", category: "person", sensors: { first_time_payee: true } },
   { n: 10, title: "On a call, someone is coaching you", expect: "Pause: hang up first. Paying while still on the call locks it", qr: "senior_call", sensors: { call_active: true, first_time_payee: true }, lang: "kn" },
   { n: 11, title: "'Scan to receive' money", expect: "Caution · you are SENDING", qr: "scan_to_receive" },
   { n: 12, title: "Your regular payee, new account", expect: "Caution · payee changed", qr: "society_changed", category: "society", regular: true },
