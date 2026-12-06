@@ -8,7 +8,7 @@ const DRIVERS = {
     checksM: [0.1, 2, 40, 110, 220],          // paid checks per month, average over the year (millions)
     price: [0.05, 0.05, 0.045, 0.04, 0.035],  // ₹ per check, falling with volume
     outlets: [500, 10000, 40000, 100000, 150000], // outlets onboarded in the year (acquirer pays ₹150 once)
-    issuers: [3, 25, 120, 300, 600],          // issuers on the ₹12k/yr portal
+    issuers: [3, 25, 120, 300, 600],          // issuers vouching (free; paid ₹50 per outlet they vouch)
     packs: [0, 5000, 30000, 120000, 250000],  // evidence packs at ₹30
     pilotFees: [0.05, 0.10, 0, 0, 0],         // bank pilot fees (₹ cr)
   },
@@ -22,8 +22,8 @@ const CR = 1e7;
 function revenue(d) {
   return YEARS.map((_, i) => {
     const checks = d.checksM[i] * 1e6 * 12 * d.price[i] / CR;
-    const onboard = d.outlets[i] * 150 / CR, portal = d.issuers[i] * 12000 / CR, packs = d.packs[i] * 30 / CR;
-    return { checks, onboard, portal, packs, pilot: d.pilotFees[i], total: checks + onboard + portal + packs + d.pilotFees[i] };
+    const onboard = d.outlets[i] * 150 / CR, packs = d.packs[i] * 30 / CR;
+    return { checks, onboard, packs, pilot: d.pilotFees[i], total: checks + onboard + packs + d.pilotFees[i] };
   });
 }
 
@@ -36,9 +36,10 @@ function costs(d, rev) {
   const scale = (arr, i) => arr[i] * (d === DRIVERS.base ? 1 : d === DRIVERS.conservative ? 0.7 : 1.35);
   return YEARS.map((_, i) => {
     const infra = d.checksM[i] * 1e6 * 12 * 0.005 / CR + [0.01, 0.02, 0.06, 0.09, 0.13][i];
-    const c = { infra, team: scale(team, i), sales: scale(sales, i), compliance: scale(compliance, i), ga: scale(ga, i) };
-    c.total = c.infra + c.team + c.sales + c.compliance + c.ga;
-    c.gross = (rev[i].total - c.infra) / rev[i].total;
+    const issuerShare = d.outlets[i] * 50 / CR;      // ₹50 of each ₹150 outlet fee goes to the issuer who vouched
+    const c = { infra, issuerShare, team: scale(team, i), sales: scale(sales, i), compliance: scale(compliance, i), ga: scale(ga, i) };
+    c.total = c.infra + c.issuerShare + c.team + c.sales + c.compliance + c.ga;
+    c.gross = (rev[i].total - c.infra - c.issuerShare) / rev[i].total;
     c.ebitda = rev[i].total - c.total;
     return c;
   });

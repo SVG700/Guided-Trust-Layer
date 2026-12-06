@@ -134,7 +134,7 @@ text([{ text: "TAM", options: { fontSize: 10, bold: true, color: LAMP, breakLine
 shape(pres.ShapeType.ellipse, { step: 2, label: "sam", x: 1.3, y: 3.55, w: 2.95, h: 2.95, fill: { color: HEX.lamp, transparency: 74 }, line: { color: HEX.lamp, width: 1 } });
 text([{ text: "SAM", options: { fontSize: 10, bold: true, color: LAMP, breakLine: true, charSpacing: 2 } }, { text: "₹300 cr", options: { fontFace: "Georgia", fontSize: 22 } }], { step: 2, x: 1.8, y: 3.85, w: 2.0, h: 0.8, align: "center" });
 shape(pres.ShapeType.ellipse, { step: 3, label: "som", x: 2.1, y: 5.15, w: 1.35, h: 1.35, fill: { color: HEX.lamp }, line: { color: HEX.glow, width: 1.5 } });
-text([{ text: "₹13 cr", options: { fontFace: "Georgia", fontSize: 18, breakLine: true } }, { text: "SOM · Year 5", options: { fontSize: 8, bold: true } }], { step: 3, x: 2.1, y: 5.5, w: 1.35, h: 0.6, align: "center", color: HEX.obs });
+text([{ text: `₹${Math.round(B.rev[4])} cr`, options: { fontFace: "Georgia", fontSize: 18, breakLine: true } }, { text: "SOM · Year 5", options: { fontSize: 8, bold: true } }], { step: 3, x: 2.1, y: 5.5, w: 1.35, h: 0.6, align: "center", color: HEX.obs });
 small("BOTTOM-UP", 5.75, 1.85, 3, { step: 4, color: LAMP });
 const eq = [["187 bn", "payments a year"], ["×"], ["₹0.05", "per check"], ["+"], ["60 M", "shops"], ["×"], ["₹150", "once, over 3 yrs"], ["="], ["₹1,235 cr", "TAM"]];
 let ex = 5.75;
@@ -163,24 +163,27 @@ const cx = 3.55, cy = 4.2;
 shape(pres.ShapeType.ellipse, { step: 1, label: "core", x: cx - 0.72, y: cy - 0.72, w: 1.44, h: 1.44, fill: { color: HEX.obs }, line: { color: HEX.lamp, width: 2 } });
 img("assets/symbol.png", cx - 0.36, cy - 0.36, 0.72, 0.72, { step: 1, label: "core" });
 const nodes = [
-  ["bank", "Banks & UPI apps", "₹0.035–0.05 a check", 1.15, 2.6, true],
-  ["seal", "Issuers", "₹12k a year, and they vouch", 5.95, 2.6, true],
+  ["bank", "Payer banks", "₹0.035–0.05 a check", 1.15, 2.6, true],
+  ["seal", "Local issuers", "vouch for each shop · earn ₹50", 5.95, 2.6, "trust"],
   ["terminal", "Acquirers", "₹150 per outlet", 1.15, 5.7, true],
   ["shop", "Shops", "free: plate + alerts", 5.95, 5.7, false],
   ["person", "Payers", "free: the verdict", 3.55, 2.05, false],
 ];
 nodes.forEach(([ic, t, money, x, y, pays]) => {
-  shape(pres.ShapeType.ellipse, { step: 1, label: "node", x: x - 0.36, y: y - 0.36, w: 0.72, h: 0.72, fill: { color: HEX.card }, line: { color: pays ? HEX.lamp : HEX.line, width: 1 } });
+  shape(pres.ShapeType.ellipse, { step: 1, label: "node", x: x - 0.36, y: y - 0.36, w: 0.72, h: 0.72, fill: { color: HEX.card }, line: { color: pays === "trust" ? HEX.ok : pays ? HEX.lamp : HEX.line, width: 1 } });
   icon(ic, x - 0.22, y - 0.22, 0.44, { step: 1 });
   const below = y > cy, lx = x - 1.1, ly = below ? y + 0.42 : y - 0.98;
   if (y < 2.2) text([{ text: t, options: { bold: true, breakLine: true } }, { text: money, options: { fontSize: 9.5, color: MUTED } }], { step: 2, x: x + 0.48, y: y - 0.25, w: 1.9, h: 0.55, fontSize: 11 });
-  else text([{ text: t, options: { bold: true, breakLine: true } }, { text: money, options: { fontSize: 9.5, color: pays ? LAMP : MUTED } }], { step: 2, x: lx, y: ly, w: 2.2, h: 0.55, fontSize: 11, align: "center" });
+  else text([{ text: t, options: { bold: true, breakLine: true } }, { text: money, options: { fontSize: 9.5, color: pays === "trust" ? HEX.ok : pays ? LAMP : MUTED } }], { step: 2, x: lx, y: ly, w: 2.2, h: 0.55, fontSize: 11, align: "center" });
   const dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
-  if (pays) link(x + ux * 0.42, y + uy * 0.42, cx - ux * 0.78, cy - uy * 0.78, { step: 2, color: HEX.lamp, width: 1.75 });
+  if (pays === "trust") link(x + ux * 0.42, y + uy * 0.42, cx - ux * 0.78, cy - uy * 0.78, { step: 2, color: HEX.ok, width: 1.75 });
+  else if (pays) link(x + ux * 0.42, y + uy * 0.42, cx - ux * 0.78, cy - uy * 0.78, { step: 2, color: HEX.lamp, width: 1.75 });
   else link(cx - ux * 0.78, cy - uy * 0.78, x + ux * 0.42, y + uy * 0.42, { step: 2, color: MUTED, dash: true });
 });
-text([{ text: "→ ", options: { color: LAMP, bold: true } }, { text: "money in     ", options: { color: MUTED } }, { text: "⇢ ", options: { color: MUTED, bold: true } }, { text: "value out, free", options: { color: MUTED } }],
-  { step: 2, x: 2.45, y: 6.72, w: 2.6, h: 0.22, fontSize: 9, align: "center" });
+// What the issuer actually hands over, beside its node.
+text([{ text: "signs the shop's", options: { breakLine: true } }, { text: "UPI ID + plate + place" }], { step: 2, x: 6.4, y: 2.68, w: 1.3, h: 0.36, fontSize: 8.5, color: HEX.ok });
+text([{ text: "→ ", options: { color: LAMP, bold: true } }, { text: "money in     ", options: { color: MUTED } }, { text: "→ ", options: { color: HEX.ok, bold: true } }, { text: "trust in     ", options: { color: MUTED } }, { text: "⇢ ", options: { color: MUTED, bold: true } }, { text: "value out, free", options: { color: MUTED } }],
+  { step: 2, x: 1.75, y: 6.72, w: 3.6, h: 0.22, fontSize: 9, align: "center" });
 const px0 = 7.75, px1 = 12.55, py0 = 2.05, py1 = 5.85, pcx = (px0 + px1) / 2, pcy = (py0 + py1) / 2;
 small("WHO ACTS WHERE", 7.5, 1.78, 3, { step: 3 });
 link(px0, pcy, px1, pcy, { step: 3, color: HEX.line, arrow: false, width: 1 });
@@ -200,7 +203,7 @@ shape(pres.ShapeType.ellipse, { step: 4, label: "gtl", x: gx, y: gy, w: 0.28, h:
 text("Guided Trust Layer", { step: 4, x: gx + 0.52, y: gy + 0.01, w: 1.7, h: 0.26, fontSize: 11, bold: true, color: LAMP });
 text([{ text: "Biggest threat  ", options: { bold: true, color: LAMP } }, { text: "NPCI or a big app builds it. Our answer: be the registry they plug into.", options: { color: HEX.soft } }],
   { step: 5, x: 7.5, y: 6.15, w: 5.25, h: 0.55, fontSize: 10 });
-sources("NPCI OC-101A (verified payee name); DoT FRI (May 2025); RBIH MuleHunter.AI; NPCI pays acquirers ~₹300 per QR (Inc42). Pricing is our assumption (A); map placement is our judgement.");
+sources("NPCI OC-101A (verified payee name); DoT FRI (May 2025); RBIH MuleHunter.AI; NPCI offers acquirers up to ~₹300 per QR, conditional (Inc42). Pricing is our assumption (A); map placement is our judgement.");
 S.addNotes(NOTES[3]);
 
 // ───────── 5. Strategy: Porter, regulation, PESTEL ─────────
@@ -226,7 +229,7 @@ small("REGULATION, BY HOW IT REACHES US", 5.6, 1.78, 4.5, { step: 3 });
   text(lab, { step: 3, x: gcx - 1.2, y: i === 2 ? gcy - 0.12 : gcy - r + 0.12, w: 2.4, h: 0.22, fontSize: 8.5, bold: true, charSpacing: 1, align: "center", color: i === 2 ? HEX.obs : LAMP });
 });
 const regs = [["Direct", "CERT-In 6-hour incident reports · DPDP duties from May 2027"], ["Via bank contracts", "RBI outsourcing (2025) · payment security (2026) · NPCI vendor rules"],
-  ["Tailwinds", "From Jan 2027 banks must prove a payer ignored a clear warning: our record proves it"]];
+  ["Tailwinds", "From Jan 2027 banks must prove payer negligence, such as ignoring a clear warning: our signed record shows the warning was given"]];
 regs.forEach(([h, b], i) => {
   const y = 2.35 + i * 1.02;
   link(gcx + RR[i] * 0.75, gcy + RR[i] * (i - 1) * 0.35, 9.95, y + 0.2, { step: 4, color: HEX.dim, arrow: false, width: 0.75 });
@@ -284,7 +287,7 @@ sources("Prototype status (Dec 2026); RBI discussion paper (9 Apr 2026): ₹10k+
 S.addNotes(NOTES[5]);
 
 // ───────── 7. Financials & valuation ─────────
-slide("A", "Financials", "07 · FINANCIAL PROJECTIONS & VALUATION", "Break-even in 2029. ₹13 cr revenue by 2031.");
+slide("A", "Financials", "07 · FINANCIAL PROJECTIONS & VALUATION", `Break-even in 2029. ₹${Math.round(B.rev[4])} cr revenue by 2031.`);
 small("BASE CASE, ₹ CRORE", 0.6, 1.78, 3, { step: 1 });
 [["Revenue", HEX.lamp], ["Costs", HEX.dim], ["EBITDA", HEX.ok]].forEach(([t, c], i) => {
   shape(pres.ShapeType.rect, { step: 1, x: 4.6 + i * 0.95, y: 1.84, w: 0.13, h: 0.13, fill: { color: c } });
@@ -309,7 +312,7 @@ pts.forEach(([x, y]) => shape(pres.ShapeType.ellipse, { step: 2, label: "edot", 
 const bex = gx0 + 2 * gw + gw / 2 + 0.1;
 link(bex, 2.4, bex, z, { step: 2, color: HEX.ok, dash: true, arrow: false, width: 1 });
 text([{ text: "Break-even", options: { bold: true, color: OK, breakLine: true } }, { text: "2029", options: { fontFace: "Georgia", fontSize: 16 } }], { step: 2, x: bex - 1.3, y: 2.3, w: 1.2, h: 0.6, fontSize: 9.5, align: "right" });
-[["~90%", "gross margin"], ["₹0.005", "cost per check"], ["₹2.15 cr", "total raised to 2031"]].forEach(([b, l], i) =>
+[[`${B.gross[4]}%`, "gross margin"], ["₹0.005", "cost per check"], ["₹2.15 cr", "total raised to 2031"]].forEach(([b, l], i) =>
   text([{ text: b + "  ", options: { fontFace: "Georgia", fontSize: 18, color: INK } }, { text: l, options: { fontSize: 9.5, color: MUTED } }], { step: 3, x: 0.6 + i * 2.3, y: 6.25, w: 2.3, h: 0.45 }));
 small("YEAR-5 REVENUE BY SCENARIO", 8.0, 1.78, 4.5, { step: 4 });
 const sc = [["Conservative", M.conservative, HEX.dim], ["Base", B, HEX.lamp], ["Optimistic", M.optimistic, HEX.glow]];
@@ -323,13 +326,13 @@ sc.forEach(([t, s, c], i) => {
 small("VALUATION IN 2031, ₹ CRORE", 8.0, 3.85, 4.5, { step: 5 });
 const vx0 = 9.2, vw = 3.45, vs = vw / 360, vrow = (i) => 4.2 + i * 0.5;
 [0, 100, 200, 300].forEach((v) => { link(vx0 + v * vs, 4.12, vx0 + v * vs, 5.65, { step: 5, color: HEX.grid, arrow: false, width: 0.5 }); text(String(v), { step: 5, x: vx0 + v * vs - 0.3, y: 5.68, w: 0.6, h: 0.2, fontSize: 8, color: MUTED, align: "center" }); });
-[["Revenue × 5–12", 25, 357, HEX.lamp], ["Comps 9–14× ARR", 117, 181, HEX.glow], ["EBITDA × 20", 88, 96, HEX.ok]].forEach(([t, a, b, c], i) => {
+[["Revenue × 5–12", M.conservative.rev[4] * 5, M.optimistic.rev[4] * 12, HEX.lamp], ["Comps 9–14× ARR", B.rev[4] * 9, B.rev[4] * 14, HEX.glow], ["EBITDA × 20", B.ebitdaCross - 4, B.ebitdaCross + 4, HEX.ok]].forEach(([t, a, b, c], i) => {
   text(t, { step: 5, x: 8.0, y: vrow(i) + 0.05, w: 1.18, h: 0.25, fontSize: 9, color: HEX.soft });
   shape(pres.ShapeType.roundRect, { step: 5, label: "vbar", x: vx0 + a * vs, y: vrow(i), w: (b - a) * vs, h: 0.32, rectRadius: 0.05, fill: { color: c, transparency: 25 } });
 });
-const bxv = vx0 + 117 * vs;
+const bxv = vx0 + B.val[4] * vs;
 shape(pres.ShapeType.diamond, { step: 5, label: "base", x: bxv - 0.11, y: vrow(0) + 0.05, w: 0.22, h: 0.22, fill: { color: HEX.chalk } });
-text([{ text: "₹117 cr", options: { fontFace: "Georgia", fontSize: 22, color: LAMP } }, { text: "  base case, 9× revenue", options: { fontSize: 9.5, color: MUTED } }], { step: 5, x: 8.0, y: 5.95, w: 4.75, h: 0.4 });
+text([{ text: `₹${Math.round(B.val[4])} cr`, options: { fontFace: "Georgia", fontSize: 22, color: LAMP } }, { text: "  base case, 9× revenue", options: { fontSize: 9.5, color: MUTED } }], { step: 5, x: 8.0, y: 5.95, w: 4.75, h: 0.4 });
 text([{ text: "Today  ", options: { bold: true, color: LAMP } }, { text: "₹15 L for 5–10% → ₹1.5–3 cr post-money", options: { color: HEX.soft } }], { step: 6, x: 8.0, y: 6.42, w: 4.75, h: 0.3, fontSize: 10 });
 sources("Our five-year model (deck/model.js); every driver is an assumption (A). Comps: BioCatch / Permira (2024), Socure (Aug 2026), Paytm and PB Fintech FY26. Pre-tax, undiscounted.");
 S.addNotes(NOTES[6]);

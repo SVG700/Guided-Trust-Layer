@@ -31,7 +31,7 @@ Be explicit: solid lines are built; dashed are proposed or partner-dependent. "B
 Bottom-up first, because it is the more defensible number.
 TAM: every merchant payment checked. November 2026 annualised is 24.72 bn × 12 = 297 bn UPI payments; 63% are to merchants, so 187 bn. At ₹0.05 a check that is ₹935 cr. Add one-time onboarding: NPCI's CEO says over 60 million merchants accept digital payments; ₹150 each, spread over three years, is ₹300 cr. TAM ≈ ₹1,235 cr.
 SAM: what we can actually sell. Banks will pay only for checks on new or changed payees, which we assume is 20% of shop payments: 37 bn × ₹0.04 = ₹148 cr. Place-bound small shops, 30 M (our assumption) × ₹150 over three years = ₹150 cr. Evidence packs: about 13 lakh fraud cases a year × ₹30 = ₹4 cr. SAM ≈ ₹300 cr.
-SOM: our base case in Year 5 (2031) is ₹13 cr, about 1% of TAM and 4% of SAM.
+SOM: our base case in Year 5 (2031) is ₹${B.rev[4].toFixed(1)} cr, about 1% of TAM and 4% of SAM.
 
 Top-down cross-check: MarketsandMarkets sizes India's fraud detection and prevention market at US$990 M in 2026 (about ₹8,900 cr at ₹90 to the dollar), growing 22% a year; IMARC is higher at US$2.0 bn. If ~45% relates to digital payments and ~25% of that is spent before authorisation (both our assumptions), the pre-authorisation slice is about ₹1,000 cr: the same order of size as our bottom-up TAM. Two methods, one answer.
 
@@ -40,7 +40,9 @@ Growth: PwC projects UPI from 242 bn transactions in FY26 to 651 bn in FY31, 22%
 Note: the earlier pitch sheet used 65 M shops (₹1,260 cr TAM). This deck uses NPCI's sourced 60 M figure.`,
 `[3:45–5:00] Business model and competition.
 
-Who pays: payer banks and UPI apps pay per check, ₹0.05 falling to ₹0.035 with volume. Acquirers pay ₹150 once per outlet they onboard; NPCI already pays acquirers about ₹300 per QR placed, so this fits an existing budget line. Issuers pay ₹12,000 a year for the portal. Banks buy evidence packs at ₹30 per case. Payers and shops pay nothing: that is how adoption works on UPI.
+Who pays: payer banks pay per check, ₹0.05 falling to ₹0.035 with volume. Acquirers pay ₹150 once per outlet they onboard; NPCI offers acquirers an incentive of up to about ₹300 per QR placed, subject to conditions, so this fits a budget line acquirers already think in. UPI apps carry the SDK but pay nothing. Banks buy evidence packs at ₹30 per case. Payers and shops pay nothing: that is how adoption works on UPI.
+
+Issuers (the green arrow) bring trust, not money. An issuer is a local body that already knows the shops: a market traders' association, a co-op, a market committee. Someone from it checks the shop in person and signs a credential that binds the shop's UPI ID, its numbered plate and its location. It can revoke that credential the same day. Issuers pay nothing. We pay them ₹50 for each shop they vouch for, out of the acquirer's ₹150: an association vouching for 300 shops earns ₹15,000. Why they take part: protecting members is what an association is for; a vouched shop gets fewer wrong-payee complaints that can freeze its bank account; the badge brings customers; and the association hears first when a plate is tampered with.
 
 Why a bank pays: a disputed payment costs far more than a check. Payment gateways publish merchant-side chargeback handling costs of ₹200–600 (Razorpay, PhonePe); there is no published bank-side figure for India, so treat that as indicative. And from 1 January 2027, RBI's liability rules make the bank prove customer negligence, so a signed record of what the payer was shown has direct value.
 
@@ -54,7 +56,7 @@ Landscape (the map): the horizontal axis is when a product acts, after payment o
 We are alone in the top-right in our search, but say "we found no commercial product", not "first".
 Main threat: NPCI, a top app or Juspay could build place binding. Our response is to be the registry and issuer network they plug into.
 
-Business model canvas, if asked. Key partners: local issuers (market associations, co-ops), payer banks and UPI apps, acquirers, a partner bank for risk signals. Key activities: issuer onboarding, outlet plates, the verdict API, evidence records. Key resources: the place-anchored registry, the signed-verdict engine, the issuer network. Channels: bank and app partnerships for payers; issuers and acquirer field teams for shops. Cost structure: team, field onboarding, compliance and audits, cloud at about ₹0.005 a check.`,
+Business model canvas, if asked. Key partners: local issuers (market associations, co-ops), payer banks and UPI apps, acquirers, a partner bank for risk signals. Key activities: issuer onboarding, outlet plates, the verdict API, evidence records. Key resources: the place-anchored registry, the signed-verdict engine, the issuer network. Channels: bank and app partnerships for payers; issuers and acquirer field teams for shops. Cost structure: team, field onboarding, ₹50 per outlet to the issuer who vouched, compliance and audits, cloud at about ₹0.005 a check.`,
 `[5:00–6:15] Strategy: forces, PESTEL, regulation.
 
 Porter: the hard forces are buyers and new entrants. Three UPI apps carry over 90% of volume (DoT's own statement at the FRI launch) and banks have long procurement cycles, so buyer power is high. A platform could build place binding, so the threat of entry is high; our moat is the issuer network and the signed history, which take time to copy. Substitutes and rivalry are medium: each existing control covers part of the gap. Supplier power is low.
@@ -84,19 +86,19 @@ Feasibility, in four honest buckets:
 Risks: the one we take most seriously is number 3. RBI's April 2026 paper shows payments of ₹10,000 or more are about 45% of fraud cases but about 98.5% of fraud value. Shop payments are small, so we lead with dispute savings and the liability evidence, not with recovered losses. Number 1 is platform risk; our answer is to be infrastructure they plug into. Number 4, GPS spoofing, is why the verdict also uses the plate number, the issuer signature and, later, Merchant Echo.`,
 `[7:30–8:45] Financials and valuation.
 
-Revenue builds from four lines: per-check fees, outlet onboarding, issuer portals and evidence packs, plus paid pilots in the first two years.
+Revenue builds from three lines: per-check fees, outlet onboarding and evidence packs, plus paid pilots in the first two years. Issuers pay nothing: ₹50 of each ₹150 outlet fee goes to the issuer who vouched, and we count it as a direct cost.
 Base case, ₹ crore, 2027 to 2031:
 - Revenue: ${fmt(B.rev)}
 - Costs: ${fmt(B.cost)}
 - EBITDA: ${fmt(B.ebitda)}
 - Year-end cash after ₹15 lakh now and about ₹2 crore seed in 2028: ${fmt(B.cash)}
-Break-even is Year 3 (2029). Gross margin stays around 90% because a check costs about half a paisa to run against a price of 3.5 to 5 paise.
+Break-even is Year 3 (2029). Gross margin is about ${B.gross[4]}%: a check costs about half a paisa to run against a price of 3.5 to 5 paise, and a third of every outlet fee goes to the issuer.
 
-Drivers (base): paid checks of 0.1 M a month in 2027, 2 M, 40 M, 110 M and 220 M by 2031, about 0.9% of UPI's monthly merchant payments today. Price falls from ₹0.05 to ₹0.035 with volume. Outlets onboarded per year: 500, 10k, 40k, 1 lakh, 1.5 lakh. Team grows from 4 to about 28 people.
+Drivers (base): paid checks of 0.1 M a month in 2027, 2 M, 40 M, 110 M and 220 M by 2031, about 1.4% of UPI's monthly merchant payments today (0.9% of all UPI payments). Price falls from ₹0.05 to ₹0.035 with volume. Outlets onboarded per year: 500, 10k, 40k, 1 lakh, 1.5 lakh. Team grows from 4 to about 28 people.
 
 Scenarios: conservative assumes a third of base volume and slower outlets; it does not break even by 2031 (Year-5 EBITDA ${cr(M.conservative.ebitda[4])}) and would need another raise or a slower team ramp. Optimistic assumes about 2.4× base volume and breaks even in 2029 with Year-5 revenue of ${cr(M.optimistic.rev[4])}.
 
-Valuation: we value Year 5, not today. Base ₹13.0 cr × 9× EV/revenue ≈ ₹117 cr, cross-checked at 20× EBITDA ≈ ₹92 cr. Comparable fraud and identity companies priced at roughly 9–14× ARR (BioCatch, Socure), and Indian listed fintechs trade near 9–11× revenue (Paytm, PB Fintech). Those are scaled, profitable businesses, so we use the low end and say so. Today's round is a negotiation: ₹15 lakh for 5–10% implies ₹1.5–3 crore post-money.
+Valuation: we value Year 5, not today. Base ₹${B.rev[4].toFixed(1)} cr × 9× EV/revenue ≈ ₹${Math.round(B.val[4])} cr, cross-checked at 20× EBITDA ≈ ₹${B.ebitdaCross} cr. Comparable fraud and identity companies priced at roughly 9–14× ARR (BioCatch, Socure), and Indian listed fintechs trade near 9–11× revenue (Paytm, PB Fintech). Those are scaled, profitable businesses, so we use the low end and say so. Today's round is a negotiation: ₹15 lakh for 5–10% implies ₹1.5–3 crore post-money.
 Caveats: pre-tax, undiscounted, and no revenue yet. Every driver is our assumption.`,
 `[8:45–10:00] Roadmap and vision, then the ask.
 
@@ -108,7 +110,7 @@ Regulatory: apply to the RBIH or RBI sandbox now. 2027 brings RBI's liability ru
 How it compounds: issuers vouch, outlets get plates, payers see verdicts, banks get evidence, and when more banks ask for evidence, more issuers join.
 
 The ask: ₹15 lakh for a six-month pilot in Mangaluru. Plates and field onboarding 40%, security audit and DPDP readiness 25%, team 20%, cloud and voice 15%.
-Best case: by 2031, 3.3 lakh outlets vouched a year and about ₹30 crore revenue in the optimistic case, as shared infrastructure for UPI.
+Best case: by 2031, 3.3 lakh outlets vouched a year and about ₹${Math.round(M.optimistic.rev[4])} crore revenue in the optimistic case, as shared infrastructure for UPI.
 
 Close: "UPI made paying instant. We show who stands behind the payee, before the PIN." Then take questions.`,
 ];
