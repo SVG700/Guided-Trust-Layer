@@ -297,7 +297,7 @@ With no trusted person, the lock lifts 24 hours after the call ends (`GTL_LOCK_C
 | Android call sensing | `web/android/.../CallContextPlugin.java` (audio mode, last call end, Android 15+ screen recording), `web/src/lib/callctx.ts` |
 | Payer and trusted-person screens | `web/src/apps/customer/Lock.tsx` |
 
-**End-to-end test.** `node web/e2e/lock.e2e.mjs http://localhost:5175` drives the lock, fingerprint stop/reopen/approve, call-back code, Ask again, scene 10, a second device and choosing a trusted person in headless Chrome with virtual fingerprint sensors; it prints PASS/FAIL per step. Point it only at a throwaway backend seeded with `seed/seed.py` and started with `GTL_APPROVER_KEY_COOLING_S=0` (its Vite proxied there with `GTL_API`).
+**End-to-end test.** `node web/e2e/lock.e2e.mjs http://localhost:5175` drives the lock, fingerprint stop/reopen/approve, call-back code, Ask again, scene 10, a second device and choosing a trusted person in headless Chrome with virtual fingerprint sensors; it prints PASS/FAIL per step. Point it only at a throwaway backend seeded with `seed/seed.py` and started with `GTL_APPROVER_KEY_COOLING_S=0` (its Vite proxied there: `cd web && GTL_HTTP=1 GTL_API=http://localhost:8001 npx vite --config vite.e2e.config.ts --port 5175`, which keeps its own module cache so it never disturbs the dev server on :5174).
 
 Limits of the prototype:
 - The server trusts the phone's call reports; Play Integrity attestation is the next step.

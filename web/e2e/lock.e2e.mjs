@@ -177,16 +177,16 @@ try {
     await see(demo, "ravi", "Asha (student) has hung up. Call them yourself");
     await see(demo, "payer", "Waiting for your trusted person: Ravi");
   });
-  await step("Ravi: first-time setup of fingerprint approval", async () => {
+  await step("Ravi sees Stop and Approve straight away, no separate setup screen", async () => {
     await click(demo, "ravi", "Review and decide", { scope: ".sheet" });
-    await click(demo, "ravi", "Set up fingerprint approval on this phone");
     await see(demo, "ravi", "Stop this payment with fingerprint");
-    return `${(await credentials(demo)).length} key on this sensor`;
+    await see(demo, "ravi", "I checked. Approve with fingerprint");
   });
-  await step("Ravi stops it with his fingerprint", async () => {
+  await step("Ravi stops it: the first tap sets up his fingerprint key, then signs", async () => {
     await click(demo, "ravi", "Stop this payment with fingerprint", { scope: `#approval-${(await myLock(demo)).lock_id}` });
     await see(demo, "ravi", "You said stop");
-    await see(demo, "payer", "Your trusted person said stop");
+    await see(demo, "payer", "Ravi (Asha's brother) said stop");
+    return `${(await credentials(demo)).length} key on this sensor`;
   });
   await step("Ravi reopens it", async () => {
     await click(demo, "ravi", "Reopen and decide again", { scope: `#approval-${(await myLock(demo)).lock_id}` });

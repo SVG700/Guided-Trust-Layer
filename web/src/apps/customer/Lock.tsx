@@ -46,8 +46,9 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
   const onCall = lock.status === "on_call";
   const decided = lock.status === "approved" || lock.status === "declined";
   const steps: [string, "done" | "now" | "todo"][] = [
-    [t(lang, "lockHangUp"), onCall ? "now" : "done"],
-    [lock.contact ? `${t(lang, "lockWait")}: ${who}` : `${t(lang, "lockCooling")}${lock.release_at ? ` · ${when(lock.release_at)}` : ""}`,
+    [t(lang, "lockHangUp"), onCall || (lock.status === "declined" && !lock.call_ended_at) ? (onCall ? "now" : "todo") : "done"],
+    [lock.contact ? (lock.status === "approved" ? `${who} ${t(lang, "stepVerified")}` : lock.status === "declined" ? `${who} ${t(lang, "saidStop")}`
+      : `${t(lang, "lockWait")}: ${who}`) : `${t(lang, "lockCooling")}${lock.release_at ? ` · ${when(lock.release_at)}` : ""}`,
      onCall || lock.status === "declined" ? (onCall ? "todo" : "now") : (lock.contact ? decided : FINAL(lock)) ? "done" : "now"],
     ...(lock.contact ? [[t(lang, "stepCode"), lock.released ? "done" : lock.needs_code ? "now" : "todo"] as [string, "done" | "now" | "todo"]] : []),
   ];
@@ -155,6 +156,7 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
   const [errAt, setErrAt] = useState("lock");  // which card the error belongs to: "lock" or a trusted-person request
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<string | null>(null);  // the request whose details are open
+  const [showOld, setShowOld] = useState(false);  // older decided requests, folded away
   const asks = list.asks ?? [], leaving = list.leaving ?? [];
   if (!me || !(list.approvals.length || asks.length || leaving.length)) return null;
   const key = list.key;
@@ -169,18 +171,20 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
     }
     finally { setBusy(false); }
   }
+  // A phone or browser with no key of its own sets one up first (one fingerprint), then decides (a second one).
   const decide = (a: LockInfo, d: "approve" | "decline") =>
-    act(() => decideWithKey(a.lock_id, d, note, `${rupees(a.amount_paise)} → ${a.payee.display_name ?? a.payee.vpa}`))
+    act(async () => (keyOnThisDevice(key) ? null : await enrolKey(me), decideWithKey(a.lock_id, d, note, `${rupees(a.amount_paise)} → ${a.payee.display_name ?? a.payee.vpa}`)))
       // after a yes, bring the card with the call-back code into view (older cards can push it off screen)
       .then(() => setTimeout(() => (document.querySelector(`#approval-${a.lock_id} .callback`) ?? document.getElementById(`approval-${a.lock_id}`))
         ?.scrollIntoView({ block: "center", behavior: "smooth" }), 200));
-  // Both answers need the fingerprint key: without one, the only button is setting it up.
-  const keyGate = !keyOnThisDevice(key) ? (canUseKeys()
-      ? <button className="btn block" disabled={busy} onClick={() => act(() => enrolKey(me))}>{Icons.shield}{t(lang, "setupFp")}</button>
-      : <p className="notice">{t(lang, "noKeyBrowser")}</p>)
-    : !key?.usable ? <p className="notice">{t(lang, "keyWait").replace("{when}", when(key?.usable_at ?? ""))}</p>
+  // Both answers need a fingerprint. Stop and Approve always show; a device with no key sets one up on the first tap.
+  const keyGate = !canUseKeys() ? <p className="notice">{t(lang, "noKeyBrowser")}</p>
+    : keyOnThisDevice(key) && !key?.usable ? <p className="notice">{t(lang, "keyWait").replace("{when}", when(key?.usable_at ?? ""))}</p>
     : null;
   const anyOpen = list.approvals.some(isOpen);
+  // Open requests first and the two latest decisions; older ones fold away so the live request is never buried.
+  const recent = list.approvals.filter((a, i, all) => isOpen(a) || all.filter((x) => !isOpen(x)).indexOf(a) < 2);
+  const older = list.approvals.filter((a) => !recent.includes(a));
   return (
     <div className="stack home-band">
       <p className="eyebrow">{Icons.shield} {t(lang, "reqTitle")}</p>
@@ -205,7 +209,7 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
           </section>
         );
       })}
-      {list.approvals.map((a) => {
+      {[...recent, ...(showOld ? older : [])].map((a) => {
         const name = a.payer?.display_name ?? t(lang, "someone");
         const open = isOpen(a);
         const stoppedByCodes = a.status === "declined" && a.note === "too many wrong call-back codes";
@@ -233,9 +237,6 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
                   {a.status === "waiting_contact" &&
                     <button className="btn block" disabled={busy} onClick={() => decide(a, "approve")}>{Icons.shield}{t(lang, "approveFp")}</button>}
                 </>}
-                {key?.enrolled && canUseKeys() && (
-                  <button className="btn sm ghost" disabled={busy} onClick={() => act(() => enrolKey(me))}>
-                    {t(lang, "newPhone")} <span className="tiny faint">· {t(lang, "newPhoneNote")}</span></button>)}
               </div>
             )}
             {a.callback_code && (
@@ -259,6 +260,8 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
           </section>
         );
       })}
+      {older.length > 0 && <button className="btn sm ghost" onClick={() => setShowOld(!showOld)}>
+        {t(lang, "earlier")} ({older.length}) {showOld ? "▴" : "▾"}</button>}
     </div>
   );
 }
