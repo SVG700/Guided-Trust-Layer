@@ -55,12 +55,12 @@ export function IntelView() {
       <Card title={`Active flags (${flags.filter((f) => f.active).length})`}>
         {flags.length ? (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>UPI ID</th><th>Source</th><th>Flagged</th><th>Payments stopped</th><th /></tr></thead>
+            <thead><tr><th>UPI ID</th><th>Source</th><th>Flagged</th><th className="num">Checks stopped</th><th /></tr></thead>
             <tbody>{flags.map((f) => (
               <tr key={f.id} style={f.active ? undefined : { opacity: 0.5 }}>
                 <td className="mono">{f.vpa}</td><td className="small">{f.source}<div className="tiny faint">{f.reason}</div></td>
                 <td className="small">{ago(f.at)}</td>
-                <td className="num"><b>{f.checks_stopped}</b>{f.checks_stopped > 0 && <span className="tiny faint"> checks warned</span>}</td>
+                <td className="num"><b>{f.checks_stopped}</b></td>
                 <td>{f.active ? <button className="btn sm ghost" onClick={() => clear(f)}>Clear</button> : <span className="tag plain">cleared</span>}</td>
               </tr>))}</tbody>
           </table></div>
@@ -96,7 +96,7 @@ export function BusinessCard({ b }: { b?: Business }) {
       <div className="stack">
         <div className="row between"><span className="small">Warnings payers acted on</span><b className="num">{b.heeded_warnings} of {b.warnings}</b></div>
         <div className="row between"><span className="small">Money held back by those warnings</span><b className="num">{rupees(b.held_back_paise)}</b></div>
-        <div className="divider" style={{ background: "rgba(255,255,255,.12)" }} />
+        <div className="divider" />
         <div className="row between"><span className="small">Bank pays per check</span><b className="num">{rupees(b.price_check_paise)}</b></div>
         <div className="row between"><span className="small">This demo's checks would bill</span><b className="num">{rupees(b.revenue_paise)}</b></div>
         <div className="row between"><span className="small">Evidence pack vs handling one dispute</span>

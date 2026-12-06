@@ -117,6 +117,8 @@
 .kv dd { margin: 0; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 
 .divider { height: 1px; background: var(--hairline); margin: 4px 0; }
+/* The tile flips light/dark with the theme: draw its rules in its own text colour. */
+.card.dark .divider { background: currentColor; opacity: 0.14; }
 .empty { padding: 28px; text-align: center; color: var(--ink-3); font-size: 0.9rem; }
 .card.dark .btn:not(.ink):not(.danger) { background: var(--tile-2); color: var(--on-tile); border-color: rgba(255, 255, 255, 0.12); }
 .card.dark .btn.ink { background: var(--on-tile); color: var(--tile); border-color: var(--on-tile); }

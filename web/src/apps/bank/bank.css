@@ -1,6 +1,9 @@
 /* Bank console: only what the shared kit doesn't already cover. */
 .bk-kpi { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .bk-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* A long rupee figure (₹15,20,000) in a narrow column shrinks to fit instead of running into the next stat. */
+.bk-kpi > * { container-type: inline-size; }
+.bk-kpi .stat .value { font-size: min(2.6rem, 20cqi); }
 .bk-hero { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 @media (max-width: 1100px) { .bk-hero { grid-template-columns: 1fr; } }
 .bk-chain { display: grid; gap: 14px; align-content: space-between; min-height: 100%; }
@@ -16,13 +19,13 @@
 .bk-pick button:hover { background: var(--shade); }
 .bk-pick button[aria-current="true"] { background: var(--tile); color: var(--on-tile); }
 .bk-pick button[aria-current="true"] .faint { color: var(--on-tile-2); }
-.bk-pick button[aria-current="true"] .tag { background: rgba(255, 255, 255, 0.12); color: var(--on-tile); }
+.bk-pick button[aria-current="true"] .tag { background: var(--tile-2); color: var(--on-tile); }
 .bk-tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 .bk-tl li { display: grid; grid-template-columns: 14px 1fr; gap: 12px; padding-bottom: 14px; position: relative; }
 .bk-tl li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); margin-top: 5px; }
 .bk-tl li:not(:last-child)::after { content: ""; position: absolute; left: 4.5px; top: 18px; bottom: 0; width: 1px; background: var(--hairline-strong); }
 .card.dark .bk-tl li::before { background: var(--on-tile); }
-.card.dark .bk-tl li::after { background: rgba(255, 255, 255, 0.18); }
+.card.dark .bk-tl li::after { background: currentColor; opacity: 0.18; }
 .bk-seal { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r-md); font-size: 0.88rem; font-weight: 600; }
 .bk-seal.ok { background: var(--verified-tint); color: var(--verified); }
 .bk-seal.bad { background: var(--stop-tint); color: var(--stop); }

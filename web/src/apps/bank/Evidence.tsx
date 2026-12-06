@@ -96,7 +96,7 @@ export function EvidenceView({ checks, sel, setSel }: { checks: CheckRow[] | nul
             </Card>
           </div>
 
-          <Card title="Audit trail for this check" action={<span className="faint small">{p.audit.length} entries</span>}>
+          <Card title="Audit trail for this check" action={<span className="faint small">{p.audit.length} {p.audit.length === 1 ? "entry" : "entries"}</span>}>
             {p.audit.length ? <div className="table-wrap"><table className="table">
               <thead><tr><th>Seq</th><th>Time</th><th>Actor</th><th>Action</th><th>Hash</th></tr></thead>
               <tbody>{p.audit.map((a: any) => <tr key={a.seq}><td className="num">#{a.seq}</td><td className="small">{when(a.at)}</td>
@@ -140,6 +140,7 @@ export function ReconView({ checks, sel, setSel, onChange }:
   const [busy, setBusy] = useState(false);
   if (!checks) return <p className="empty">Loading…</p>;
   const pay = ev.data?.pack.check.id === id ? ev.data?.pack.payment : null;
+  const settled = ["success", "exception", "reversed"].includes(pay?.psp_status);
 
   const sim = async (kind: string, over: { amount_paise?: number; vpa?: string } = {}) => {
     setBusy(true);
@@ -175,13 +176,16 @@ export function ReconView({ checks, sel, setSel, onChange }:
             <Card dark title="Drive the simulated PSP">
               <div className="stack">
                 <p className="small" style={{ color: "var(--on-tile-2)" }}>Sends a webhook signed with the mock PSP key; it is reconciled against the envelope.</p>
-                <div className="row wrap">{SIMS.map(([k, l]) => <button key={k} className="btn sm" disabled={busy} onClick={() => sim(k)}>{l}</button>)}</div>
-                <div className="divider" style={{ background: "rgba(255,255,255,.12)" }} />
+                {/* Mirrors backend payments._can_move: a paid payment can only be reversed, a reversal is final. */}
+                {settled && <p className="tiny" style={{ color: "var(--on-tile-2)" }}>{pay.psp_status === "reversed" ? "Reversed: final, nothing can change it now."
+                  : "Already paid: only a reversal changes it now. Pick a payment awaiting the PSP to try the others."}</p>}
+                <div className="row wrap">{SIMS.map(([k, l]) => <button key={k} className="btn sm" disabled={busy || (settled && (k !== "reversal" || pay.psp_status === "reversed"))} onClick={() => sim(k)}>{l}</button>)}</div>
+                <div className="divider" />
                 <p className="tiny" style={{ color: "var(--on-tile-2)" }}>Wrong settlement demos</p>
                 <div className="row wrap">
-                  <button className="btn sm" disabled={busy || pay.amount_paise < 2} onClick={() => sim("success", { amount_paise: Math.floor(pay.amount_paise / 2) })}>Short amount → Partial</button>
-                  <button className="btn sm" disabled={busy} onClick={() => sim("success", { amount_paise: pay.amount_paise + 10000 })}>Over amount → Mismatch</button>
-                  <button className="btn sm" disabled={busy} onClick={() => sim("success", { vpa: "someone.else@demo" })}>Other payee → Mismatch</button>
+                  <button className="btn sm" disabled={busy || settled || pay.amount_paise < 2} onClick={() => sim("success", { amount_paise: Math.floor(pay.amount_paise / 2) })}>Short amount → Partial</button>
+                  <button className="btn sm" disabled={busy || settled} onClick={() => sim("success", { amount_paise: pay.amount_paise + 10000 })}>Over amount → Mismatch</button>
+                  <button className="btn sm" disabled={busy || settled} onClick={() => sim("success", { vpa: "someone.else@demo" })}>Other payee → Mismatch</button>
                 </div>
               </div>
             </Card>

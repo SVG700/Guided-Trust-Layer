@@ -94,7 +94,7 @@ function OverviewView({ o, checks, go, biz }: { o: Overview | null; checks: Chec
                 {o.audit_chain_intact ? "Every entry's hash matches the one before it. Nothing was edited or removed."
                   : `The hash chain breaks at entry #${o.audit_broken_at}. Records from there on cannot be trusted.`}</p>
             </div>
-            <div className="divider" style={{ background: "rgba(255,255,255,.12)" }} />
+            <div className="divider" />
             <div className="row between">
               <div><div className="tiny" style={{ color: "var(--on-tile-2)" }}>Approved after a warning</div>
                 <div className="bk-tile-title num">{rupees(o.approved_after_warning_value_paise)}</div></div>

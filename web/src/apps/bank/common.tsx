@@ -15,7 +15,7 @@ export const StateTag = ({ s }: { s: string }) => <Tag value={s}>{stateLabel(s)}
 
 // Mirrors backend/app/engine.py decide(): first matching rule wins.
 export const RULES: [string, string][] = [
-  ["R1", "Revoked or flagged"], ["R1b", "Payee account changed"], ["R2", "Coached / first-time payee"],
+  ["R1", "Revoked or flagged"], ["R2a", "Call lock (digital arrest)"], ["R1b", "Payee account changed"], ["R2", "Coached / first-time payee"],
   ["R3", "QR not registered here"], ["R4", "Category or amount mismatch"], ["R5", "Wrong direction / collect"],
   ["R6", "Confirmed at this place"], ["R7", "Confirmed by issuer"], ["R8", "Small, no record"], ["R9", "No record"]];
 export const ruleLabel = (r: string) => RULES.find(([k]) => k === r)?.[1] ?? r;
@@ -24,7 +24,7 @@ export const ruleLabel = (r: string) => RULES.find(([k]) => k === r)?.[1] ?? r;
 export const RECON: [string, string, string][] = [
   ["MATCHED", "Matched", "var(--verified)"], ["PENDING", "Pending", "var(--caution)"], ["PARTIAL", "Partial", "var(--caution-ink)"],
   ["MISMATCH", "Mismatch", "var(--stop)"], ["REVERSED", "Reversed", "#7A1B15"], ["FAILED", "Failed", "var(--ink-2)"],
-  ["UNVERIFIED", "Unverified", "var(--unverified)"], ["AWAITING", "Awaiting PSP", "rgba(17,18,20,.18)"]];
+  ["UNVERIFIED", "Unverified", "var(--unverified)"], ["AWAITING", "Awaiting PSP", "var(--ink-3)"]];
 
 export const Status = ({ v }: { v: string | null | undefined }) => (v ? <Tag value={v} /> : <span className="faint small">—</span>);
 export const short = (h: string) => h.slice(0, 8) + "…";

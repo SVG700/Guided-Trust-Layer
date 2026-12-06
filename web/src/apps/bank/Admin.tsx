@@ -18,7 +18,7 @@ export function AuditView() {
         {a.data.intact ? `✓ Chain intact: all ${a.data.events.length} entries verified, each hash seals the one before it.`
           : `✕ Chain broken at entry #${a.data.broken_at}. Entries from there on may have been edited or removed.`}
       </div>
-      <Card title={`${rows.length} entries`} action={
+      <Card title={`${rows.length} ${rows.length === 1 ? "entry" : "entries"}`} action={
         <input className="input" style={{ maxWidth: 260, minHeight: 38 }} placeholder="Filter actor, action, object" aria-label="Filter audit log" value={q} onChange={(e) => setQ(e.target.value)} />}>
         <div className="table-wrap"><table className="table">
           <thead><tr><th>Seq</th><th>Time</th><th>Actor</th><th>Action</th><th>Object</th><th>Hash</th></tr></thead>
