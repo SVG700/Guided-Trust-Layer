@@ -63,7 +63,7 @@ export default function MerchantApp({ me }: { me: Me }) {
         {d.sigOk ? "Signed data, verified" : d.sigOk === false ? "Signature check failed" : "Unsigned"}</span>}>
       <ErrorNote error={mine.error} />
       {!d ? !mine.error && <p className="empty">Loading your shop…</p>
-        : page === "counter" ? <Plates d={d} alerts={alerts.length} credits={credits.data?.credits} onDone={mine.reload} />
+        : page === "counter" ? <Plates d={d} alerts={alerts.length} credits={credits.data?.credits} ledger={ledger.data} onDone={mine.reload} />
         : page === "money" ? <div className="stack-lg"><Screenshot linked={!!ledger.data?.linked} />
             <BankLink l={ledger.data} error={ledger.error} reload={ledger.reload} />
             {ledger.data && !ledger.data.linked && <Credits list={credits.data?.credits} error={credits.error} />}</div>
@@ -73,10 +73,13 @@ export default function MerchantApp({ me }: { me: Me }) {
 }
 
 /* ---------- Plates ---------- */
-function Plates({ d, alerts, credits, onDone }:
-  { d: MeData; alerts: number; credits?: Credit[]; onDone: () => void }) {
+function Plates({ d, alerts, credits, ledger, onDone }:
+  { d: MeData; alerts: number; credits?: Credit[]; ledger: Ledger | null; onDone: () => void }) {
   const [pending, setPending] = useState<Pending | null>(null);
-  const today = credits?.filter((c) => c.psp_status === "success" && new Date(c.at).toDateString() === new Date().toDateString()) ?? [];
+  const mine = credits?.filter((c) => c.psp_status === "success" && new Date(c.at).toDateString() === new Date().toDateString()) ?? [];
+  // A linked bank account sees every UPI app, so its total is the same one Money in shows; else only payments checked through us.
+  const today = ledger?.linked && ledger.today ? { paise: ledger.today.total_paise, n: ledger.today.count }
+    : { paise: mine.reduce((s, c) => s + c.amount_paise, 0), n: mine.length };
   const lastScan = d.plates.map((p) => p.last_verified_scan).filter(Boolean).sort().at(-1) ?? null;
   return (
     <div className="stack-lg">
@@ -95,7 +98,7 @@ function Plates({ d, alerts, credits, onDone }:
         </Card>
         <Card className="m-stats">
           <Stat value={alerts} label="Open alerts" />
-          <Stat value={rupees(today.reduce((s, c) => s + c.amount_paise, 0))} label="Received today" hint={`${today.length} payment${today.length === 1 ? "" : "s"}`} />
+          <Stat value={rupees(today.paise)} label="Received today" hint={`${today.n} payment${today.n === 1 ? "" : "s"}`} />
           <Stat value={lastScan ? ago(lastScan) : "—"} label="Last verified scan" />
         </Card>
       </div>

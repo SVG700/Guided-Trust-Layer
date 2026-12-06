@@ -20,10 +20,11 @@ export default function IssuerApp({ me }: { me: Me }) {
   const [page, setPage] = useState<Page>("overview");
   const [open, setOpen] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"merchant" | "org" | null>(null);
-  const info = useLoad(() => call<IssuerMe>("/issuer/me"));
+  // Polled like the lists: a payer's place report or a shop's revalidation request must reach a stage pane without a reload.
+  const info = useLoad(() => call<IssuerMe>("/issuer/me"), [], 6000);
   const ms = useLoad(() => call<{ merchants: Merchant[] }>("/issuer/merchants"), [], 6000);
   const crs = useLoad(() => call<{ requests: ChangeReq[] }>("/issuer/change-requests"), [], 6000);
-  const hist = useLoad(() => call<{ events: AuditEv[] }>("/issuer/history"));
+  const hist = useLoad(() => call<{ events: AuditEv[] }>("/issuer/history"), [], 10000);
   const reload = () => { info.reload(); ms.reload(); crs.reload(); hist.reload(); };
 
   const can = info.data?.issuer.accredited ?? false;
@@ -128,7 +129,7 @@ function Overview({ d, merchants, pending, outletName, onGo }: {
             <div className="stack">{d.reports.map((r) => (
               <div key={r.id} className="iss-row">
                 <div className="grow"><div style={{ fontWeight: 600 }}>{outletName(r.outlet_id)}</div>
-                  <div className="small muted">{title(r.reason)} · around {when(r.hour)}</div></div>
+                  <div className="small muted">{title(r.reason).replace(/^Qr\b/, "QR")} · around {when(r.hour)}</div></div>
                 <Tag value={r.status} />
               </div>))}</div>)}
         </Card>
