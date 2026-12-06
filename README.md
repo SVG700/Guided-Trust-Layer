@@ -31,7 +31,7 @@ UPI shows you a name. Guided Trust Layer shows you <b>who vouches for that payee
 
 ## Team
 
-Team Aegis. Both members are credited equally on every commit (author plus `Co-authored-by`).
+Team Aegis. Both members are credited equally: each is the main author of half the commits, and every commit names the other as `Co-authored-by`.
 
 | Member | GitHub |
 |---|---|
@@ -195,6 +195,8 @@ Details: [`ARCHITECTURE.md`](ARCHITECTURE.md) (system, data, API, security, AI).
 The next layer under study: making a live scam call part of payment authentication, aimed at "digital arrest" and authority-impersonation scams (callers posing as RBI, CBI, police, customs or TRAI who demand payment).
 
 - Report: [`reports/Digital arrest voice auth layer.md`](reports/Digital%20arrest%20voice%20auth%20layer.md): scam anatomy and scale, every Indian and global defense and its gap, the technical options on Android and iOS, Indian law (DPDP Act, interception, Play policy), a proposed Call-Context Authentication Factor, and the regulatory path to make it a mandate.
+- Precision design: [`reports/High precision scam lock engine.md`](reports/High%20precision%20scam%20lock%20engine.md): signals, base rates and how to prove 95% precision before a lock goes live.
+- Prior art: [`reports/Indian prior art scam call lock.md`](reports/Indian%20prior%20art%20scam%20call%20lock.md): every Indian and global feature close to the call lock, and what is new in ours.
 - Notes and fact checks: [`research_notes/Digital arrest voice auth layer`](research_notes/Digital%20arrest%20voice%20auth%20layer): source notes, a source-by-source check of all 72 citations (`verification_batch_1–3.md`), a feature-by-feature comparison with existing products (`feature_vs_existing_tech.md`) and an Android/iOS API feasibility check (`android_api_feasibility.md`). Corrections from the fact checks are not yet folded into the report; read them together.
 
 ---
@@ -227,13 +229,13 @@ cd backend && .venv/bin/uvicorn app.main:app --port 8000
 cd web && npm run dev
 ```
 
-Open `https://<laptop-ip>:5173` on the phone (same Wi-Fi; accept the self-signed certificate once; HTTPS is needed for camera, microphone and WebCrypto). For desktop-only testing, `GTL_HTTP=1 npx vite --port 5174` serves plain HTTP.
+Open `https://<laptop-ip>:5173` on the phone (same Wi-Fi; accept the self-signed certificate once; HTTPS is needed for camera, microphone and WebCrypto). For desktop-only testing, `GTL_HTTP=1 npx vite --port 5174` serves plain HTTP (passkeys and Touch ID work on `localhost` over HTTP). Main demo pages: `/#/stage` (every scenario with the bank and shop consoles) and `/#/lock-demo` (Asha's and Ravi's phones side by side for the call lock).
 
 Printable demo QRs: `backend/.venv/bin/python seed/make_qrs.py`, then print `seed/qr/sheet.html`.
 
 PostgreSQL: `docker compose up` (API on :8000, web on :5173). Not yet run end to end; SQLite is the tested path.
 
-Tests: `backend/.venv/bin/pytest -q tests` (100 tests). Type check: `cd web && npx tsc`.
+Tests: `backend/.venv/bin/pytest -q tests` (169 tests). Type check: `cd web && npx tsc`. Browser end-to-end test of the call lock: see [Digital-arrest call lock](#digital-arrest-call-lock).
 
 ## Android app (APK) for the judges
 
@@ -246,8 +248,10 @@ The APK is the payer app. It talks to the backend on your laptop over Wi-Fi.
 cd backend && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-3. Install `apk/GuidedTrust-demo.apk` on the phone (allow "install unknown apps"). If the laptop IP changed since the build, set it in the app: Profile → Server → `http://<laptop-ip>:8000`.
+3. Install the APK on the phone (`apk/GuidedTrust-final.apk` when built locally; `apk/` is not in git) (allow "install unknown apps"). If the laptop IP changed since the build, set it in the app: Profile → Server → `http://<laptop-ip>:8000`.
 4. Rebuild after code changes: `cd web && VITE_GTL_SERVER=http://<laptop-ip>:8000 npx vite build && npx cap sync android && cd android && ./gradlew assembleDebug` (needs JDK 21+, e.g. Android Studio's bundled one as JAVA_HOME).
+
+**The call lock on phones.** The app has no scenario list (it looks like a real payment app); the lock is triggered by the real situation. On Asha's phone: be on a real call, pay a new payee such as `cbi.verify.cell@demo` ₹10,000 or more, and add one scam sign (tap "An officer or bank asked me to pay", then "Yes, they did"; or share the screen). Ravi's phone (Android 11+, a fingerprint enrolled) gets the pop-up. The phone senses the hang-up itself. For a reliable stage demo use `/#/lock-demo` in a laptop browser.
 
 **Real payment (LIVE shop).** `backend/.venv/bin/python seed/add_live_shop.py <your-real-upi-id> "Team Aegis Stall"` registers a real UPI ID as a verified shop and writes `seed/qr/live_shop.png`. In the APK, "Open UPI app" hands the locked amount to GPay/PhonePe/Paytm/BHIM; the PIN is typed there and **real money moves**. Test with ₹1. Some UPI apps refuse payments started by other apps to personal UPI IDs; if one refuses, try another app or a merchant UPI ID. Run `seed.py` again and the live shop is gone (re-add it).
 
@@ -274,13 +278,18 @@ Everything else that looks like coaching gets the 30-second pause (R2): a new ac
 
 **What happens.** STOP, read aloud in English, Hindi or Kannada: no police, CBI or RBI officer asks for money on a call, and "digital arrest" does not exist. There is no "Pay anyway". The lock opens only when all three of these are proven:
 
-1. **The call has ended.** The Android app reads the phone's audio mode (metadata only, no audio, no phone permission). The server refuses to approve while the phone reports a call.
+1. **The call has ended.** The Android app reads the phone's audio mode (metadata only, no audio, no phone permission). The server refuses to approve while the phone reports a call. The trusted person can also confirm it: after ringing the payer themselves, Ravi taps "Asha has hung up. I called them myself", which ticks her first step (if her phone later sees the call again, the lock goes back to "on the call").
 2. **The trusted person approved with their fingerprint or face, on their own phone.** A tap is not enough:
    - **Enrol once.** Ravi's phone makes a P-256 key that only signs after a fingerprint or face check, and the private key never leaves the phone. In a browser this is a passkey (WebAuthn, e.g. Touch ID). In the Android app it is an Android Keystore key unlocked by BiometricPrompt. The server stores only the public key.
    - **Approve.** The server sends a one-time challenge, valid for 2 minutes, that names this lock, the amount and the payee. Ravi's phone shows the payment, checks his fingerprint, and signs. The server verifies the signature against his enrolled key, plus the passkey's "user verified" flag and signature counter.
    - **Why it holds.** Ravi's password alone can't approve. Neither can someone else's phone, an old signature, or Asha herself.
+   - **One key per device.** Each phone or browser keeps its own key (up to 5 per person); setting up a second device never switches off the first. Stop and Approve always show; a device with no key of its own sets one up on the first tap (one fingerprint to set up, one to decide). In a browser the key is bound to the device's own sensor (Touch ID), so Chrome does not offer to save it elsewhere.
    - **Keys need time.** A new or replaced key can't approve for 24 hours, so someone who steals Ravi's password can't enrol their own fingerprint. The demo sets this to 0 with `GTL_APPROVER_KEY_COOLING_S`.
 3. **They actually spoke.** After approving, Ravi's screen shows a 4-digit code that only he sees. He calls Asha and reads it out, and she types it to unlock. Five wrong codes close the lock.
+
+**Unlocking frees the account; the blocked payment never goes out.** After the code, Asha's phone says the payment was cancelled and her account is free again, then returns to Home by itself: no "Continue to pay". The server refuses that payment (`LOCKED_PAYMENT_CANCELLED`). If it really was genuine she starts a new payment: for one hour after Ravi's approval, and only off any call, that payee does not lock again; on a call it still locks, so a replayed scam stops.
+
+**A lock holds the whole account.** While any lock is open (on the call, waiting for the trusted person, approved but the code not typed, cooling off, or for 30 minutes after a stop), no payment leaves the account, even to a verified shop (`ACCOUNT_ON_HOLD`). Scammers often push a second account straight after the first is stopped.
 
 Saying **stop** needs the same fingerprint, so someone who stole the trusted person's login cannot answer for them either way. Stop works even while the payer is still on the call. The decision is inside the signed statement (`gtl-approve|…` or `gtl-decline|…`), so a fingerprint given to stop can never be reused to say yes.
 
@@ -291,13 +300,17 @@ With no trusted person, the lock lifts 24 hours after the call ends (`GTL_LOCK_C
 | Piece | Where |
 |---|---|
 | Rule and tests | `backend/app/engine.py` (R2a), `tests/test_engine.py` T05–T06, T19–T26, L01–L10 |
-| Lock, call state, approvals API | `backend/app/routers/lock.py`: `GET /api/locks/{id}`, `POST /api/locks/{id}/call-state`, `POST /api/locks/{id}/callback`, `GET /api/approvals`, `POST /api/approvals/{id}/challenge`, `POST /api/approvals/{id}`, `POST /api/approver-keys/begin`, `POST /api/approver-keys` |
+| Lock, call state, approvals API | `backend/app/routers/lock.py`: `GET /api/locks/mine`, `GET /api/locks/{id}`, `POST /api/locks/{id}/call-state`, `POST /api/locks/{id}/callback`, `POST /api/locks/{id}/ask-again`, `GET /api/approvals`, `POST /api/approvals/{id}/call-ended`, `POST /api/approvals/{id}/challenge`, `POST /api/approvals/{id}`, `POST /api/approvals/{id}/reopen`, `POST /api/approver-keys/begin`, `POST /api/approver-keys` |
 | Fingerprint proof check | `backend/app/services/approval_proof.py` (passkey and Android Keystore signatures), `web/src/lib/approverKey.ts`, `web/android/.../ApproverKeyPlugin.java` |
-| Enforcement | `backend/app/services/payments.py` (`CALL_ACTIVE`, `LOCK_ACTIVE`, `LOCK_DECLINED`, `AMOUNT_REQUIRED`) |
+| Enforcement | `backend/app/services/payments.py` (`CALL_ACTIVE`, `LOCK_ACTIVE`, `LOCK_DECLINED`, `LOCKED_PAYMENT_CANCELLED`, `ACCOUNT_ON_HOLD`, `AMOUNT_REQUIRED`) |
 | Android call sensing | `web/android/.../CallContextPlugin.java` (audio mode, last call end, Android 15+ screen recording), `web/src/lib/callctx.ts` |
 | Payer and trusted-person screens | `web/src/apps/customer/Lock.tsx` |
 
-**End-to-end test.** `node web/e2e/lock.e2e.mjs http://localhost:5175` drives the lock, fingerprint stop/reopen/approve, call-back code, Ask again, scene 10, a second device and choosing a trusted person in headless Chrome with virtual fingerprint sensors; it prints PASS/FAIL per step. Point it only at a throwaway backend seeded with `seed/seed.py` and started with `GTL_APPROVER_KEY_COOLING_S=0` (its Vite proxied there: `cd web && GTL_HTTP=1 GTL_API=http://localhost:8001 npx vite --config vite.e2e.config.ts --port 5175`, which keeps its own module cache so it never disturbs the dev server on :5174).
+**End-to-end test.** `node web/e2e/lock.e2e.mjs http://localhost:5175` drives the lock, fingerprint stop/reopen/approve, Ravi confirming the call ended, the call-back code, the return to Home with the blocked payment refused, Ask again, scene 10, a second device and choosing a trusted person (accept and decline) in headless Chrome with virtual fingerprint sensors; it prints PASS/FAIL per step (37 steps). Point it only at a throwaway backend seeded with `seed/seed.py` and started with `GTL_APPROVER_KEY_COOLING_S=0` (its Vite proxied there: `cd web && GTL_HTTP=1 GTL_API=http://localhost:8001 npx vite --config vite.e2e.config.ts --port 5175`, which keeps its own module cache so it never disturbs the dev server on :5174).
+
+**Regulation.** RBI's Authentication Directions 2025 already let a bank add risk-based checks like this on top of two-factor authentication. RBI's November 2026 draft (Trusted Person Mechanism and Stop Switch, from July 2027) matches the consent, 24-hour wait and no-balances parts; it differs on the trigger (a customer-set amount, not a scam call), excludes UPI, and cancels a payment the trusted person does not answer within an hour. Prior art in India and abroad: [`reports/Indian prior art scam call lock.md`](reports/Indian%20prior%20art%20scam%20call%20lock.md).
+
+Voice navigation ("pay 240 to …" by voice) is in the code but switched off in the app for now.
 
 Limits of the prototype:
 - The server trusts the phone's call reports; Play Integrity attestation is the next step.
