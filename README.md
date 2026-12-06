@@ -68,45 +68,34 @@ Key protections in the payer app:
 
 ## Screenshots
 
-All screenshots are taken from the running prototype (dark theme).
+Taken from the running prototype.
 
 ### Payer app
 
-| Home | Verified | Swapped sticker | Coached on a call (Kannada) |
+| Home | Verified | Caution | Stop advised |
 |:---:|:---:|:---:|:---:|
-| ![Payer home](docs/screenshots/payer-home.png) | ![Verified](docs/screenshots/payer-verified.png) | ![Swapped sticker](docs/screenshots/payer-swapped-sticker.png) | ![Coached call](docs/screenshots/payer-coached-call.png) |
-| Scan, tap or type a UPI ID | Issuer named, signed result | QR not registered at this counter | Kannada voice, server-enforced hold |
+| <img src="docs/screenshots/payer-home.png" width="200" alt="Payer home"> | <img src="docs/screenshots/payer-verified.png" width="200" alt="Verified shop"> | <img src="docs/screenshots/payer-caution.png" width="200" alt="Swapped sticker: caution"> | <img src="docs/screenshots/payer-stop.png" width="200" alt="Revoked shop: stop advised"> |
+| Scan, tap or type a UPI ID | The issuer who vouches, signed | A sticker pasted over the shop's QR | Its issuer withdrew this shop |
 
-| Revoked shop | Scan to receive lure | Regular payee, new account | Amount above what you said | Offline check |
-|:---:|:---:|:---:|:---:|:---:|
-| ![Revoked](docs/screenshots/payer-revoked.png) | ![Scan to receive](docs/screenshots/payer-scan-to-receive.png) | ![New account](docs/screenshots/payer-new-account.png) | ![Amount](docs/screenshots/payer-amount.png) | ![Offline](docs/screenshots/payer-offline.png) |
-| Stop advised | You are SENDING | Before and after accounts | Caution: amount | Saved, signed shop list |
+### Digital-arrest call lock
 
-The desktop view puts the 21 runnable demo scenarios next to the phone:
+Asha's phone (left) and her trusted person Ravi's phone (right), from `/#/lock-demo`.
 
-![Payer app with the demo scenario panel](docs/screenshots/payer-demo-panel.png)
+| 1. Locked; Ravi decides | 2. Ravi approved with his fingerprint |
+|:---:|:---:|
+| ![Payment locked, waiting for the trusted person](docs/screenshots/lock-waiting.png) | ![Ravi's call-back code; Asha types it](docs/screenshots/lock-code.png) |
+| Asha hung up; Ravi can stop or approve, each with his fingerprint | Ravi reads Asha the 4-digit code; she types it, her account is freed and the blocked payment is cancelled |
 
-### Consoles
+### Stage and consoles
 
-**Bank trust desk (Protect)**: checks by trust state, reconciliation, audit chain, live business case.
+The stage view (`/#/stage`) runs every scenario with the payer, bank and shop owner on one screen:
 
-![Bank trust desk](docs/screenshots/bank-trust-desk.png)
+![Stage view](docs/screenshots/stage-view.png)
 
-**Shop owner (Vouch)**: warnings raised at your counter, payments received, plate checks.
-
-![Shop owner console](docs/screenshots/shop-owner.png)
-
-**Issuer portal (Vouch)**: merchants, credentials, account changes, place reports.
-
-![Issuer portal](docs/screenshots/issuer-portal.png)
-
-**Sign-in page**: the three parts, with one-click demo users.
-
-![Sign-in page](docs/screenshots/home-login.png)
-
-**Sandbox UPI**: a demo UPI app with a pretend bank account, so the whole loop runs without real money.
-
-<p align="center"><img src="docs/screenshots/sandbox-upi.png" alt="Sandbox UPI" width="300"></p>
+| Bank trust desk | Shop owner | Issuer portal |
+|:---:|:---:|:---:|
+| ![Bank trust desk](docs/screenshots/bank-trust-desk.png) | ![Shop owner console](docs/screenshots/shop-owner.png) | ![Issuer portal](docs/screenshots/issuer-portal.png) |
+| Checks by trust state, audit chain, business case | Warnings at your counter, money in | Merchants, credentials, place reports |
 
 ### Brand and investor deck
 
@@ -117,7 +106,6 @@ The desktop view puts the 21 runnable demo scenarios next to the phone:
 | | | | |
 |:---:|:---:|:---:|:---:|
 | ![Slide 1](deck/render/render.001.png) | ![Slide 2](deck/render/render.002.png) | ![Slide 3](deck/render/render.003.png) | ![Slide 4](deck/render/render.004.png) |
-| ![Slide 5](deck/render/render.005.png) | ![Slide 6](deck/render/render.006.png) | ![Slide 7](deck/render/render.007.png) | ![Slide 8](deck/render/render.008.png) |
 
 Full deck: [`deck/GuidedTrustLayer-Investor-Deck.pptx`](deck/GuidedTrustLayer-Investor-Deck.pptx). Brand files: [`design/brand`](design/brand), logo explorations: [`design/logo`](design/logo).
 

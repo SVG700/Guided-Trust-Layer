@@ -18,7 +18,7 @@ const CUE: Record<number, [string, number?]> = {
   2: ["Payer: CAUTION, this QR is not registered at this counter. Shop owner: warned in the same minute.", 0],
   21: ["Payer: NOT CONFIRMED, nobody knows this UPI ID. Now Bank → Intelligence → Push, and run it again: STOP before the PIN."],
   10: ["Payer: Kannada screen and voice. ₹25,000 to a new payee during a call: a 30-second pause that says hang up first. Pay while still on the call and it locks.", 1],
-  22: ["Payer: STOP, locked. Tap 'I have hung up'. Trusted person: Ravi approves with his fingerprint (passkey), then reads Asha a 4-digit code on a call. Only then does Pay appear.", 1],
+  22: ["Payer: STOP, locked. Tap 'I have hung up'. Trusted person: Ravi approves with his fingerprint (passkey), then reads Asha a 4-digit code on a call. She types it: her account is free again and the blocked payment is cancelled.", 1],
   23: ["'Hang up and pay now', ₹8,000: the call ended 2 minutes ago, so a pause. Under ₹10,000 it never locks.", 1],
   24: ["The caller asks Asha to share her screen: a new account, ₹25,000, screen shared on a live call. Locked until Ravi decides.", 1],
   4: ["Payer: STOP ADVISED. Its issuer withdrew this shop, so every payment app sees it on the next scan.", 2],
@@ -79,8 +79,8 @@ export default function Stage() {
 
 // Call lock only: Asha's phone and her trusted person Ravi's phone, side by side (#/lock-demo).
 const LOCK_SCENES: [number, string, string][] = [
-  [22, "'CBI officer' on WhatsApp video", "Locked. Tap 'I have hung up'. Ravi approves with his fingerprint, then reads Asha the 4-digit code he sees. She types it: only then does Pay appear."],
-  [24, "Screen shared on the call", "The caller asks Asha to share her screen. New account, ₹25,000, screen shared on a live call: locked until Ravi decides."],
+  [22, "'CBI officer' on WhatsApp video", "Locked. Tap 'I have hung up'. Ravi approves with his fingerprint, then reads Asha the 4-digit code he sees. She types it: her account is free again, the blocked payment is cancelled, and her phone returns to Home."],
+  [24, "Screen shared on the call", "The caller asks Asha to share her screen. New account, ₹25,000, screen shared on a live call: locked, and the whole account holds until Ravi decides."],
   [10, "Coached senior (ಕನ್ನಡ)", "₹25,000 to a new account on a call: only a 30-second pause that says hang up first. Wait, then tap Pay while still on the call: now it locks."],
 ];
 export function LockStage() {
