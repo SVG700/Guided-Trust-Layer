@@ -179,7 +179,7 @@ function Vouch({ res, lang }: { res: Checked; lang: Lang }) {
         <dt>{t(lang, "paysTo")}</dt><dd className="mono">{parsed.pa}</dd>
         <dt>{t(lang, "shop")}</dt><dd>{payee.outlet ? `${payee.outlet.names[lang] ?? payee.outlet.names.en} · ${payee.outlet.address}` : payee.shared_vpa ? t(lang, "sharedVpa") : "—"}</dd>
         <dt>{t(lang, "identity")}</dt><dd>I{payee.identity_level} · P{payee.presence_level}</dd>
-        <dt>{t(lang, "credential")}</dt><dd>{c ? <><Tag value={payee.status} /> #{c.plate} · {t(lang, "validTo")} {when(c.expires_at, lang)}</> : "—"}</dd>
+        <dt>{t(lang, "credential")}</dt><dd>{c ? <><Tag value={payee.status}>{dest(payee.status, lang)}</Tag> #{c.plate} · {t(lang, "validTo")} {when(c.expires_at, lang)}</> : "—"}</dd>
         {c?.revoked_reason && <><dt>{t(lang, "revokedBecause")}</dt><dd>{c.revoked_reason}</dd></>}
         {i?.contact && <><dt>{t(lang, "contactIssuer")}</dt><dd>{String(i.contact)}</dd></>}
       </dl>
