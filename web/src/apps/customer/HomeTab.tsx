@@ -3,7 +3,7 @@ import type { Lang, Me } from "../../lib/api";
 import { ago, rupees } from "../../lib/format";
 import { Icons } from "../../ui/Shell";
 import { Tag } from "../../ui/kit";
-import { t } from "./i18n";
+import { type Key, t } from "./i18n";
 import { activity } from "./Tabs";
 
 const LOCALE = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" } as const;
@@ -78,8 +78,8 @@ export default function HomeTab({ me, lang, onScan, onTap, onPayId, onOpen, onAl
         {recent.map((a) => (
           <button key={a.check_id} className="tx" onClick={() => onOpen(a.payment_id!)}>
             <div className={`tx-ic s-${a.state}`}>{a.name[0]}</div>
-            <div style={{ minWidth: 0 }}><div className="tx-name">{a.name}</div><div className="tiny faint">{ago(a.at)}</div></div>
-            <div style={{ textAlign: "right" }}><div className="num" style={{ fontWeight: 600 }}>{rupees(a.amount)}</div><Tag value={a.state} /></div>
+            <div style={{ minWidth: 0 }}><div className="tx-name">{a.name}</div><div className="tiny faint">{ago(a.at, lang)}</div></div>
+            <div style={{ textAlign: "right" }}><div className="num" style={{ fontWeight: 600 }}>{rupees(a.amount)}</div><Tag value={a.state}>{t(lang, `v${a.state}` as Key)}</Tag></div>
           </button>
         ))}
       </section>

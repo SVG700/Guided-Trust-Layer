@@ -34,7 +34,11 @@ async function callContext(s: Sensors) {
 }
 
 export default function CustomerApp({ me }: { me: Me | null }) {
-  const [lang, setLang] = useState<Lang>(me?.lang ?? "en");
+  // The language chosen in Profile stays on this phone, per account; demo scenes switch it only for their own run.
+  const langKey = `gtl.lang.${me?.username ?? "guest"}`;
+  const ownLang = () => (["en", "kn", "hi"].find((l) => l === localStorage.getItem(langKey)) as Lang | undefined) ?? me?.lang ?? "en";
+  const [lang, setLang] = useState<Lang>(ownLang);
+  const chooseLang = (l: Lang) => { localStorage.setItem(langKey, l); setLang(l); };
   const [scale, setScale] = useState(localStorage.getItem("gtl.scale") ?? "1");
   const [look, setLook] = useState<Look>(localStorage.getItem("gtl.look") === "silver" ? "silver" : "obsidian");
   const [tab, setTab] = useState<Tab>("home");
@@ -163,7 +167,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                 lang: s.lang ?? lang, channel: "scan" as const };
     setQr(o.qr); setCat(o.cat); setAuthority(false); setAmt(o.amt); setOutlet(s.outlet ?? ""); setRegular(!!s.regular);
     setSensors({ ...NO_SENSORS, ...s.sensors }); setFirstTime(s.sensors?.first_time_payee ?? false);
-    setLang(s.lang ?? me?.lang ?? "en");  // a Kannada scene must not leave the next scenes in Kannada
+    setLang(s.lang ?? ownLang());  // a Kannada scene must not leave the next scenes in Kannada
     setOffline(!!s.offline);
     setTab("home");
   }
@@ -230,7 +234,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
                                             onOpen={(id) => setEnvelope({ id, fresh: false })} onAll={() => setTab("history")} />}
                 {tab === "history" && <History lang={lang} onOpen={(id) => setEnvelope({ id, fresh: false })} />}
                 {tab === "shops" && <Nearby dir={dir} lang={lang} offline={offline} />}
-                {tab === "profile" && <Settings me={me} lang={lang} setLang={setLang} scale={scale} setScale={setScale} look={look} setLook={setLook} />}
+                {tab === "profile" && <Settings me={me} lang={lang} setLang={chooseLang} scale={scale} setScale={setScale} look={look} setLook={setLook} />}
               </div>
               <nav className="tabbar" aria-label={t(lang, "home")}>
                 <TabBtn k="home" icon={Icons.home} {...{ tab, setTab, lang }} />

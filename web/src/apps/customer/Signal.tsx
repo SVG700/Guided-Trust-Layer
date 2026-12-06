@@ -100,7 +100,7 @@ export default function Signal({ res, ctx, lang, onBack, onApproved, onRecheck }
 
       <div className="screen">
         {sigBad && <p className="notice bad" role="alert">{t(lang, "sigBad")}</p>}
-        {res.offline && <p className="notice warn">{t(lang, "offNotice")} ({when(res.issued_at)})</p>}
+        {res.offline && <p className="notice warn">{t(lang, "offNotice")} ({when(res.issued_at, lang)})</p>}
         {changed && <Continuity newVpa={parsed.pa} previousVpa={ctx.previousVpa} confirmed={signal.rule_id !== "R1b"} lang={lang} />}
 
         {res.amount_paise == null && (
@@ -179,7 +179,7 @@ function Vouch({ res, lang }: { res: Checked; lang: Lang }) {
         <dt>{t(lang, "paysTo")}</dt><dd className="mono">{parsed.pa}</dd>
         <dt>{t(lang, "shop")}</dt><dd>{payee.outlet ? `${payee.outlet.names[lang] ?? payee.outlet.names.en} · ${payee.outlet.address}` : payee.shared_vpa ? t(lang, "sharedVpa") : "—"}</dd>
         <dt>{t(lang, "identity")}</dt><dd>I{payee.identity_level} · P{payee.presence_level}</dd>
-        <dt>{t(lang, "credential")}</dt><dd>{c ? <><Tag value={payee.status} /> #{c.plate} · {t(lang, "validTo")} {when(c.expires_at)}</> : "—"}</dd>
+        <dt>{t(lang, "credential")}</dt><dd>{c ? <><Tag value={payee.status} /> #{c.plate} · {t(lang, "validTo")} {when(c.expires_at, lang)}</> : "—"}</dd>
         {c?.revoked_reason && <><dt>{t(lang, "revokedBecause")}</dt><dd>{c.revoked_reason}</dd></>}
         {i?.contact && <><dt>{t(lang, "contactIssuer")}</dt><dd>{String(i.contact)}</dd></>}
       </dl>
@@ -201,9 +201,9 @@ function Continuity({ newVpa, previousVpa, confirmed, lang }: { newVpa: string; 
       <div className="card-head"><h3>{t(lang, "contTitle")}</h3>{confirmed ? <Tag value="approved">{t(lang, "contConfirmed")}</Tag> : <Tag value="CAUTION">{t(lang, "contNot")}</Tag>}</div>
       <div className="compare">
         <div><span className="eyebrow">{t(lang, "before")}</span><span className="mono">{previousVpa ?? "—"}</span>
-          <span className="faint">{before ? `${before.status} · ${t(lang, "since")} ${when(before.since)}` : t(lang, "onRecord")}</span></div>
+          <span className="faint">{before ? `${before.status} · ${t(lang, "since")} ${when(before.since, lang)}` : t(lang, "onRecord")}</span></div>
         <div className="now"><span className="eyebrow">{t(lang, "now")}</span><span className="mono">{newVpa}</span>
-          <span className="faint">{now ? `${now.status} · ${t(lang, "since")} ${when(now.since)}${now.credential ? ` · ${t(lang, "vouched")}` : ""}` : t(lang, "noRecord")}</span></div>
+          <span className="faint">{now ? `${now.status} · ${t(lang, "since")} ${when(now.since, lang)}${now.credential ? ` · ${t(lang, "vouched")}` : ""}` : t(lang, "noRecord")}</span></div>
       </div>
       {!confirmed && <p className="small muted" style={{ marginTop: 10 }}>{t(lang, "contCall")}</p>}
     </section>

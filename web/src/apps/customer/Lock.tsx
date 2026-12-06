@@ -9,6 +9,8 @@ import { type Key, t } from "./i18n";
 
 const FINAL = (l: LockInfo) => l.released || l.status === "declined" || l.status === "expired";
 const SETTLED = (l: LockInfo) => l.released || l.status === "expired";  // a stop can be reopened: keep watching it
+/** The server stopped it after too many wrong call-back codes: nobody said stop. (The note is the server's, in English.) */
+const byCodes = (l: LockInfo) => l.status === "declined" && l.note === "too many wrong call-back codes";
 
 /** Polls a lock (payer) or the approvals list (trusted person) until it settles. */
 function usePoll<T>(path: string | null, every: number, stop: (v: T) => boolean, init: T) {
@@ -37,7 +39,10 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
   const [err, setErr] = useState("");
   const sendCode = () => {
     setErr("");
-    call<LockInfo>(`/locks/${lock.lock_id}/callback`, { code }).then(setLock).catch((e) => setErr(plain(e))).finally(() => setCode(""));
+    call<LockInfo>(`/locks/${lock.lock_id}/callback`, { code }).then(setLock)
+      .catch((e) => e instanceof ApiError && e.code === "WRONG_CODE" && / 0 tries/.test(e.message)  // the last try stopped it
+        ? call<LockInfo>(`/locks/${lock.lock_id}`).then(setLock) : setErr(plain(e)))
+      .catch(() => {}).finally(() => setCode(""));
   };
   // The server's words are English: say the two everyday errors in the payer's language.
   const plain = (e: any) => e instanceof ApiError && e.code === "WRONG_CODE" ? t(lang, "wrongCode").replace("{n}", e.message.match(/\d+/)?.[0] ?? "")
@@ -47,8 +52,8 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
   const decided = lock.status === "approved" || lock.status === "declined";
   const steps: [string, "done" | "now" | "todo"][] = [
     [t(lang, "lockHangUp"), onCall || (lock.status === "declined" && !lock.call_ended_at) ? (onCall ? "now" : "todo") : "done"],
-    [lock.contact ? (lock.status === "approved" ? `${who} ${t(lang, "stepVerified")}` : lock.status === "declined" ? `${who} ${t(lang, "saidStop")}`
-      : `${t(lang, "lockWait")}: ${who}`) : `${t(lang, "lockCooling")}${lock.release_at ? ` · ${when(lock.release_at)}` : ""}`,
+    [lock.contact ? (lock.status === "approved" ? `${who} ${t(lang, "stepVerified")}` : byCodes(lock) ? t(lang, "stepCodesStop") : lock.status === "declined" ? `${who} ${t(lang, "saidStop")}`
+      : `${t(lang, "lockWait")}: ${who}`) : `${t(lang, "lockCooling")}${lock.release_at ? ` · ${when(lock.release_at, lang)}` : ""}`,
      onCall || lock.status === "declined" ? (onCall ? "todo" : "now") : (lock.contact ? decided : FINAL(lock)) ? "done" : "now"],
     ...(lock.contact ? [[t(lang, "stepCode"), lock.released ? "done" : lock.needs_code ? "now" : "todo"] as [string, "done" | "now" | "todo"]] : []),
   ];
@@ -58,7 +63,8 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
       <ol className="lock-steps">
         {steps.map(([label, st], i) => <li key={i} className={st}><span>{st === "done" ? "✓" : i + 1}</span>{label}</li>)}
       </ol>
-      {lock.status === "declined" && <p className="notice bad" role="alert">{t(lang, "lockNo")}{lock.note ? `: "${lock.note}"` : ""}</p>}
+      {lock.status === "declined" && <p className="notice bad" role="alert">{byCodes(lock) ? t(lang, "lockCodesStop")
+        : `${t(lang, "lockNo")}${lock.note ? `: "${lock.note}"` : ""}`}</p>}
       {lock.status === "declined" && lock.contact && (
         <div className="stack">
           <p className="tiny muted">{t(lang, "askAgainHint")}</p>
@@ -85,7 +91,7 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
       </>}
       {lock.released
         ? <button className="btn block" disabled={busy} onClick={onPay}>{t(lang, "continue")}</button>
-        : lock.status !== "declined" && <p className="tiny faint" style={{ textAlign: "center" }}>{t(lang, "lockNoButton")}</p>}
+        : lock.status !== "declined" && !lock.needs_code && <p className="tiny faint" style={{ textAlign: "center" }}>{t(lang, "lockNoButton")}</p>}
     </div>
   );
 }
@@ -97,8 +103,8 @@ export function MyLocks({ me, lang, onOpen }: { me: Me | null; lang: Lang; onOpe
   const status = (l: LockInfo) => {
     const who = l.contact?.display_name ?? "";
     return l.released ? t(lang, "lockOk") : l.status === "on_call" ? t(lang, "lockHangUp")
-      : l.status === "declined" ? t(lang, "lockNo") : l.needs_code ? t(lang, "stepCode")
-      : l.status === "cooling" ? `${t(lang, "lockCooling")}${l.release_at ? ` · ${when(l.release_at)}` : ""}` : `${t(lang, "lockWait")}: ${who}`;
+      : byCodes(l) ? t(lang, "stepCodesStop") : l.status === "declined" ? t(lang, "lockNo") : l.needs_code ? t(lang, "stepCode")
+      : l.status === "cooling" ? `${t(lang, "lockCooling")}${l.release_at ? ` · ${when(l.release_at, lang)}` : ""}` : `${t(lang, "lockWait")}: ${who}`;
   };
   // Compact rows, like Recent payments: a stopped payment from last night must not push Scan & Pay off the screen.
   return (
@@ -110,7 +116,7 @@ export function MyLocks({ me, lang, onOpen }: { me: Me | null; lang: Lang; onOpe
           <button key={l.lock_id} className={`tx my-lock ${live ? "open" : ""}`} onClick={() => onOpen(l)}>
             <div className={`tx-ic ${l.released ? "s-VERIFIED" : live ? "s-STOP_ADVISED" : ""}`} aria-hidden="true">{Icons.shield}</div>
             <div style={{ minWidth: 0 }}><div className="tx-name">{l.payee.display_name ?? l.payee.vpa}</div>
-              <div className="tiny">{status(l)}</div><div className="tiny faint">{when(l.created_at)}</div></div>
+              <div className="tiny">{status(l)}</div><div className="tiny faint">{when(l.created_at, lang)}</div></div>
             <div style={{ textAlign: "right" }}><div className="num" style={{ fontWeight: 600 }}>{rupees(l.amount_paise)}</div>
               <div className="tiny muted">{t(lang, "open")} ›</div></div>
           </button>
@@ -179,7 +185,7 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
         ?.scrollIntoView({ block: "center", behavior: "smooth" }), 200));
   // Both answers need a fingerprint. Stop and Approve always show; a device with no key sets one up on the first tap.
   const keyGate = !canUseKeys() ? <p className="notice">{t(lang, "noKeyBrowser")}</p>
-    : keyOnThisDevice(key) && !key?.usable ? <p className="notice">{t(lang, "keyWait").replace("{when}", when(key?.usable_at ?? ""))}</p>
+    : keyOnThisDevice(key) && !key?.usable ? <p className="notice">{t(lang, "keyWait").replace("{when}", when(key?.usable_at ?? "", lang))}</p>
     : null;
   const anyOpen = list.approvals.some(isOpen);
   // Open requests first and the two latest decisions; older ones fold away so the live request is never buried.
@@ -201,7 +207,7 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
               <button className="btn ink block" disabled={busy} onClick={() => answer(true)}>{t(lang, "askAccept")}</button>
               <button className="btn block" disabled={busy} onClick={() => answer(false)}>{t(lang, "askDecline")}</button>
             </> : <>
-              <p className="small">{t(lang, "askFrom").replace("{name}", name).replace("{when}", when(r.active_from))}</p>
+              <p className="small">{t(lang, "askFrom").replace("{name}", name).replace("{when}", when(r.active_from, lang))}</p>
               {err && errAt === r.id && <p className="notice bad" role="alert">{err}</p>}
               {!keyOnThisDevice(key) && canUseKeys() &&
                 <button className="btn block" disabled={busy} onClick={() => act(() => enrolKey(me), r.id)}>{Icons.shield}{t(lang, "setupFp")}</button>}
@@ -212,7 +218,7 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
       {[...recent, ...(showOld ? older : [])].map((a) => {
         const name = a.payer?.display_name ?? t(lang, "someone");
         const open = isOpen(a);
-        const stoppedByCodes = a.status === "declined" && a.note === "too many wrong call-back codes";
+        const stoppedByCodes = byCodes(a);
         const title = open ? t(lang, "needsOk").replace("{name}", name)
           : t(lang, a.status === "approved" ? (a.released ? "apUnlocked" : "apYes")
             : stoppedByCodes ? "apWrongCodes" : a.status === "declined" ? "apStop" : "apReplaced");
@@ -276,10 +282,10 @@ function Details({ a, name, lang }: { a: LockInfo; name: string; lang: Lang }) {
     ["dAmount", rupees(a.amount_paise)],
     ["dTo", `${a.payee.display_name ?? "—"} · ${a.payee.vpa}`],
     ["dWhy", why(a, lang)],
-    ["dRequested", when(a.created_at)],
-    ["dCallEnded", a.call_ended_at ? when(a.call_ended_at) : a.status === "on_call" ? t(lang, "dStillOn") : null],
-    ["dDecided", a.decided_at ? when(a.decided_at) : null],
-    ["dNote", a.note],
+    ["dRequested", when(a.created_at, lang)],
+    ["dCallEnded", a.call_ended_at ? when(a.call_ended_at, lang) : a.status === "on_call" ? t(lang, "dStillOn") : null],
+    ["dDecided", a.decided_at ? when(a.decided_at, lang) : null],
+    ["dNote", byCodes(a) ? t(lang, "apWrongCodes") : a.note],
     ["dId", a.lock_id],
   ];
   return (
@@ -364,7 +370,7 @@ export function TrustedPersonCard({ me, lang }: { me: Me | null; lang: Lang }) {
         {ch && (
           <div className="notice warn stack tp-change" style={{ gap: 8 }}>
             <p className="small">{ch.status === "pending" ? t(lang, "tpPending").replace("{name}", ch.contact.display_name)
-              : `${t(lang, "tpAccepted").replace("{name}", ch.contact.display_name).replace("{when}", when(ch.active_from))} ${
+              : `${t(lang, "tpAccepted").replace("{name}", ch.contact.display_name).replace("{when}", when(ch.active_from, lang))} ${
                   cur ? t(lang, "tpUntilOld").replace("{name}", cur.display_name) : t(lang, "tpUntilNone")}`}</p>
             <button className="btn sm" disabled={busy} onClick={() => go("/trusted-person/cancel", {})}>{t(lang, "tpCancel")}</button>
           </div>
@@ -384,7 +390,7 @@ export function TrustedPersonCard({ me, lang }: { me: Me | null; lang: Lang }) {
         <h3 className="section-title">{t(lang, "fpTitle")}</h3>
         <p className="small">{t(lang, "fpFor").replace("{names}", s.trusted_for.map((p) => p.display_name).join(", "))}</p>
         <p className={`notice ${mine ? "ok" : "warn"}`}>{t(lang, mine ? "fpReady" : "fpNotHere")}
-          {mine && s.key.usable === false ? ` ${t(lang, "keyWait").replace("{when}", when(s.key.usable_at))}` : ""}</p>
+          {mine && s.key.usable === false ? ` ${t(lang, "keyWait").replace("{when}", when(s.key.usable_at, lang))}` : ""}</p>
         {fpErr && <p className="notice bad" role="alert">{fpErr}</p>}
         {canUseKeys() ? <button className={`btn sm ${mine ? "" : "ink"}`} disabled={busy} onClick={setUp}>
             {Icons.shield}{t(lang, mine ? "newPhone" : "setupFp")}</button>

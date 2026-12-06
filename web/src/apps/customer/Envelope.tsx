@@ -50,6 +50,10 @@ const STATUS: Record<string, [Key, string]> = {
 const SAID: Record<string, [Key, string]> = {
   success: ["saidPaid", "pending"], pending: ["saidPending", "pending"], failed: ["saidFailed", "failed"], cancelled: ["saidCancelled", "failed"],
 };
+// The gateway's event names and the pause's outcome, said in the payer's language.
+const EVENT: Record<string, Key> = { success: "stSuccess", pending: "stPending", failure: "stFailed", reversal: "stReversed", cancelled: "stCancelled" };
+const HOLD = ["waited", "asked_ok", "asked_stop", "skipped", "contact_approved", "cooled_off"];
+const reconName = (r: string, lang: Lang) => ["MATCHED", "MISMATCH", "PARTIAL", "UNVERIFIED"].includes(r) ? t(lang, `rc_${r}` as Key) : r.toLowerCase();
 const WAITING = ["approved", "pending"];  // the receipt keeps asking the gateway while the result is open
 const POLL_FOR = 120_000;                 // then stops: a real UPI app never reports to us, so waiting longer shows nothing new
 const RISKY = (d: any) => ["CAUTION", "STOP_ADVISED", "UNVERIFIED"].includes(d.envelope.signal.state) || d.user_override
@@ -99,7 +103,7 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
           </div>
           <p className="display d-lg num">{rupees(e.amount_paise)}</p>
           <p className="muted">{t(lang, "to")} <b>{e.payee.display_name ?? e.payee.vpa}</b></p>
-          <div className="row wrap" style={{ justifyContent: "center" }} aria-live="polite"><Tag value={tone}>{headText}</Tag>{recon && <Tag value={recon}>{recon.toLowerCase()}</Tag>}</div>
+          <div className="row wrap" style={{ justifyContent: "center" }} aria-live="polite"><Tag value={tone}>{headText}</Tag>{recon && <Tag value={recon}>{reconName(recon, lang)}</Tag>}</div>
           {said && <p className="tiny faint">{t(lang, "notConfirmed")}</p>}
           {open && !said && <p className="tiny faint">{t(lang, "stWaitingNote")}</p>}
         </section>
@@ -111,7 +115,7 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
             <span><b>{t(lang, "reportNow")}</b><span className="tiny">{t(lang, "goldenHour")}</span></span>
           </button>
         )}
-        {d.report && <p className="notice ok">{t(lang, "reported")} · <b className="mono">{d.report.ref}</b> · {ago(d.report.at)}. {t(lang, d.report.status === "emailed" ? "demoEmailed" : "demoSaved")}</p>}
+        {d.report && <p className="notice ok">{t(lang, "reported")} · <b className="mono">{d.report.ref}</b> · {ago(d.report.at, lang)}. {t(lang, d.report.status === "emailed" ? "demoEmailed" : "demoSaved")}</p>}
 
         <section className="env-card rise" style={{ ["--d" as any]: 1 }}>
           <p className="eyebrow">{t(lang, "gateway")}</p>
@@ -119,31 +123,31 @@ export function EnvelopeView({ id, fresh, lang, onClose }: { id: string; fresh?:
             <dt>UTR</dt><dd className="mono">{d.utr ?? t(lang, ["failed", "cancelled"].includes(d.psp_status) ? "utrNone" : "utrNotYet")}</dd>
             <dt>{t(lang, "ourRef")}</dt><dd className="mono">{d.tr}</dd>
             <dt>{t(lang, "toUpiId")}</dt><dd className="mono">{d.vpa}</dd>
-            <dt>{t(lang, "approvedAt")}</dt><dd>{when(d.created_at)}</dd>
-            <dt>{t(lang, "bankStatus")}</dt><dd>{statusText}{recon ? ` · ${recon.toLowerCase()}` : ""}</dd>
+            <dt>{t(lang, "approvedAt")}</dt><dd>{when(d.created_at, lang)}</dd>
+            <dt>{t(lang, "bankStatus")}</dt><dd>{statusText}{recon ? ` · ${reconName(recon, lang)}` : ""}</dd>
             {SAID[d.payer_status] && <><dt>{t(lang, "youReported")}</dt><dd>{t(lang, SAID[d.payer_status][0])}</dd></>}
             {d.events.some((ev: any) => ev.source === "sandbox_upi") && <><dt>{t(lang, "paidWith")}</dt><dd>{t(lang, "sandboxMoney")}</dd></>}
           </dl>
           {d.events.length > 0 && <ol className="timeline">{d.events.map((ev: any, i: number) => (
-            <li key={i}><span className="dot" /><span><b>{ev.type}</b> · {rupees(ev.amount_paise)}{ev.utr && <> · UTR <span className="mono">{ev.utr}</span></>}<span className="tiny faint" style={{ display: "block" }}>{when(ev.at)} · {t(lang, ev.sig_valid ? "gwSigned" : "sigFail")}</span></span></li>
+            <li key={i}><span className="dot" /><span><b>{EVENT[ev.type] ? t(lang, EVENT[ev.type]) : ev.type}</b> · {rupees(ev.amount_paise)}{ev.utr && <> · UTR <span className="mono">{ev.utr}</span></>}<span className="tiny faint" style={{ display: "block" }}>{when(ev.at, lang)} · {t(lang, ev.sig_valid ? "gwSigned" : "sigFail")}</span></span></li>
           ))}</ol>}
           {d.upi_results?.length > 0 && <><p className="eyebrow" style={{ marginTop: 12 }}>{t(lang, "upiLog")}</p>
             <ol className="timeline">{d.upi_results.map((u: any, i: number) => (
-              <li key={i}><span className="dot" /><span><b>{u.status}</b> · {t(lang, u.source === "upi_app" ? "byUpiApp" : "youToldUs")}
+              <li key={i}><span className="dot" /><span><b>{EVENT[u.status] ? t(lang, EVENT[u.status]) : u.status}</b> · {t(lang, u.source === "upi_app" ? "byUpiApp" : "youToldUs")}
                 {u.response_code && <> · code <span className="mono">{u.response_code}</span></>}
                 {u.txn_id && <> · txn <span className="mono">{u.txn_id}</span></>}
                 {u.approval_ref && <> · UPI ref <span className="mono">{u.approval_ref}</span></>}
-                <span className="tiny faint" style={{ display: "block" }}>{when(u.at)}</span></span></li>
+                <span className="tiny faint" style={{ display: "block" }}>{when(u.at, lang)}</span></span></li>
             ))}</ol></>}
         </section>
 
         <section className="env-card rise" style={{ ["--d" as any]: 2 }}>
           <p className="eyebrow">{t(lang, "ourCheck")}</p>
           <dl className="kv">
-            <dt>{t(lang, "verdict")}</dt><dd><Tag value={shownState(e.signal.state, sigOk)} /> {t(lang, "rule")} {e.signal.rule_id}</dd>
+            <dt>{t(lang, "verdict")}</dt><dd><Tag value={shownState(e.signal.state, sigOk)}>{t(lang, `v${shownState(e.signal.state, sigOk)}` as Key)}</Tag> {t(lang, "rule")} {e.signal.rule_id}</dd>
             <dt>{t(lang, "payeeLevel")}</dt><dd>I{e.payee.identity_level ?? 0}</dd>
             {e.intent?.category && <><dt>{t(lang, "youSaid")}</dt><dd>{catName(e.intent.category, lang)}{e.intent.max_amount_paise ? ` · ${t(lang, "upTo")} ${rupees(e.intent.max_amount_paise)}` : ""}</dd></>}
-            <dt>{t(lang, "warning")}</dt><dd>{t(lang, d.user_override ? "paidAfterWarning" : "none")}{e.hold_outcome ? ` · ${t(lang, "pause")}: ${e.hold_outcome.replaceAll("_", " ")}` : ""}</dd>
+            <dt>{t(lang, "warning")}</dt><dd>{t(lang, d.user_override ? "paidAfterWarning" : "none")}{e.hold_outcome ? ` · ${t(lang, "pause")}: ${HOLD.includes(e.hold_outcome) ? t(lang, `ho_${e.hold_outcome}` as Key) : e.hold_outcome.replaceAll("_", " ")}` : ""}</dd>
             <dt>{t(lang, "envelope")}</dt><dd>{t(lang, sigOk === null ? "sigNA" : sigOk ? "sealed" : "sigFail")}</dd>
           </dl>
         </section>
@@ -192,7 +196,7 @@ function Report({ id, amount, lang, onSent }: { id: string; amount: number; lang
         <p className="small muted">{t(lang, "filedAfter").replace("{n}", String(Math.round(pk.minutes_after_payment)))}{pk.minutes_after_payment <= 60 ? ` ${t(lang, "inGolden")}` : ""}</p>
         <p className={`notice ${pk.delivery?.status === "emailed" ? "ok" : "warn"}`}>
           {pk.delivery?.status === "emailed" ? t(lang, "demoEmailedTo").replace("{to}", pk.delivery.to)
-            : t(lang, pk.delivery?.status === "failed" ? "demoMailFail" : "demoSavedMail")}</p>
+            : t(lang, pk.delivery?.status === "failed" ? "demoMailFail" : pk.mail_draft ? "demoSavedMail" : "demoSaved")}</p>
         {pk.delivery?.status !== "emailed" && pk.mail_draft && (
           <a className="btn primary block" href={pk.mail_draft}>{t(lang, "sendByMail")}</a>
         )}
@@ -238,8 +242,8 @@ export function History({ lang, onOpen }: { lang: Lang; onOpen: (paymentId: stri
             onClick={() => (a.payment_id ? onOpen(a.payment_id) : openEvidence(a.check_id, lang))}>
             <div className={`tx-ic s-${a.state}`}>{a.name[0]}</div>
             <div style={{ minWidth: 0 }}><div className="tx-name">{a.name}</div>
-              <div className="tiny faint">{ago(a.at)} · {t(lang, a.payment_id ? "envelopeLc" : "checkedNotPaid")}</div></div>
-            <div style={{ textAlign: "right" }}><div className="num" style={{ fontWeight: 600 }}>{rupees(a.amount)}</div><Tag value={a.state} /></div>
+              <div className="tiny faint">{ago(a.at, lang)} · {t(lang, a.payment_id ? "envelopeLc" : "checkedNotPaid")}</div></div>
+            <div style={{ textAlign: "right" }}><div className="num" style={{ fontWeight: 600 }}>{rupees(a.amount)}</div><Tag value={a.state}>{t(lang, `v${a.state}` as Key)}</Tag></div>
           </button>
         ))}
       </div>

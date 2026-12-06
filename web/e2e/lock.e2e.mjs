@@ -206,7 +206,7 @@ try {
     await see(demo, "payer", "will call you and read a 4-digit code");
     await type(demo, "payer", ".code-input", code === "0000" ? "1111" : "0000");
     await click(demo, "payer", "Unlock", { exact: true });
-    await see(demo, "payer", "That is not the code they read. 4 tries left.");
+    await see(demo, "payer", "That is not the code they read. Tries left: 4.");
   });
   await step("Asha types the right code: unlocked", async () => {
     await type(demo, "payer", ".code-input", code);
@@ -324,6 +324,25 @@ try {
     const l = await myLock(demo);
     if (!l.needs_code || l.status !== "approved") throw new Error(JSON.stringify(l));
     return `code ${code} shown to Ravi`;
+  });
+  await step("Asha (Kannada) types 5 wrong codes: it stops, said as a stop by wrong codes, not by Ravi", async () => {
+    const l = await myLock(demo);
+    const wrong = l.lock_id && (await api(demo, "ravi", "/approvals")).approvals.find((a) => a.lock_id === l.lock_id)?.callback_code === "0000" ? "1111" : "0000";
+    for (let i = 0; i < 5; i++) {
+      await type(demo, "payer", ".code-input", wrong);
+      await click(demo, "payer", "ತೆರೆಯಿರಿ", { exact: true });
+      await until("try counted", async () => (await myLock(demo)).status === "declined" || (await text(demo, "payer")).includes(`ಉಳಿದ ಪ್ರಯತ್ನಗಳು: ${4 - i}`));
+    }
+    await see(demo, "payer", "ತಪ್ಪು ಕೋಡ್ 5 ಬಾರಿ ಟೈಪ್ ಮಾಡಲಾಯಿತು");
+    const t = await text(demo, "payer");
+    if (t.includes("ಉಳಿದ ಪ್ರಯತ್ನಗಳು: 0") || t.includes("too many wrong")) throw new Error("stale or English error on the payer's screen");
+    await see(demo, "ravi", "Stopped · wrong codes");
+  });
+  await step("Ravi reopens it: Asha is back to waiting for him, call already ended", async () => {
+    const id = (await myLock(demo)).lock_id;
+    await click(demo, "ravi", "Reopen and decide again", { scope: `#approval-${id}` });
+    await until("waiting_contact", async () => (await myLock(demo)).status === "waiting_contact");
+    await until("step 2 current", () => demo.ev(`(${doc("payer")}).querySelector(".lock-steps li:first-child.done + li.now") ? "yes" : ""`));
   });
 
   // ---- 6. The stage: scene 23 is a pause, never a lock ----

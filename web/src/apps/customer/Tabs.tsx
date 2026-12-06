@@ -4,7 +4,7 @@ import { ago } from "../../lib/format";
 import { metres, read, regularPayees, type Directory } from "../../lib/local";
 import { Icons } from "../../ui/Shell";
 import { Segmented, Tag } from "../../ui/kit";
-import { t } from "./i18n";
+import { CATEGORIES, t } from "./i18n";
 import { TrustedPersonCard } from "./Lock";
 
 export function Nearby({ dir, lang, offline }: { dir: Directory | null; lang: Lang; offline: boolean }) {
@@ -18,7 +18,7 @@ export function Nearby({ dir, lang, offline }: { dir: Directory | null; lang: La
         <h2 className="display d-md">{t(lang, "nearbyTitle")}</h2>
         {offline && <Tag value="CAUTION">{t(lang, "offline")}</Tag>}
       </div>
-      <p className="small muted">{t(lang, "shopsSigned")} {t(lang, dir.sigOk ? "sigOk" : dir.sigOk === null ? "sigNA" : "sigFail")} · {ago(dir.issued_at)}. {t(lang, "locLocal")}</p>
+      <p className="small muted">{t(lang, "shopsSigned")} {t(lang, dir.sigOk ? "sigOk" : dir.sigOk === null ? "sigNA" : "sigFail")} · {ago(dir.issued_at, lang)}. {t(lang, "locLocal")}</p>
       <button className="btn" onClick={() => { setErr(""); navigator.geolocation?.getCurrentPosition(
         (p) => setHere({ lat: p.coords.latitude, lon: p.coords.longitude }), () => setErr(t(lang, "locErr")), { timeout: 10000 }); }}>{Icons.pin}{t(lang, "useLocation")}</button>
       {err && <p className="notice bad" role="alert">{err}</p>}
@@ -28,7 +28,7 @@ export function Nearby({ dir, lang, offline }: { dir: Directory | null; lang: La
             <div className="ic">{(o.names[lang] ?? o.names.en)[0]}</div>
             <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{o.names[lang] ?? o.names.en}</div>
               <div className="tiny faint">{o.issuer_name ?? t(lang, "noIssuer")} · I{o.identity_level}</div></div>
-            <div className="tiny faint num">{d == null ? o.category : d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`}</div>
+            <div className="tiny faint num">{d == null ? CATEGORIES.find(([c]) => c === o.category)?.[1][lang] ?? o.category : d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`}</div>
           </div>
         ))}
       </div>

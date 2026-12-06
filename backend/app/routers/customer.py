@@ -209,7 +209,7 @@ def payment_status(payment_id: str, db: DB = Depends(get_db), user: User | None 
             "recon_status": p.recon_status, "amount_paise": p.amount_paise,
             "vpa": p.vpa, "tr": p.tr, "check_id": p.check_id, "created_at": p.created_at.isoformat() + "Z",
             "envelope": p.envelope, "envelope_sig": p.envelope_sig, "user_override": p.user_override, "events": _events(p),
-            "utr": next((e.utr for e in reversed(p.events) if e.type == "success"), None)
+            "utr": next((e.utr for e in reversed(p.events) if e.type in ("success", "pending")), None)  # a pending payment has its UTR too
                    or next((u["approval_ref"] for u in reversed(upi) if u.get("status") == "success" and u.get("approval_ref")), None),
             "upi_results": upi,
             "report": r and {"ref": r.id, "status": r.status, "at": r.created_at.isoformat() + "Z"}}

@@ -200,7 +200,7 @@ export function IntentStage({ lang, qr, cat, setCat, amt, setAmt, authority, set
       <div className="screen">
         <div className="payee-chip rise" style={{ ["--d" as any]: 0 }}>
           <div className="avatar-lg">{name[0]}</div>
-          <div style={{ minWidth: 0 }}><p className="eyebrow">{t(lang, "paying")}</p><p style={{ fontWeight: 600 }}>{name}</p><p className="mono faint">{pa}</p></div>
+          <div style={{ minWidth: 0 }}><p className="eyebrow">{t(lang, "paying")}</p><p style={{ fontWeight: 600 }}>{name}</p>{name !== pa && <p className="mono faint">{pa}</p>}</div>
         </div>
         <label className="amount-block rise" style={{ ["--d" as any]: 1 }}>
           <span className="eyebrow">{t(lang, "howMuch")}</span>
