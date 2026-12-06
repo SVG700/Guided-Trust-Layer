@@ -138,6 +138,16 @@ class Phone:
                       json={"decision": decision, "proof": proof or self.proof(lock_id, decision, **kw)})
 
 
+@pytest.fixture(autouse=True)
+def no_open_locks():
+    """Each test starts with no open call lock: an open lock now holds the payer's whole account."""
+    from app.db import SessionLocal
+    from app.models import CallLock
+    with SessionLocal() as db:
+        db.query(CallLock).filter(CallLock.status != "expired").update({"status": "expired"})
+        db.commit()
+
+
 @pytest.fixture
 def no_key_cooling(monkeypatch):
     from app import config
@@ -911,3 +921,19 @@ def test_10i_trusted_person_confirms_the_call_ended(no_key_cooling):
     ok = ravi.approve(lid)
     assert ok.status_code == 200 and ok.json()["callback_code"]
     assert c.get(f"/api/locks/{lid}", headers=me).json()["needs_code"]
+
+
+def test_10j_a_lock_holds_the_whole_account(no_key_cooling):
+    """While one payment waits for the trusted person, no other payment can go out, even to a verified shop."""
+    me, ravi_h = login("asha"), login("ravi")
+    ravi = Phone(ravi_h)
+    lid = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})["lock"]["lock_id"]
+    shop = chk("genuine_kirana", me, amount_paise=24_000)
+    r = c.post(f"/api/checks/{shop['check_id']}/approve", headers=me, json={"amount_paise": 24_000})
+    assert r.json()["error"]["code"] == "ACCOUNT_ON_HOLD"
+    c.post(f"/api/approvals/{lid}/call-ended", headers=ravi_h)
+    code = ravi.approve(lid).json()["callback_code"]
+    assert c.post(f"/api/checks/{shop['check_id']}/approve", headers=me, json={"amount_paise": 24_000}).status_code == 409  # code not typed yet
+    c.post(f"/api/locks/{lid}/callback", headers=me, json={"code": code})
+    shop = chk("genuine_kirana", me, amount_paise=24_000)
+    assert c.post(f"/api/checks/{shop['check_id']}/approve", headers=me, json={"amount_paise": 24_000}).status_code == 200

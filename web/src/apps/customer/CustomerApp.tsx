@@ -134,7 +134,8 @@ export default function CustomerApp({ me }: { me: Me | null }) {
         call_active: live?.call_active ?? false, screen_share: live?.screen_share ?? false });
       approved({ check_id: myLock.check_id, parsed: { pa: myLock.payee.vpa } } as Checked, p);
       setMyLock(null);
-    } catch (e: any) { setLockErr(e instanceof ApiError && e.code === "CHECK_EXPIRED" ? t(lang, "lockExpired") : e.message); }
+    } catch (e: any) { setLockErr(e instanceof ApiError && e.code === "CHECK_EXPIRED" ? t(lang, "lockExpired")
+      : e instanceof ApiError && e.code === "ACCOUNT_ON_HOLD" ? t(lang, "accountHold") : e.message); }
   }
   function approved(r: Checked, p: Approved) {
     rememberPaid(r.parsed.pa); attachPayment(r.check_id, p.payment_id, p.envelope.amount_paise);

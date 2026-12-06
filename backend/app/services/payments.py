@@ -19,6 +19,23 @@ from ..signing import load_or_create, public_b64, sign, verify
 PSP_KEY_ID = "mockpsp-1"
 
 
+STOP_HOLD = timedelta(minutes=30)  # after the trusted person says stop, the scammer often pushes a second account
+
+
+def holding_lock(db: DB, user_id: str, check_id: str | None = None) -> CallLock | None:
+    """The payer's other lock that still holds their account: waiting on the call or on the trusted person,
+    approved but the call-back code not typed yet, cooling off, or stopped in the last 30 minutes."""
+    t = now()
+    for lk in db.query(CallLock).filter(CallLock.user_id == user_id, CallLock.check_id != check_id,
+                                        CallLock.status != "expired", CallLock.created_at >= t - timedelta(days=1)):
+        if lk.status == "declined":
+            if lk.decided_at and t - lk.decided_at < STOP_HOLD:
+                return lk
+        elif released_at(lk) is None:
+            return lk
+    return None
+
+
 def iso(d) -> str:
     return d.replace(microsecond=0).isoformat() + "Z"
 
@@ -39,6 +56,9 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
         if released_at(lock) is None:
             raise HTTPException(409, f"LOCK_ACTIVE: {lock.status}")
         hold_outcome = "contact_approved" if lock.status == "approved" else "cooled_off"
+    if user_id and holding_lock(db, user_id, check.id):  # while one payment is locked, nothing else goes out either
+        raise HTTPException(409, "ACCOUNT_ON_HOLD: a locked payment is waiting for your trusted person. "
+                                 "No payment can go out until it is settled")
     start = released_at(lock) if lock else check.created_at  # a lock may outlast the check's 5 minutes
     if (t - start).total_seconds() > ENVELOPE_TTL_S:
         raise HTTPException(409, "CHECK_EXPIRED: scan again")

@@ -74,7 +74,7 @@ export default function Signal({ res, ctx, lang, onBack, onApproved, onRecheck }
       const code = e instanceof ApiError ? e.code : "";
       if (code === "STILL_ON_CALL") return onRecheck(String((res.amount_paise ?? 0) / 100));  // checking again on the call locks it
       if (code === "AMOUNT_REQUIRED") return onRecheck(amount);  // the rules must see the amount before any approval
-      setErr(code === "CHECK_EXPIRED" ? t(lang, "lockExpired") : code === "HOLD_ACTIVE" ? t(lang, "holdActive") : e.message);
+      setErr(code === "CHECK_EXPIRED" ? t(lang, "lockExpired") : code === "HOLD_ACTIVE" ? t(lang, "holdActive") : code === "ACCOUNT_ON_HOLD" ? t(lang, "accountHold") : e.message);
     } finally { setBusy(false); }
   }
 
