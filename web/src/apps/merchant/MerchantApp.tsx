@@ -415,7 +415,7 @@ function AccountChange({ d, onDone }: { d: MeData; onDone: () => void }) {
           <div className="stack">{d.change_requests.map((c) => (
             <div key={c.id} className="m-dest">
               <div className="row between"><span className="tiny faint">{when(c.requested_at)}</span>
-                <Tag value={c.status}>{c.status === "pending" ? "Waiting for issuer" : c.status === "approved" ? "Approved" : c.status}</Tag></div>
+                <Tag value={c.status}>{c.status === "pending" ? "Waiting for issuer" : c.status === "approved" ? "Approved" : c.status === "rejected" ? "Rejected by issuer" : c.status}</Tag></div>
               <div className="small"><span className="mono faint">{c.old_vpa}</span> → <span className="mono">{c.new_vpa}</span></div>
             </div>))}</div>}
       </Card>
