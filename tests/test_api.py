@@ -896,3 +896,18 @@ def test_10h_each_device_keeps_its_own_key(no_key_cooling):
     again = Phone(ravi_h)  # the same phone set up again replaces only its own old key
     assert phone.approve(lid).json()["error"]["code"] == "PROOF_REJECTED"
     assert again.approve(lid).status_code == 200
+
+
+def test_10i_trusted_person_confirms_the_call_ended(no_key_cooling):
+    """Ravi called Asha himself: he can mark the scam call as over, then approve; nobody else can."""
+    me, ravi_h = login("asha"), login("ravi")
+    ravi = Phone(ravi_h)
+    lid = chk("cbi_safe_account", me, context={"call_active": True, "call_kind": "voip", "authority_claim": True})["lock"]["lock_id"]
+    early = c.post(f"/api/approvals/{lid}/challenge", headers=ravi_h, json={"decision": "approve"})
+    assert early.json()["error"]["code"] == "STILL_ON_CALL"
+    assert c.post(f"/api/approvals/{lid}/call-ended", headers=me).status_code == 403  # not the payer's button
+    r = c.post(f"/api/approvals/{lid}/call-ended", headers=ravi_h).json()
+    assert r["status"] == "waiting_contact" and r["call_ended_at"]
+    ok = ravi.approve(lid)
+    assert ok.status_code == 200 and ok.json()["callback_code"]
+    assert c.get(f"/api/locks/{lid}", headers=me).json()["needs_code"]

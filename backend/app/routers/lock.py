@@ -192,6 +192,19 @@ def call_state(lock_id: str, req: CallStateIn, db: DB = Depends(get_db), user: U
     return lock_dict(db, lk)
 
 
+@router.post("/approvals/{lock_id}/call-ended")
+def contact_saw_call_end(lock_id: str, db: DB = Depends(get_db), user: User | None = Depends(current_user)):
+    """The trusted person called the payer themselves and the scam call is over. Same move as the payer's phone
+    sensing the hang-up; if the payer's phone later sees the call again, the lock goes back to on_call."""
+    lk = _contact_lock(db, lock_id, user)
+    if lk.status == "on_call":
+        _call_state(lk, False)
+        audit.record(db, user.id, "lock.call_state", lk.id, {"from": "on_call", "to": lk.status, "call_active": False,
+                                                              "source": "trusted_person"})
+        db.commit()
+    return lock_dict(db, lk)
+
+
 @router.get("/approvals")
 def my_approvals(db: DB = Depends(get_db), user: User | None = Depends(current_user)):
     """Locks where I am the trusted person: open ones, and those decided in the last hour."""

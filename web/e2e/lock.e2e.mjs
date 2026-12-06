@@ -303,6 +303,28 @@ try {
     if ((await credentials(demo))[0].signCount <= before) throw new Error("the first device's key did not sign");
     if ((await text(demo, "ravi")).includes("I checked. Approve")) throw new Error("approve offered while on the call");
   });
+  await step("Ravi reopens it: still on the call, so Asha's step 1 is the current step again", async () => {
+    const id = (await myLock(demo)).lock_id;
+    await click(demo, "ravi", "Reopen and decide again", { scope: `#approval-${id}` });
+    await until("on_call", async () => (await myLock(demo)).status === "on_call");
+    // any language: the first step ("hang up") is the current one again
+    await until("step 1 current", () => demo.ev(`(${doc("payer")}).querySelector(".lock-steps li:first-child.now") ? "yes" : ""`));
+  });
+  await step("Ravi rang Asha himself: he confirms the call ended, her 'hang up' step ticks", async () => {
+    const id = (await myLock(demo)).lock_id;
+    await click(demo, "ravi", "Asha (student) has hung up. I called them myself", { scope: `#approval-${id}` });
+    await until("waiting_contact", async () => (await myLock(demo)).status === "waiting_contact");
+    await see(demo, "ravi", "I checked. Approve with fingerprint");
+  });
+  await step("Ravi approves with his fingerprint: Asha moves to the code step, not back to 'hang up'", async () => {
+    const id = (await myLock(demo)).lock_id;
+    await click(demo, "ravi", "I checked. Approve with fingerprint", { scope: `#approval-${id}` });
+    await until("step 2 done, step 3 current", () => demo.ev(`(${doc("payer")}).querySelector(".lock-steps li:nth-child(2).done + li.now") ? "yes" : ""`));
+    const code = await until("code", async () => demo.ev(`[...document.querySelectorAll("iframe")].find(f=>f.src.includes("pane=ravi")).contentDocument.querySelector("#approval-${id} .code-big")?.innerText`));
+    const l = await myLock(demo);
+    if (!l.needs_code || l.status !== "approved") throw new Error(JSON.stringify(l));
+    return `code ${code} shown to Ravi`;
+  });
 
   // ---- 6. The stage: scene 23 is a pause, never a lock ----
   const stage = await device("/#/stage", "stage");

@@ -230,6 +230,9 @@ export function Approvals({ me, lang, data }: { me: Me | null; lang: Lang; data:
               <div className="stack" style={{ marginTop: 10 }}>
                 {err && errAt === "lock" && <p className="notice bad" role="alert">{err}</p>}
                 {a.status === "waiting_contact" && <p className="notice warn">{t(lang, "callFirst").replace("{name}", name)}</p>}
+                {a.status === "on_call" &&  // he rang her himself and the scam call is over: that ticks her "hang up" step
+                  <button className="btn block" disabled={busy} onClick={() => act(() => call(`/approvals/${a.lock_id}/call-ended`, {}))}>
+                    {t(lang, "callEndedBtn").replace("{name}", name)}</button>}
                 <label className="field">{t(lang, "noteLabel")}
                   <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
                 {keyGate ?? <>
