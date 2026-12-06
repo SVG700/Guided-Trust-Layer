@@ -55,7 +55,10 @@ def create(db: DB, check: Check, user_id: str | None, amount_paise: int, hold_ou
             raise HTTPException(409, "CHECK_EXPIRED: a newer check replaced this one")
         if released_at(lock) is None:
             raise HTTPException(409, f"LOCK_ACTIVE: {lock.status}")
-        hold_outcome = "contact_approved" if lock.status == "approved" else "cooled_off"
+        # Unlocking frees the account; the payment that was blocked never goes out. If it was genuine the payer
+        # starts a new one, and a payee the trusted person approved no longer locks for a day (payee_history).
+        raise HTTPException(409, "LOCKED_PAYMENT_CANCELLED: this payment was blocked and is cancelled. "
+                                 "Your account is free again; start a new payment if it was genuine")
     if user_id and holding_lock(db, user_id, check.id):  # while one payment is locked, nothing else goes out either
         raise HTTPException(409, "ACCOUNT_ON_HOLD: a locked payment is waiting for your trusted person. "
                                  "No payment can go out until it is settled")

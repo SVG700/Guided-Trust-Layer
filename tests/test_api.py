@@ -138,16 +138,6 @@ class Phone:
                       json={"decision": decision, "proof": proof or self.proof(lock_id, decision, **kw)})
 
 
-@pytest.fixture(autouse=True)
-def no_open_locks():
-    """Each test starts with no open call lock: an open lock now holds the payer's whole account."""
-    from app.db import SessionLocal
-    from app.models import CallLock
-    with SessionLocal() as db:
-        db.query(CallLock).filter(CallLock.status != "expired").update({"status": "expired"})
-        db.commit()
-
-
 @pytest.fixture
 def no_key_cooling(monkeypatch):
     from app import config
@@ -187,11 +177,13 @@ def test_10b_call_lock_released_only_by_trusted_person(no_key_cooling):
     wrong = "0000" if cb != "0000" else "1111"
     assert code(c.post(f"/api/locks/{lid}/callback", headers=me, json={"code": wrong})) == "WRONG_CODE"
     assert c.post(f"/api/locks/{lid}/callback", headers=me, json={"code": cb}).json()["released"]
-    p = approve()
-    assert p.status_code == 200, p.text
-    lock = p.json()["result"]["envelope"]["call_lock"]
-    assert p.json()["result"]["envelope"]["hold_outcome"] == "contact_approved" and lock["status"] == "approved"
-    assert lock["approval_proof"]["kind"] == "android_keystore" and lock["approval_proof"]["statement"].startswith(f"gtl-approve|{lid}|2500000|")
+    assert code(approve()) == "LOCKED_PAYMENT_CANCELLED"  # unlocking frees the account; the blocked payment never goes
+    lock = c.get(f"/api/locks/{lid}", headers=me).json()
+    assert lock["approved_with"] == "android_keystore" and lock["released"]
+    again = chk("senior_call", me, lang="kn")  # genuine after all: a new payment, off the call, to the payee Meera approved
+    assert again["signal"]["action"] != "LOCK_OFF_CALL" and not again["lock"], again["signal"]
+    replay = chk("senior_call", me, context={"call_active": True, "first_time_payee": True, "authority_claim": True}, lang="kn")
+    assert sig(replay) == ("STOP_ADVISED", "R2a")  # the same payee on a call again: still locks
 
 
 def test_10b2_passkey_approval_and_guessing(no_key_cooling):
@@ -310,10 +302,9 @@ def test_10g_a_stop_can_be_reopened(no_key_cooling):
     ok = ravi.approve(lid)  # changed his mind: fingerprint, then the call-back code
     assert ok.status_code == 200, ok.text
     assert c.post(f"/api/locks/{lid}/callback", headers=me, json={"code": ok.json()["callback_code"]}).json()["released"]
-    assert lid in [x["lock_id"] for x in c.get("/api/locks/mine", headers=me).json()["locks"]]  # Asha can get back to it
+    assert lid not in [x["lock_id"] for x in c.get("/api/locks/mine", headers=me).json()["locks"]]  # unlocked: off Home
     p = c.post(f"/api/checks/{r['check_id']}/approve", headers=me, json={"amount_paise": r["amount_paise"]})
-    assert p.status_code == 200, p.text
-    assert lid not in [x["lock_id"] for x in c.get("/api/locks/mine", headers=me).json()["locks"]]  # paid: off the list
+    assert p.json()["error"]["code"] == "LOCKED_PAYMENT_CANCELLED"
 
 
 def test_10d_amount_required_before_approval():

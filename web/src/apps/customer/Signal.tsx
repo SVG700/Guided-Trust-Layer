@@ -111,7 +111,7 @@ export default function Signal({ res, ctx, lang, onBack, onApproved, onRecheck }
         {err && <p className="notice bad" role="alert">{err}</p>}
 
         {res.lock ? (
-          <CallLockPanel lock={res.lock} lang={lang} busy={busy || sigBad} onPay={approve} onBack={onBack} />
+          <CallLockPanel lock={res.lock} lang={lang} busy={busy || sigBad} onBack={onBack} />
         ) : res.offline || sigBad ? (
           <div className="stack">
             {res.offline && <p className="small muted">{t(lang, "offPay")}</p>}

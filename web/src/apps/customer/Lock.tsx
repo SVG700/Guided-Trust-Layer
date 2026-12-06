@@ -26,8 +26,8 @@ function usePoll<T>(path: string | null, every: number, stop: (v: T) => boolean,
 }
 
 /** The payer's side of the R2a lock: hang up, then the trusted person decides. No override button exists. */
-export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
-  lock: LockInfo; lang: Lang; busy: boolean; onPay: () => void; onBack: () => void;
+export function CallLockPanel({ lock: first, lang, busy, onBack }: {
+  lock: LockInfo; lang: Lang; busy: boolean; onBack: () => void;
 }) {
   const [lock, setLock] = usePoll<LockInfo>(`/locks/${first.lock_id}`, 2000, SETTLED, first);
   const report = (call_active: boolean, screen_share = false, source = "phone") =>
@@ -35,6 +35,7 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
   // Android: the phone's own call state moves the lock. In a browser the demo button stands in for it.
   useEffect(() => watchCall((c) => report(c.call_active, c.screen_share)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (lock.released) { const id = setTimeout(onBack, 4000); return () => clearTimeout(id); } }, [lock.released]); // eslint-disable-line react-hooks/exhaustive-deps
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
   const sendCode = () => {
@@ -83,15 +84,14 @@ export function CallLockPanel({ lock: first, lang, busy, onPay, onBack }: {
         </div>
       )}
       {err && <p className="notice bad" role="alert">{err}</p>}
-      {lock.released && <p className="notice ok">{t(lang, "lockOk")}</p>}
-      <button className="btn ink lg block" onClick={onBack}>{t(lang, "dontPay")}</button>
+      {lock.released && <p className="notice ok" role="status">{t(lang, "lockOk")}</p>}
+      {/* Unlocked frees the account, it never pays the blocked payment: back to Home, no pay button */}
+      <button className="btn ink lg block" onClick={onBack}>{t(lang, lock.released ? "backHome" : "dontPay")}</button>
       {onCall && !canSenseCalls() && <>
         <button className="btn block" onClick={() => report(false, false, "demo")}>{t(lang, "iHungUp")}</button>
         <p className="tiny faint" style={{ textAlign: "center" }}>{t(lang, "demoHangNote")}</p>
       </>}
-      {lock.released
-        ? <button className="btn block" disabled={busy} onClick={onPay}>{t(lang, "continue")}</button>
-        : lock.status !== "declined" && lock.status !== "expired" && !lock.needs_code && <p className="tiny faint" style={{ textAlign: "center" }}>{t(lang, "lockNoButton")}</p>}
+      {!lock.released && lock.status !== "declined" && lock.status !== "expired" && !lock.needs_code && <p className="tiny faint" style={{ textAlign: "center" }}>{t(lang, "lockNoButton")}</p>}
     </div>
   );
 }

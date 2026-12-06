@@ -88,7 +88,12 @@ const type = (d, pane, selector, value) => d.ev(`(() => { const i = (${doc(pane)
   i.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
 /** The API as this pane's signed-in user sees it. */
 const api = (d, pane, path, as = pane) => d.ev(`fetch("/api${path}", { headers: { Authorization: "Bearer " + sessionStorage.getItem(${JSON.stringify(as ? `gtl.token.${as}` : "gtl.token")}) } }).then((r) => r.json())`);
-const myLock = async (d) => (await api(d, "payer", "/locks/mine")).locks[0];
+// Asha's current lock. An unlocked one leaves Home's list, so fall back to the last one seen.
+const myLock = async (d) => {
+  const l = (await api(d, "payer", "/locks/mine")).locks[0];
+  if (l) { d.lastLock = l.lock_id; return l; }
+  return d.lastLock ? api(d, "payer", `/locks/${d.lastLock}`) : undefined;
+};
 const credentials = async (d) => (await d.s("WebAuthn.getCredentials", { authenticatorId: d.authenticatorId })).credentials;
 
 let n = 0;
@@ -219,13 +224,17 @@ try {
   await step("Asha types the right code: unlocked", async () => {
     await type(demo, "payer", ".code-input", code);
     await click(demo, "payer", "Unlock", { exact: true });
-    await see(demo, "payer", "Unlocked. You may pay now");
+    await see(demo, "payer", "Unlocked by your trusted person. That payment was cancelled");
+    if (/Continue to pay|Pay anyway/.test(await text(demo, "payer"))) throw new Error("a pay button after unlock");
   });
-  await step("Asha pays and gets the receipt", async () => {
-    await click(demo, "payer", "Continue to pay");
-    await see(demo, "payer", "Opening your UPI app");
-    await click(demo, "payer", "Paid", { exact: true });
-    await see(demo, "payer", "Transaction envelope");
+  await step("Asha's phone goes back to Home by itself; the blocked payment never goes out", async () => {
+    await see(demo, "payer", "Scan & Pay", 10000);
+    const l = await myLock(demo);
+    if (!l.released) throw new Error(JSON.stringify(l));
+    const r = await demo.ev(`fetch("/api/checks/${l.check_id}/approve", { method: "POST", headers: { "content-type": "application/json",
+      authorization: "Bearer " + sessionStorage.getItem("gtl.token.payer") },
+      body: JSON.stringify({ amount_paise: ${l.amount_paise} }) }).then(r => r.json()).then(j => j.error?.code ?? "PAID")`);
+    if (r !== "LOCKED_PAYMENT_CANCELLED") throw new Error("blocked payment was payable: " + r);
     await see(demo, "ravi", "Approved · unlocked");
   });
 
@@ -282,7 +291,7 @@ try {
     await see(demo, "payer", "will call you and read a 4-digit code", 10000);
     await type(demo, "payer", ".code-input", code);
     await click(demo, "payer", "Unlock", { exact: true });
-    await see(demo, "payer", "Unlocked. You may pay now");
+    await see(demo, "payer", "Unlocked by your trusted person. That payment was cancelled");
     const l = await myLock(demo);
     if (!l.released || l.approved_with !== "webauthn") throw new Error(JSON.stringify(l));
   });

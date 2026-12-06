@@ -55,7 +55,12 @@ def payee_history(db: DB, user: User | None, vpa: str, call_active: bool, client
     # Established: a payment made off any call over a day ago. Tranches paid during a scam never count.
     vetted = verified_merchant or any(
         p.created_at <= t - timedelta(days=1) and not _tainted(p.check)
-        for p in db.query(Payment).filter(Payment.user_id == user.id, Payment.vpa == vpa))
+        for p in db.query(Payment).filter(Payment.user_id == user.id, Payment.vpa == vpa)) or (not call_active and any(
+        # Off any call, within an hour of the trusted person approving this payee (fingerprint + code typed), the
+        # payer may start the genuine payment again. On a call it locks as always: a replayed scam still stops.
+        lk.check.parsed.get("pa") == vpa and (r := released_at(lk)) is not None and t - r <= timedelta(hours=1)
+        for lk in db.query(CallLock).filter(CallLock.user_id == user.id, CallLock.status == "approved",
+                                            CallLock.created_at >= t - timedelta(days=1))))
     # shortcut: filters the payer's last 72 hours of checks in Python; index the payee VPA for real volume.
     recent = [c for c in db.query(Check).filter(Check.user_id == user.id, Check.created_at >= t - timedelta(hours=72))
               if c.parsed.get("pa") == vpa]
@@ -161,7 +166,7 @@ def my_locks(db: DB = Depends(get_db), user: User | None = Depends(current_user)
     out, payees = [], set()
     for lk in rows:  # newest first: only the latest lock per payee, the rest are replaced tries
         vpa = lk.check.parsed.get("pa")
-        if vpa not in payees and lk.check_id not in paid:
+        if vpa not in payees and lk.check_id not in paid and released_at(lk) is None:  # unlocked: account free, off Home
             out.append(lock_dict(db, lk))
         payees.add(vpa)
     return {"locks": out[:3]}

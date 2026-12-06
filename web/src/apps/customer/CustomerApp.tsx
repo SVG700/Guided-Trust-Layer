@@ -1,5 +1,5 @@
 import { Component, type ReactNode, useEffect, useState } from "react";
-import { ApiError, call, isApp, pane, signed, type Lang, type LockInfo, type Me } from "../../lib/api";
+import { call, isApp, pane, signed, type Lang, type LockInfo, type Me } from "../../lib/api";
 import { verifySigned } from "../../lib/sig";
 import { rupees } from "../../lib/format";
 import { cacheDirectory, cachedDirectory, continuity, outletHere, paidBefore, rememberPaid, site, type Directory } from "../../lib/local";
@@ -124,19 +124,6 @@ export default function CustomerApp({ me }: { me: Me | null }) {
       if (p) approved(r, p);  // else the verdict screen stays, with its own Continue button
     }
   }
-  const [lockErr, setLockErr] = useState("");
-  async function payLocked() {  // Pay on a lock reopened from Home: the same server checks as on the verdict screen
-    if (!myLock) return;
-    setLockErr("");
-    try {
-      const live = await readCall();
-      const p = await signed<Approved>(`/checks/${myLock.check_id}/approve`, { amount_paise: myLock.amount_paise,
-        call_active: live?.call_active ?? false, screen_share: live?.screen_share ?? false });
-      approved({ check_id: myLock.check_id, parsed: { pa: myLock.payee.vpa } } as Checked, p);
-      setMyLock(null);
-    } catch (e: any) { setLockErr(e instanceof ApiError && e.code === "CHECK_EXPIRED" ? t(lang, "lockExpired")
-      : e instanceof ApiError && e.code === "ACCOUNT_ON_HOLD" ? t(lang, "accountHold") : e.message); }
-  }
   function approved(r: Checked, p: Approved) {
     rememberPaid(r.parsed.pa); attachPayment(r.check_id, p.payment_id, p.envelope.amount_paise);
     setPaid(p); setStage("handoff");
@@ -215,8 +202,7 @@ export default function CustomerApp({ me }: { me: Me | null }) {
               <div className="screen">
                 <p className="display d-lg num">{rupees(myLock.amount_paise)}</p>
                 <p className="small">→ <b>{myLock.payee.display_name ?? myLock.payee.vpa}</b> <span className="mono faint">{myLock.payee.vpa}</span></p>
-                {lockErr && <p className="notice bad" role="alert">{lockErr}</p>}
-                <CallLockPanel key={myLock.lock_id} lock={myLock} lang={lang} busy={false} onPay={payLocked} onBack={() => setMyLock(null)} />
+                <CallLockPanel key={myLock.lock_id} lock={myLock} lang={lang} busy={false} onBack={() => setMyLock(null)} />
               </div>
             </div>
           ) : envelope ? <EnvelopeView id={envelope.id} lang={lang} onClose={() => setEnvelope(null)} /> : (
