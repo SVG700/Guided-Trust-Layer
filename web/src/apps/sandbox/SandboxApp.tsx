@@ -27,7 +27,12 @@ async function sbx<T>(path: string, body?: unknown): Promise<T> {
     await new Promise((ok) => setTimeout(ok, 3000));
   }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(String(d.error?.detail ?? "request failed").replace(/^[A-Z_]+: /, "")), { status: r.status });
+  if (!r.ok) {
+    // "PIN_LOCKED: too many…" → code PIN_LOCKED, message "Too many…" (the code drives the screen, the words are for people).
+    const detail = String(d.error?.detail ?? "request failed"), code = detail.match(/^([A-Z_]+): /)?.[1];
+    const msg = detail.replace(/^[A-Z_]+: /, "");
+    throw Object.assign(new Error(msg.charAt(0).toUpperCase() + msg.slice(1)), { status: r.status, code });
+  }
   return d;
 }
 
@@ -158,7 +163,7 @@ function Pay({ acct, link, fromLink, onBack, onPaid, onLocked }: { acct: Account
       const r = await sbx<{ txn: Txn; response: string; balance_paise: number }>("/pay",
         { pa: link.pa, pn: link.pn, am: Number(am).toFixed(2), tr: link.tr, pin, outcome });
       setDone(r); onPaid(r.balance_paise);
-    } catch (x: any) { setErr(x.message); setPin(""); if (/PIN_LOCKED/.test(x.message)) onLocked(); } finally { setBusy(false); }
+    } catch (x: any) { setErr(x.message); setPin(""); if (x.code === "PIN_LOCKED") onLocked(); } finally { setBusy(false); }
   }
   // Back to the app that opened this link, with the standard UPI reply (or "cancelled": no reply).
   function leave(response: string, status: string) {
@@ -207,8 +212,9 @@ function Pay({ acct, link, fromLink, onBack, onPaid, onLocked }: { acct: Account
         <input className="input mono sbx-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} autoFocus
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} disabled={acct.locked} /></label>
       <p className="tiny faint">The demo PIN you made up for Sandbox UPI, never your real UPI PIN.</p>
-      {acct.locked && <p className="notice bad">Locked after 3 wrong PINs. Clear the app's data or set it up again.</p>}
-      {err && <p className="notice bad" role="alert">{err}</p>}
+      {acct.locked ? <p className="notice bad" role="alert">Locked after 3 wrong PINs.{" "}
+        <button type="button" className="btn sm" onClick={() => { localStorage.removeItem(KEY); location.reload(); }}>Set up again</button></p>
+        : err && <p className="notice bad" role="alert">{err}</p>}
       <button className="btn ink lg block" disabled={busy || !amOk || !/^\d{4}(\d{2})?$/.test(pin) || acct.locked}>
         {busy ? "Paying…" : `Pay ${amOk ? rupees(Math.round(Number(am) * 100)) : ""}`}</button>
       <button type="button" className="btn block" disabled={busy} onClick={() => leave("", "cancelled")}>Cancel</button>

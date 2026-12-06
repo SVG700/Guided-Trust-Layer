@@ -28,35 +28,38 @@ const CUE: Record<number, [string, number?]> = {
 
 export default function Stage() {
   const phone = useRef<HTMLIFrameElement>(null);
-  const [n, setN] = useState(1);
+  // Nothing plays until a moment is picked, so the cue never describes a screen the phone is not showing.
+  const [n, setN] = useState<number | null>(null);
   const [side, setSide] = useState(0);
   // Undo the live moments (bank risk flags, a revoked shop) so the next run starts clean. Uses the bank pane's sign-in.
   async function reset() {
     const d = await fetch(apiUrl("/bank/demo-reset"), { method: "POST", headers: { Authorization: `Bearer ${sessionStorage.getItem("gtl.token.bank")}` } })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
     toast(d ? `Demo reset: ${d.cleared_flags} risk flag(s) cleared, ${d.closed_alerts} shop alert(s) closed, ${d.reissued.length} shop(s) re-issued` : "Reset failed: is the bank pane signed in?");
-    if (d) play(n);
+    if (d && n !== null) play(n);
   }
   const play = (k: number) => {
     setN(k); if (CUE[k]?.[1] !== undefined) setSide(CUE[k][1]!);
     phone.current?.contentWindow?.postMessage({ type: "gtl.play", n: k }, location.origin);
   };
   const expect = SCENARIOS.find((s) => s.n === n)?.expect;
-  const cue = CUE[n]?.[0] ?? (expect && `Payer should see: ${expect}.`);
+  const cue = n === null ? "Pick a moment above, or any scenario from the list. The payer phone plays it; the bank, shop owner, trusted person and issuer react live."
+    : CUE[n]?.[0] ?? (expect && `Payer should see: ${expect}.`);
   return (
     <div className="stage-view">
       <header className="stage-bar">
         <div className="row"><Mark size={26} /><b>Guided Trust Layer</b><span className="tag plain">live demo · simulated money</span></div>
         <div className="row wrap" role="group" aria-label="Demo moments">
           {LOOPS.map(([k, l]) => <button key={k} className={`btn sm ${n === k ? "ink" : ""}`} onClick={() => play(k)}>{l}</button>)}
-          <select className="input sm" aria-label="All scenarios" value={n} onChange={(e) => play(Number(e.target.value))}>
+          <select className="input sm" aria-label="All scenarios" value={n ?? ""} onChange={(e) => play(Number(e.target.value))}>
+            {n === null && <option value="" disabled>All {SCENARIOS.length} scenarios…</option>}
             {CHAPTERS.map(([name, ns]) => <optgroup key={name} label={name}>{ns.map((k) => SCENARIOS.find((s) => s.n === k)!).map((s) =>
               <option key={s.n} value={s.n}>{s.n}. {s.title}</option>)}</optgroup>)}
           </select>
           <button className="btn sm ghost" onClick={reset} title="Clear risk flags and re-issue revoked shops">Reset demo</button>
         </div>
       </header>
-      <p className="stage-cue" aria-live="polite"><b>{n}</b>{cue}</p>
+      <p className="stage-cue" aria-live="polite">{n !== null && <b>{n}</b>}{cue}</p>
       <div className="stage-grid">
         <section className="stage-phone"><iframe ref={phone} title="Payer app" src="/?pane=payer#/" allow="autoplay" /></section>
         <section className="stage-main"><p className="stage-label">{PANES[0].title}</p><iframe title={PANES[0].title} src={PANES[0].src} /></section>
@@ -82,7 +85,7 @@ const LOCK_SCENES: [number, string, string][] = [
 ];
 export function LockStage() {
   const phone = useRef<HTMLIFrameElement>(null);
-  const [n, setN] = useState(22);
+  const [n, setN] = useState<number | null>(null);
   const play = (k: number) => { setN(k); phone.current?.contentWindow?.postMessage({ type: "gtl.play", n: k }, location.origin); };
   return (
     <div className="stage-view">
@@ -92,7 +95,7 @@ export function LockStage() {
           {LOCK_SCENES.map(([k, l]) => <button key={k} className={`btn sm ${n === k ? "ink" : ""}`} onClick={() => play(k)}>{l}</button>)}
         </div>
       </header>
-      <p className="stage-cue" aria-live="polite">{LOCK_SCENES.find(([k]) => k === n)?.[2]}</p>
+      <p className="stage-cue" aria-live="polite">{LOCK_SCENES.find(([k]) => k === n)?.[2] ?? "Pick a scenario above: Asha's phone plays it, and Ravi's phone gets the request."}</p>
       <div className="stage-grid lock-grid">
         <section className="stage-phone"><p className="stage-label">Asha's phone (payer)</p><iframe ref={phone} title="Asha's phone" src="/?pane=payer#/" allow="autoplay" /></section>
         <section className="stage-phone"><p className="stage-label">Ravi's phone (her trusted person)</p><iframe title="Ravi's phone" src="/?pane=ravi#/" allow="publickey-credentials-get *; publickey-credentials-create *" /></section>
