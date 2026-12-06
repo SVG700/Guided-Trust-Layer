@@ -1,4 +1,12 @@
-import { apiUrl, token, type Lang } from "./api";
+import { registerPlugin } from "@capacitor/core";
+import { apiUrl, isApp, token, type Lang } from "./api";
+
+/** Android app: the web view has no speech API, so VoicePlugin.java wraps the phone's SpeechRecognizer and TextToSpeech. */
+const Native = registerPlugin<{
+  listen(o: { lang: string; hints: string[] }): Promise<{ text: string; alternatives?: Heard[] }>;
+  stop(): Promise<void>;
+  speak(o: { text: string; lang: string }): Promise<void>;
+}>("Voice");
 
 const BCP = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" } as const;
 /** natural: the server's neural voice. device: the phone's own voice. blocked: the browser wants a tap first. none: no voice. */
@@ -12,6 +20,29 @@ export function stopSpeaking() {
   playing?.pause();
   playing = null;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+/** True while a verdict or a reply is being spoken, so the voice controller doesn't listen to the app's own voice. */
+export const isSpeaking = () => (!!playing && !playing.paused && !playing.ended) || ("speechSynthesis" in window && speechSynthesis.speaking) || nativeTalking;
+let nativeTalking = false;
+
+/** A short reply in the phone's voice; resolves when it has finished speaking. */
+export async function say(text: string, lang: Lang): Promise<void> {
+  stopSpeaking();
+  if (!("speechSynthesis" in window)) {
+    if (!isApp()) return;
+    nativeTalking = true;
+    try { await Native.speak({ text, lang: BCP[lang] }); } catch { /* older APK without the plugin */ } finally { nativeTalking = false; }
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = BCP[lang];
+  u.rate = 1;
+  await new Promise<void>((ok) => {
+    u.onend = u.onerror = () => ok();
+    speechSynthesis.speak(u);
+    setTimeout(ok, 1500 + text.length * 90);   // some engines never fire onend
+  });
 }
 
 /** Speaks a verdict: the natural voice when the server has one (works in the Android app too), else the phone's voice. */
@@ -56,7 +87,10 @@ function voices(): Promise<SpeechSynthesisVoice[]> {
 const HUMAN = /natural|neural|premium|enhanced|online|google|wavenet/i;  // the device's better-sounding voices
 
 async function device(text: string, lang: Lang): Promise<Spoken> {
-  if (!("speechSynthesis" in window)) return "none";   // Android's built-in web view has no speech: natural voice only
+  if (!("speechSynthesis" in window)) {   // Android's built-in web view has no speech: the app's native voice instead
+    if (!isApp()) return "none";
+    try { nativeTalking = true; await Native.speak({ text, lang: BCP[lang] }); return "device"; } catch { return "none"; } finally { nativeTalking = false; }
+  }
   const want = BCP[lang];
   const fit = (await voices()).filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith(want.slice(0, 2)));
   const rank = (v: SpeechSynthesisVoice) => (v.lang.replace("_", "-") === want ? 2 : 0) + (HUMAN.test(v.name) ? 1 : 0);
@@ -74,19 +108,39 @@ async function device(text: string, lang: Lang): Promise<Spoken> {
   });
 }
 
-export const canListen = () => "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
+export const canListen = () => "SpeechRecognition" in window || "webkitSpeechRecognition" in window || isApp();
+
+/** Error messages listen() rejects with. NO_SPEECH: silence or nothing understood, fine to listen again. */
+export const NO_SPEECH = "Could not hear that", NO_MIC = "Microphone permission was refused";
+
+export function stopListening() {
+  if (isApp() && !("webkitSpeechRecognition" in window)) Native.stop().catch(() => {});
+  current?.abort();
+}
+let current: { abort(): void } | null = null;
 
 /** One utterance through the browser's speech recogniser. The transcript goes to /api/intent and is not stored. */
-export function listen(lang: Lang): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const R = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+export const listen = (lang: Lang) => listenAll(lang).then((h) => h[0].text);
+
+/** What the recogniser thought it heard: up to 5 guesses, best first. confidence 0..1, or 0 when the engine gives none. */
+export interface Heard { text: string; confidence: number }
+
+/** One utterance, all of the recogniser's guesses. hints: words likely to be said now (button and shop names);
+ *  Android 13+ uses them to lean towards those words, the browser ignores them. */
+export function listenAll(lang: Lang, hints: string[] = []): Promise<Heard[]> {
+  const R = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  if (!R && isApp()) return Native.listen({ lang: BCP[lang], hints }).then((r) => r.alternatives?.length ? r.alternatives : [{ text: r.text, confidence: 0 }],
+    (e) => { throw new Error(e?.code === "not-allowed" ? NO_MIC : NO_SPEECH); });
+  return new Promise<Heard[]>((resolve, reject) => {
     if (!R) return reject(new Error("Voice input is not available in this browser"));
     const r = new R();
+    current = r;
     r.lang = BCP[lang];
     r.interimResults = false;
-    r.onresult = (e: any) => resolve(e.results[0][0].transcript);
-    r.onerror = (e: any) => reject(new Error(e.error === "not-allowed" ? "Microphone permission was refused" : "Could not hear that"));
-    r.onend = () => reject(new Error("Could not hear that"));
+    r.maxAlternatives = 5;
+    r.onresult = (e: any) => { const a = e.results[0]; resolve(Array.from({ length: a.length }, (_, i) => ({ text: a[i].transcript, confidence: a[i].confidence || 0 }))); };
+    r.onerror = (e: any) => reject(new Error(e.error === "not-allowed" || e.error === "service-not-allowed" ? NO_MIC : NO_SPEECH));
+    r.onend = () => { current = null; reject(new Error(NO_SPEECH)); };
     r.start();
   });
 }

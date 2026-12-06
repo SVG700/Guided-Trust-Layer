@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UpiPlugin.class);
         registerPlugin(CallContextPlugin.class);
         registerPlugin(ApproverKeyPlugin.class);
+        registerPlugin(VoicePlugin.class);
         super.onCreate(savedInstanceState);
         // The payer app is always dark glass: keep the status and navigation icons light even when the phone is in light mode.
         EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
