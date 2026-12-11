@@ -110,7 +110,7 @@ def get_dpip(user: User = Depends(bank_only), db: DB = Depends(get_db)):
     return dpip_signals(db)
 
 
-# Pricing assumptions shown on the console (design/01-uniqueness-and-moat.md; labelled as assumptions in the UI).
+# Pricing assumptions shown on the console (labelled as assumptions in the UI).
 PRICE_CHECK_PAISE, PRICE_PACK_PAISE, DISPUTE_COST_PAISE = 5, 30_00, 300_00
 
 

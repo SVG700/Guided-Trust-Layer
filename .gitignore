@@ -26,4 +26,4 @@ web/.env*
 !web/.env.example
 # Real UPI ID: written by seed/add_live_shop.py from the command line, never committed
 seed/qr/live_shop.png
-deck/art/tmp/
+

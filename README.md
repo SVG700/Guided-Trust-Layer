@@ -8,7 +8,13 @@
 UPI shows you a name. Guided Trust Layer shows you <b>who vouches for that payee, at this counter, for what you meant to pay, in your language</b>, before you type the PIN.
 </p>
 
-<p align="center"><i>Boot camp prototype by Team Aegis · demo payees are fictional · money is simulated unless you register a live shop</i></p>
+<p align="center"><i>Open-source prototype, started at the FinTech Innovation Hackathon 2026 · demo payees are fictional · money is simulated unless you register a live shop</i></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+  <a href="https://github.com/SVG700/Guided-Trust-Layer/actions/workflows/ci.yml"><img src="https://github.com/SVG700/Guided-Trust-Layer/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome"></a>
+</p>
 
 ![Stage view: payer phone, bank trust desk and shop owner console on one backend](docs/screenshots/stage-view.png)
 
@@ -24,14 +30,14 @@ UPI shows you a name. Guided Trust Layer shows you <b>who vouches for that payee
 - [Apps and demo users](#apps-and-demo-users)
 - [Architecture](#architecture)
 - [Repository layout](#repository-layout)
-- [Research: digital-arrest scams](#research-digital-arrest-scams)
-- [Run](#run) · [Android app](#android-app-apk-for-the-judges) · [Call lock](#digital-arrest-call-lock) · [24 demo scenarios](#the-24-demo-scenarios) · [Deploy](#deploy-online)
+- [Run](#run) · [Android app](#android-app-apk) · [Call lock](#digital-arrest-call-lock) · [24 demo scenarios](#the-24-demo-scenarios) · [Deploy](#deploy-online)
+- [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 ---
 
 ## Team
 
-Team Aegis. Both members are credited equally: each is the main author of half the commits, and every commit names the other as `Co-authored-by`.
+Team Crimson Fury. Both members are credited equally: each is the main author of half the commits, and every commit names the other as `Co-authored-by`.
 
 | Member | GitHub |
 |---|---|
@@ -97,17 +103,13 @@ The stage view (`/#/stage`) runs every scenario with the payer, bank and shop ow
 | ![Bank trust desk](docs/screenshots/bank-trust-desk.png) | ![Shop owner console](docs/screenshots/shop-owner.png) | ![Issuer portal](docs/screenshots/issuer-portal.png) |
 | Checks by trust state, audit chain, business case | Warnings at your counter, money in | Merchants, credentials, place reports |
 
-### Brand and investor deck
+### Brand
 
 | Verified | Not confirmed | Caution | Stop advised |
 |:---:|:---:|:---:|:---:|
 | <img src="design/brand/png/state-verified-512.png" width="96"> | <img src="design/brand/png/state-unverified-512.png" width="96"> | <img src="design/brand/png/state-caution-512.png" width="96"> | <img src="design/brand/png/state-stop-512.png" width="96"> |
 
-| | | | |
-|:---:|:---:|:---:|:---:|
-| ![Slide 1](deck/render/render.001.png) | ![Slide 2](deck/render/render.002.png) | ![Slide 3](deck/render/render.003.png) | ![Slide 4](deck/render/render.004.png) |
-
-Full deck: [`deck/GuidedTrustLayer-Investor-Deck.pptx`](deck/GuidedTrustLayer-Investor-Deck.pptx). Brand files: [`design/brand`](design/brand), logo explorations: [`design/logo`](design/logo).
+Brand files: [`design/brand`](design/brand).
 
 ---
 
@@ -120,7 +122,7 @@ Full deck: [`deck/GuidedTrustLayer-Investor-Deck.pptx`](deck/GuidedTrustLayer-In
 5. **Envelope**: every payment keeps a sealed, signed envelope with the gateway details (UTR, reference, status, reconciliation).
 6. **Report**: one tap sends the envelope, the warning shown and the evidence hash to the bank fraud desk and a pre-filled 1930 complaint (simulated), with Call 1930 and cybercrime.gov.in links.
 
-Light and dark themes follow the phone. For a projector, open **`#/stage`**: the payer phone beside the bank, shop and issuer consoles, so one action (a swapped sticker, a revoked shop, a bank risk flag) visibly reaches every screen. The five-minute demo script is in [`JUDGES_BRIEF.md`](JUDGES_BRIEF.md).
+Light and dark themes follow the phone. For a projector, open **`#/stage`**: the payer phone beside the bank, shop and issuer consoles, so one action (a swapped sticker, a revoked shop, a bank risk flag) visibly reaches every screen.
 
 ## Apps and demo users
 
@@ -159,7 +161,7 @@ All demo users share the test password in `seed/scenes.json` (`demo_password`). 
 - **Location never leaves the phone**: the phone sends two booleans ("at a registered shop", "QR registered here").
 - **UPI QR signatures** cannot be verified by a third-party app, so we never claim they are.
 
-Details: [`ARCHITECTURE.md`](ARCHITECTURE.md) (system, data, API, security, AI). Plan: [`BOOTCAMP_PLAN.md`](BOOTCAMP_PLAN.md). Design: [`design/00-DESIGN.md`](design/00-DESIGN.md).
+Details: [`ARCHITECTURE.md`](ARCHITECTURE.md) (system, data, API, security, AI). Design: [`design/00-DESIGN.md`](design/00-DESIGN.md).
 
 ## Repository layout
 
@@ -170,22 +172,8 @@ Details: [`ARCHITECTURE.md`](ARCHITECTURE.md) (system, data, API, security, AI).
 | `web/android` | Capacitor Android app (payer app + Sandbox UPI, native UPI hand-off plugin) |
 | `seed` | Demo data, printable QRs, live-shop and reset scripts |
 | `tests` | Backend tests (engine rule table, API, payments, audit) |
-| `design` | Design docs, brand system, logo explorations |
-| `deck` | Investor deck source, art and rendered slides |
+| `design` | Design notes and the brand system |
 | `docs/screenshots` | The screenshots in this README |
-| `reports`, `research_notes` | Research on digital-arrest scams and a call-aware authentication layer |
-| `ELEVATOR_PITCH.md`, `PITCH_SHEET.html`, `JUDGES_BRIEF.md` | Pitch material |
-
----
-
-## Research: digital-arrest scams
-
-The next layer under study: making a live scam call part of payment authentication, aimed at "digital arrest" and authority-impersonation scams (callers posing as RBI, CBI, police, customs or TRAI who demand payment).
-
-- Report: [`reports/Digital arrest voice auth layer.md`](reports/Digital%20arrest%20voice%20auth%20layer.md): scam anatomy and scale, every Indian and global defense and its gap, the technical options on Android and iOS, Indian law (DPDP Act, interception, Play policy), a proposed Call-Context Authentication Factor, and the regulatory path to make it a mandate.
-- Precision design: [`reports/High precision scam lock engine.md`](reports/High%20precision%20scam%20lock%20engine.md): signals, base rates and how to prove 95% precision before a lock goes live.
-- Prior art: [`reports/Indian prior art scam call lock.md`](reports/Indian%20prior%20art%20scam%20call%20lock.md): every Indian and global feature close to the call lock, and what is new in ours.
-- Notes and fact checks: [`research_notes/Digital arrest voice auth layer`](research_notes/Digital%20arrest%20voice%20auth%20layer): source notes, a source-by-source check of all 72 citations (`verification_batch_1–3.md`), a feature-by-feature comparison with existing products (`feature_vs_existing_tech.md`) and an Android/iOS API feasibility check (`android_api_feasibility.md`). Corrections from the fact checks are not yet folded into the report; read them together.
 
 ---
 
@@ -225,7 +213,7 @@ PostgreSQL: `docker compose up` (API on :8000, web on :5173). Not yet run end to
 
 Tests: `backend/.venv/bin/pytest -q tests` (169 tests). Type check: `cd web && npx tsc`. Browser end-to-end test of the call lock: see [Digital-arrest call lock](#digital-arrest-call-lock).
 
-## Android app (APK) for the judges
+## Android app (APK)
 
 The APK is the payer app. It talks to the backend on your laptop over Wi-Fi.
 
@@ -241,7 +229,7 @@ cd backend && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 **The call lock on phones.** The app has no scenario list (it looks like a real payment app); the lock is triggered by the real situation. On Asha's phone: be on a real call, pay a new payee such as `cbi.verify.cell@demo` ₹10,000 or more, and add one scam sign (tap "An officer or bank asked me to pay", then "Yes, they did"; or share the screen). Ravi's phone (Android 11+, a fingerprint enrolled) gets the pop-up. The phone senses the hang-up itself. For a reliable stage demo use `/#/lock-demo` in a laptop browser.
 
-**Real payment (LIVE shop).** `backend/.venv/bin/python seed/add_live_shop.py <your-real-upi-id> "Team Aegis Stall"` registers a real UPI ID as a verified shop and writes `seed/qr/live_shop.png`. In the APK, "Open UPI app" hands the locked amount to GPay/PhonePe/Paytm/BHIM; the PIN is typed there and **real money moves**. Test with ₹1. Some UPI apps refuse payments started by other apps to personal UPI IDs; if one refuses, try another app or a merchant UPI ID. Run `seed.py` again and the live shop is gone (re-add it).
+**Real payment (LIVE shop).** `backend/.venv/bin/python seed/add_live_shop.py <your-real-upi-id> "My Test Stall"` registers a real UPI ID as a verified shop and writes `seed/qr/live_shop.png`. In the APK, "Open UPI app" hands the locked amount to GPay/PhonePe/Paytm/BHIM; the PIN is typed there and **real money moves**. Test with ₹1. Some UPI apps refuse payments started by other apps to personal UPI IDs; if one refuses, try another app or a merchant UPI ID. Run `seed.py` again and the live shop is gone (re-add it).
 
 **Fraud report e-mail.** Copy `backend/.env.example` to `backend/.env`, put in your Gmail address and a Gmail App Password (Google Account → Security → 2-Step Verification → App passwords), restart the API. Reports then arrive in that inbox, standing in for the bank fraud desk and 1930.
 
@@ -262,7 +250,7 @@ Banking apps warn during a call, but the warning can be tapped past while the "o
   2. the screen is shared or recorded, or a remote-control app (AnyDesk, TeamViewer...) was installed in the last 24 hours, during a live call;
   3. a pause told them to hang up, and they tried again while still on the call.
 
-Everything else that looks like coaching gets the 30-second pause (R2): a new account on a call with more than ₹5,000, an internet call, screen sharing or an officer claim. After the pause they can pay, except that ₹10,000 or more while still on the call locks (pattern 3). Each pattern is meant to be proven at 95% precision in shadow mode before it locks for real: see `reports/High precision scam lock engine.md`.
+Everything else that looks like coaching gets the 30-second pause (R2): a new account on a call with more than ₹5,000, an internet call, screen sharing or an officer claim. After the pause they can pay, except that ₹10,000 or more while still on the call locks (pattern 3). Each pattern is meant to be proven at 95% precision in shadow mode before it locks for real.
 
 **What happens.** STOP, read aloud in English, Hindi or Kannada: no police, CBI or RBI officer asks for money on a call, and "digital arrest" does not exist. There is no "Pay anyway". The lock opens only when all three of these are proven:
 
@@ -296,7 +284,7 @@ With no trusted person, the lock lifts 24 hours after the call ends (`GTL_LOCK_C
 
 **End-to-end test.** `node web/e2e/lock.e2e.mjs http://localhost:5175` drives the lock, fingerprint stop/reopen/approve, Ravi confirming the call ended, the call-back code, the return to Home with the blocked payment refused, Ask again, scene 10, a second device and choosing a trusted person (accept and decline) in headless Chrome with virtual fingerprint sensors; it prints PASS/FAIL per step (37 steps). Point it only at a throwaway backend seeded with `seed/seed.py` and started with `GTL_APPROVER_KEY_COOLING_S=0` (its Vite proxied there: `cd web && GTL_HTTP=1 GTL_API=http://localhost:8001 npx vite --config vite.e2e.config.ts --port 5175`, which keeps its own module cache so it never disturbs the dev server on :5174).
 
-**Regulation.** RBI's Authentication Directions 2025 already let a bank add risk-based checks like this on top of two-factor authentication. RBI's November 2026 draft (Trusted Person Mechanism and Stop Switch, from July 2027) matches the consent, 24-hour wait and no-balances parts; it differs on the trigger (a customer-set amount, not a scam call), excludes UPI, and cancels a payment the trusted person does not answer within an hour. Prior art in India and abroad: [`reports/Indian prior art scam call lock.md`](reports/Indian%20prior%20art%20scam%20call%20lock.md).
+**Regulation.** RBI's Authentication Directions 2025 already let a bank add risk-based checks like this on top of two-factor authentication. RBI's November 2026 draft (Trusted Person Mechanism and Stop Switch, from July 2027) matches the consent, 24-hour wait and no-balances parts; it differs on the trigger (a customer-set amount, not a scam call), excludes UPI, and cancels a payment the trusted person does not answer within an hour.
 
 Voice navigation ("pay 240 to …" by voice) is in the code but switched off in the app for now.
 
@@ -343,3 +331,21 @@ Every check and payment is recorded with its evidence pack and audit trail (bank
 
 ## Deploy online
 Render (app + API) and Supabase (database): see [DEPLOY.md](DEPLOY.md).
+
+---
+
+## Contributing
+
+Contributions are welcome: bug reports, fixes, translations (Kannada and Hindi wording especially needs native-speaker review), tests and new scenarios. Read [CONTRIBUTING.md](CONTRIBUTING.md) to set up, run the tests and open a pull request. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Good places to start are listed under the prototype's limits above: Play Integrity attestation for call reports, passkey and Android Key Attestation checks, and the PostgreSQL path, which has not been run end to end.
+
+## Security
+
+This is a prototype and has not had an independent security review. Do not use it to protect real payments. To report a vulnerability, follow [SECURITY.md](SECURITY.md) rather than opening a public issue.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 C Parthiv and Samhith V Gupta.
+
+"UPI" is a trademark of NPCI. This project is not affiliated with or endorsed by NPCI, RBI or any bank.

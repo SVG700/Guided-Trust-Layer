@@ -1,4 +1,4 @@
-"""Regression tests for the 5 Dec audit fixes (BUG-nn ids in reports/App audit end to end.md) and the lock review."""
+"""Regression tests for the 5 Dec audit fixes (BUG-nn ids from the team's internal audit) and the lock review."""
 import os
 import pathlib
 import subprocess
