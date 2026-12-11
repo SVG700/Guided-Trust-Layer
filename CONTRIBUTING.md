@@ -32,10 +32,10 @@ The [README](README.md#run) covers phones, the Android app and optional settings
 ```bash
 backend/.venv/bin/pytest -q tests          # backend tests
 cd web && npx tsc                          # type check
-cd web && node --test tests/               # voice-matching tests (Node 23+)
+cd web && node --test tests/*.test.ts       # voice-matching tests (Node 23+)
 ```
 
-CI runs the backend tests and the type check on every pull request.
+CI runs all three on every push and pull request.
 
 `seed/seed.py` rewrites the pinned public key in `web/src/lib/pubkey.ts`. Don't commit that change unless your pull request is about keys.
 
